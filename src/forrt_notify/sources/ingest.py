@@ -4,6 +4,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime
 from typing import Any
 
+import structlog
 from sqlalchemy.orm import Session, sessionmaker
 
 from forrt_notify.logging import get_logger
@@ -49,8 +50,29 @@ def run_ingest(
     run_id: str,
     clock: Callable[[], float] = time.monotonic,
 ) -> IngestResult:
-    log = get_logger(run_id=run_id, stage=STAGE, source=adapter.name)
-    started = clock()
+    with structlog.contextvars.bound_contextvars(run_id=run_id, stage=STAGE, source=adapter.name):
+        return _run_ingest(
+            adapter,
+            session_factory,
+            start_date=start_date,
+            limit=limit,
+            max_seconds=max_seconds,
+            run_id=run_id,
+            clock=clock,
+        )
+
+
+def _run_ingest(
+    adapter: SourceAdapter,
+    session_factory: sessionmaker[Session],
+    *,
+    start_date: date,
+    limit: int,
+    max_seconds: float | None,
+    run_id: str,
+    clock: Callable[[], float] = time.monotonic,
+) -> IngestResult:
+    log = get_logger()
 
     with session_factory.begin() as session:
         run_pk = PipelineRunRepo(session).start(stage=STAGE, source=adapter.name, run_id=run_id)
@@ -64,14 +86,19 @@ def run_ingest(
 
     fetched = created = updated = errors = 0
     stopped_early = False
+    in_flight = False
     last_cursor: datetime | None = None
     try:
         docs = sorted(adapter.fetch_since(cursor, limit=limit), key=_doc_cursor)
         fetched = len(docs)
         failed = False
-        for doc in docs:
-            if max_seconds is not None and clock() - started >= max_seconds:
+        started = clock()
+        for index, doc in enumerate(docs):
+            elapsed = clock() - started
+            # index > 0 guarantees progress even when the budget is already spent.
+            if index and max_seconds is not None and elapsed >= max_seconds:
                 stopped_early = True
+                log.warning("ingest_budget_exhausted", unprocessed=len(docs) - index)
                 break
             try:
                 with session_factory.begin() as session:
@@ -92,6 +119,7 @@ def run_ingest(
                 last_cursor = _doc_cursor(doc)
     except BaseException as exc:
         errors += 1
+        in_flight = True
         log.error("ingest_failed", error=repr(exc))
         raise
     finally:
@@ -103,7 +131,12 @@ def run_ingest(
             cursor=last_cursor,
             stopped_early=stopped_early,
         )
-        finish(created + updated, errors, asdict(result) | {"cursor": _iso(last_cursor)})
+        try:
+            finish(created + updated, errors, asdict(result) | {"cursor": _iso(last_cursor)})
+        except Exception as finish_exc:
+            if not in_flight:
+                raise
+            log.error("finish_failed", error=repr(finish_exc))
 
     log.info("ingest_done", **{k: v for k, v in asdict(result).items() if k != "cursor"})
     return result

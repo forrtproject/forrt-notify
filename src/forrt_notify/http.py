@@ -25,7 +25,7 @@ def _delay(attempt: int, response: httpx.Response | None) -> float:
     if response is not None:
         retry_after = response.headers.get("Retry-After", "")
         if retry_after.isdigit():
-            return float(retry_after)
+            return float(min(int(retry_after), MAX_BACKOFF_SECONDS))
     return float(min(2**attempt, MAX_BACKOFF_SECONDS))
 
 

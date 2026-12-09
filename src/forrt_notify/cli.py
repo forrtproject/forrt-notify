@@ -62,7 +62,11 @@ def run(
     token = settings.osf.api_token.get_secret_value() if settings.osf.api_token else None
     session_factory = make_session_factory(make_engine(settings.database_url))
     with build_client(token=token) as client:
-        adapter = load_source(source, client=client, osf=settings.osf, ingest=settings.ingest)
+        try:
+            adapter = load_source(source, client=client, osf=settings.osf, ingest=settings.ingest)
+        except KeyError as exc:
+            typer.echo(exc.args[0], err=True)
+            raise typer.Exit(2) from exc
         try:
             result = run_ingest(
                 adapter,

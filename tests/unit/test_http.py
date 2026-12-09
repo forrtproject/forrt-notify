@@ -3,7 +3,7 @@ import pytest
 import respx
 
 from forrt_notify import __version__
-from forrt_notify.http import TransientHTTPError, build_client, get_json
+from forrt_notify.http import MAX_BACKOFF_SECONDS, TransientHTTPError, build_client, get_json
 
 URL = "https://api.example.org/x"
 
@@ -84,3 +84,17 @@ def test_backoff_is_capped_at_sixty_seconds():
     with httpx.Client() as client, pytest.raises(TransientHTTPError):
         get_json(client, URL, max_attempts=8, sleep=sleeps.append)
     assert max(sleeps) == 60
+
+
+@respx.mock
+def test_retry_after_is_capped_at_max_backoff():
+    respx.get(URL).mock(
+        side_effect=[
+            httpx.Response(429, headers={"Retry-After": "3600"}),
+            httpx.Response(200, json={}),
+        ]
+    )
+    sleeps: list[float] = []
+    with httpx.Client() as client:
+        get_json(client, URL, sleep=sleeps.append)
+    assert sleeps == [MAX_BACKOFF_SECONDS]

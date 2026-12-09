@@ -5,6 +5,7 @@ from pathlib import Path
 import httpx
 import pytest
 import respx
+import structlog
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.pool import StaticPool
@@ -12,8 +13,9 @@ from typer.testing import CliRunner
 
 from forrt_notify.cli import app
 from forrt_notify.http import TransientHTTPError
+from forrt_notify.logging import configure_logging, get_logger
 from forrt_notify.models.db import Base, Document, PipelineRun, make_session_factory
-from forrt_notify.models.repositories import DocumentRepo, SyncStateRepo
+from forrt_notify.models.repositories import DocumentRepo, PipelineRunRepo, SyncStateRepo
 from forrt_notify.models.schemas import SourceDocument, WorkType
 from forrt_notify.sources.ingest import run_ingest
 
@@ -44,13 +46,17 @@ def make_doc(i: int) -> SourceDocument:
 class FakeAdapter:
     name = "fake"
 
-    def __init__(self, docs=(), error: Exception | None = None):
+    def __init__(self, docs=(), error: Exception | None = None, clock_jump=None):
         self.docs = list(docs)
+        self.clock_jump = clock_jump
         self.error = error
         self.since: list[datetime] = []
 
     def fetch_since(self, since, *, limit):
         self.since.append(since)
+        get_logger().info("adapter_event")
+        if self.clock_jump:
+            self.clock_jump()
         if self.error:
             raise self.error
         return self.docs
@@ -132,6 +138,92 @@ def test_max_seconds_stops_early(session_factory):
         assert s.scalars(select(PipelineRun)).one().finished_at is not None
 
 
+def test_slow_fetch_does_not_consume_budget_and_stores_one_doc(session_factory):
+    now = [0.0]
+
+    def tick() -> float:
+        now[0] += 1000
+        return now[0]
+
+    adapter = FakeAdapter([make_doc(i) for i in (1, 2, 3)], clock_jump=tick)
+    result = run_ingest(
+        adapter,
+        session_factory,
+        start_date=START,
+        limit=100,
+        max_seconds=5,
+        run_id="r1",
+        clock=tick,
+    )
+    assert result.created == 1
+    assert result.stopped_early is True
+    assert result.cursor == make_doc(1).published_at
+    assert stored_cursor(session_factory) == {"cursor": make_doc(1).published_at.isoformat()}
+
+
+def test_budget_boundary_is_exclusive_of_elapsed_equal(session_factory):
+    ticks = iter([0.0, 10.0, 20.0, 30.0])
+    result = run_ingest(
+        FakeAdapter([make_doc(i) for i in (1, 2, 3)]),
+        session_factory,
+        start_date=START,
+        limit=100,
+        max_seconds=10,
+        run_id="r1",
+        clock=lambda: next(ticks),
+    )
+    assert result.created == 1
+    assert result.stopped_early is True
+
+
+def test_budget_warning_reports_unprocessed_count(session_factory, capsys):
+    structlog.reset_defaults()
+    configure_logging(json=True)
+    ticks = iter([0.0, 10.0, 20.0, 30.0])
+    run_ingest(
+        FakeAdapter([make_doc(i) for i in (1, 2, 3)]),
+        session_factory,
+        start_date=START,
+        limit=100,
+        max_seconds=10,
+        run_id="r1",
+        clock=lambda: next(ticks),
+    )
+    events = [json.loads(line) for line in capsys.readouterr().err.splitlines()]
+    warning = next(e for e in events if e["event"] == "ingest_budget_exhausted")
+    assert warning["unprocessed"] == 2
+    structlog.reset_defaults()
+
+
+def test_adapter_logs_carry_run_context_and_it_is_cleared(session_factory, capsys):
+    structlog.reset_defaults()
+    configure_logging(json=True)
+    ingest(FakeAdapter([make_doc(1)]), session_factory)
+    events = [json.loads(line) for line in capsys.readouterr().err.splitlines()]
+    event = next(e for e in events if e["event"] == "adapter_event")
+    assert (event["run_id"], event["stage"], event["source"]) == ("r1", "ingest", "fake")
+    assert structlog.contextvars.get_contextvars() == {}
+    structlog.reset_defaults()
+
+
+def test_finish_failure_does_not_mask_original_error(session_factory, monkeypatch):
+    def broken_finish(self, *args, **kwargs):
+        raise RuntimeError("finish broke")
+
+    monkeypatch.setattr(PipelineRunRepo, "finish", broken_finish)
+    with pytest.raises(TransientHTTPError):
+        ingest(FakeAdapter(error=TransientHTTPError("boom")), session_factory)
+
+
+def test_finish_failure_without_prior_error_propagates(session_factory, monkeypatch):
+    def broken_finish(self, *args, **kwargs):
+        raise RuntimeError("finish broke")
+
+    monkeypatch.setattr(PipelineRunRepo, "finish", broken_finish)
+    with pytest.raises(RuntimeError, match="finish broke"):
+        ingest(FakeAdapter([make_doc(1)]), session_factory)
+
+
 def test_transient_error_reraises_and_closes_run(session_factory):
     ingest(FakeAdapter([make_doc(1)]), session_factory)
     before = stored_cursor(session_factory)
@@ -206,9 +298,10 @@ def test_cli_run_ingest_with_osf_fixtures(tmp_path, monkeypatch):
     runner = CliRunner()
     assert runner.invoke(app, ["db", "upgrade"]).exit_code == 0
     with respx.mock(assert_all_called=False) as router:
-        router.get(f"{API}/preprints/", params={"page": "2"}).mock(
-            return_value=httpx.Response(200, json=load("preprints_page2.json"))
-        )
+        router.get(
+            f"{API}/preprints/",
+            params={"filter[date_modified][gte]": "2026-12-08T21:00:00+00:00"},
+        ).mock(return_value=httpx.Response(200, json=load("preprints_page2.json")))
         router.get(f"{API}/preprints/").mock(
             return_value=httpx.Response(200, json=load("preprints_page1.json"))
         )
@@ -229,3 +322,12 @@ def test_cli_unknown_stage_exits_2():
     result = CliRunner().invoke(app, ["run", "--stage", "extract"])
     assert result.exit_code == 2
     assert "stage not implemented yet" in result.stderr
+
+
+def test_cli_unknown_source_exits_2_without_traceback(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'notify.db'}")
+    result = CliRunner().invoke(app, ["run", "--stage", "ingest", "--source", "nope"])
+    assert result.exit_code == 2
+    assert "unknown source 'nope'" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert result.exception is None or isinstance(result.exception, SystemExit)

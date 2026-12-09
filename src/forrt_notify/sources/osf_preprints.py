@@ -10,7 +10,7 @@ import httpx
 
 from forrt_notify.config import IngestSettings, OsfSettings
 from forrt_notify.doi import normalize_doi
-from forrt_notify.http import get_json
+from forrt_notify.http import TransientHTTPError, get_json
 from forrt_notify.logging import get_logger
 from forrt_notify.models.schemas import SourceDocument, WorkType
 from forrt_notify.sources.osf_versions import base_id, parse_version, related_dois
@@ -49,34 +49,68 @@ class OsfPreprintsAdapter:
     def _get(self, url: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         return get_json(self._client, url, params, sleep=self._sleep)
 
+    @staticmethod
+    def _provider_id(record: dict[str, Any]) -> str | None:
+        provider = ((record.get("relationships") or {}).get("provider") or {}).get("data") or {}
+        provider_id: str | None = provider.get("id")
+        return provider_id
+
     def fetch_since(self, since: datetime, *, limit: int) -> list[SourceDocument]:
-        url: str | None = f"{self._osf.api_base}/preprints/"
-        params: dict[str, Any] | None = {
-            "filter[date_modified][gte]": since.isoformat(),
-            "filter[date_published][gte]": self._ingest.start_date.isoformat(),
-            "filter[is_published]": "true",
-            "sort": "date_modified",
-            "page[size]": self._osf.page_size,
-        }
+        url = f"{self._osf.api_base}/preprints/"
+
+        def query(gte: str) -> dict[str, Any]:
+            return {
+                "filter[date_modified][gte]": gte,
+                "filter[date_published][gte]": self._ingest.start_date.isoformat(),
+                "filter[is_published]": "true",
+                "sort": "date_modified",
+                "page[size]": self._osf.page_size,
+            }
+
+        request_url: str = url
+        params: dict[str, Any] | None = query(since.isoformat())
         docs: list[SourceDocument] = []
-        excluded = 0
-        while url and len(docs) < limit:
-            page = self._get(url, params)
-            for record in page.get("data", []):
+        seen: set[str] = set()
+        excluded = skipped = 0
+        while True:
+            page = self._get(request_url, params)
+            data: list[dict[str, Any]] = page.get("data") or []
+            fresh = [r for r in data if r.get("id") not in seen]
+            if not fresh:
+                break
+            for record in fresh:
                 if len(docs) >= limit:
                     break
-                provider = record.get("relationships", {}).get("provider", {}).get("data", {})
-                if provider.get("id") in self._ingest.excluded_providers:
+                seen.add(record["id"])
+                if self._provider_id(record) in self._ingest.excluded_providers:
                     excluded += 1
                     continue
-                doc = self._to_document(record)
+                try:
+                    doc = self._to_document(record)
+                except Exception as exc:
+                    skipped += 1
+                    self._log.warning(
+                        "osf_record_skipped", source_id=record.get("id"), error=repr(exc)
+                    )
+                    continue
                 if doc is not None:
                     docs.append(doc)
-            url = page.get("links", {}).get("next")
-            params = None
-            if url and len(docs) < limit:
-                self._sleep(self._osf.request_delay_seconds)
-        self._log.info("osf_fetch_done", fetched=len(docs), excluded_providers_skipped=excluded)
+            next_link = (page.get("links") or {}).get("next")
+            if len(docs) >= limit or not next_link:
+                break
+            self._sleep(self._osf.request_delay_seconds)
+            modified = {(r.get("attributes") or {}).get("date_modified") for r in data}
+            last = _parse_datetime((data[-1].get("attributes") or {}).get("date_modified"))
+            if len(modified) == 1 or last is None:
+                request_url, params = next_link, None
+            else:
+                request_url, params = url, query(last.isoformat())
+        self._log.info(
+            "osf_fetch_done",
+            fetched=len(docs),
+            excluded_providers_skipped=excluded,
+            skipped=skipped,
+        )
         return docs
 
     def fetch_one(self, identifier: str) -> SourceDocument | None:
@@ -112,8 +146,8 @@ class OsfPreprintsAdapter:
 
     def _to_document(self, record: dict[str, Any]) -> SourceDocument | None:
         osf_id: str = record["id"]
-        attrs: dict[str, Any] = record.get("attributes", {})
-        links: dict[str, Any] = record.get("links", {})
+        attrs: dict[str, Any] = record.get("attributes") or {}
+        links: dict[str, Any] = record.get("links") or {}
         published_at = _parse_datetime(attrs.get("date_published"))
         if published_at is None:
             self._log.warning("osf_record_skipped_bad_date", source_id=osf_id)
@@ -129,11 +163,11 @@ class OsfPreprintsAdapter:
             work_family_id=base_id(osf_id),
             version=parse_version(osf_id)[1],
             work_type=WorkType.PREPRINT,
-            provider=record.get("relationships", {}).get("provider", {}).get("data", {}).get("id"),
-            title=attrs.get("title", ""),
+            provider=self._provider_id(record),
+            title=attrs.get("title") or "",
             doi=normalize_doi(links.get("preprint_doi")),
             related_dois=related_dois(links.get("preprint_doi"), attrs.get("doi")),
-            landing_url=links.get("html", ""),
+            landing_url=links.get("html") or "",
             file_url=file_url,
             file_mime=file_mime,
             published_at=published_at,
@@ -144,17 +178,23 @@ class OsfPreprintsAdapter:
         )
 
     def _primary_file(self, record: dict[str, Any]) -> tuple[str | None, str | None]:
-        rel = record.get("relationships", {}).get("primary_file", {})
-        href = rel.get("links", {}).get("related", {}).get("href")
+        rel = (record.get("relationships") or {}).get("primary_file") or {}
+        href = ((rel.get("links") or {}).get("related") or {}).get("href")
         if not href:
             return None, None
+        osf_id = record.get("id")
         try:
-            data = self._get(href)["data"]
+            data = (self._get(href).get("data")) or {}
         except httpx.HTTPStatusError as exc:
-            if exc.response.status_code == 404:
+            status = exc.response.status_code
+            if 400 <= status < 500 and status != 429:
+                self._log.info("osf_primary_file_unavailable", source_id=osf_id, status=status)
                 return None, None
             raise
-        attrs = data.get("attributes", {})
+        except TransientHTTPError as exc:
+            self._log.warning("osf_primary_file_failed", source_id=osf_id, error=str(exc))
+            return None, None
+        attrs = data.get("attributes") or {}
         # Current OSF file responses often omit content_type.
         mime = attrs.get("content_type") or mimetypes.guess_type(attrs.get("name") or "")[0]
-        return data.get("links", {}).get("download"), mime
+        return (data.get("links") or {}).get("download"), mime

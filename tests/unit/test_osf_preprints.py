@@ -6,6 +6,7 @@ from typing import Any
 import httpx
 import pytest
 import respx
+import structlog.testing
 
 from forrt_notify.config import IngestSettings, OsfSettings
 from forrt_notify.models.schemas import WorkType
@@ -13,7 +14,7 @@ from forrt_notify.sources.osf_preprints import OsfPreprintsAdapter
 
 FIXTURES = Path(__file__).parent.parent / "fixtures" / "osf"
 API = "https://api.osf.io/v2"
-PAGE2 = f"{API}/preprints/?page=2"
+PAGE1_LAST_MODIFIED = "2026-12-08T21:00:00+00:00"
 SINCE = datetime(2026, 10, 1, tzinfo=UTC)
 
 
@@ -36,10 +37,15 @@ def adapter(sleeps: list[float]):
 @pytest.fixture
 def osf_api():
     with respx.mock(assert_all_called=False) as router:
-        router.get(f"{API}/preprints/", params={"page": "2"}, name="page2").mock(
+        router.get(f"{API}/preprints/", params={"page": "2"}, name="next_link").mock(
             return_value=httpx.Response(200, json=load("preprints_page2.json"))
         )
-        router.get(f"{API}/preprints/").mock(
+        router.get(
+            f"{API}/preprints/",
+            params={"filter[date_modified][gte]": PAGE1_LAST_MODIFIED},
+            name="page2",
+        ).mock(return_value=httpx.Response(200, json=load("preprints_page2.json")))
+        router.get(f"{API}/preprints/", name="page1").mock(
             return_value=httpx.Response(200, json=load("preprints_page1.json"))
         )
         router.get(f"{API}/files/filea0000000000000000001/", name="file_a").mock(
@@ -80,7 +86,7 @@ def test_documents_follow_date_modified_order_not_date_published(adapter, osf_ap
 def test_record_without_date_modified_is_skipped(adapter, osf_api):
     page = load("preprints_page1.json")
     del page["data"][0]["attributes"]["date_modified"]
-    osf_api.get(f"{API}/preprints/").mock(return_value=httpx.Response(200, json=page))
+    osf_api["page1"].mock(return_value=httpx.Response(200, json=page))
     docs = adapter.fetch_since(SINCE, limit=50)
     assert "6nruf_v1" not in [d.source_id for d in docs]
 
@@ -131,12 +137,117 @@ def test_primary_file_404_gives_none(adapter, osf_api):
 def test_limit_stops_before_page_two(adapter, osf_api):
     docs = adapter.fetch_since(SINCE, limit=1)
     assert len(docs) == 1
-    assert all("page=2" not in str(c.request.url) for c in osf_api.calls)
+    assert not osf_api["page2"].called
+    assert not osf_api["next_link"].called
 
 
 def test_sleeps_request_delay_between_pages(adapter, osf_api, sleeps):
     adapter.fetch_since(SINCE, limit=50)
     assert sleeps == [OsfSettings().request_delay_seconds]
+
+
+def test_second_request_uses_last_date_modified_keyset(adapter, osf_api):
+    adapter.fetch_since(SINCE, limit=50)
+    listing = [c.request for c in osf_api.calls if c.request.url.path.endswith("/preprints/")]
+    assert len(listing) == 2
+    second = listing[1].url.params
+    assert second["filter[date_modified][gte]"] == PAGE1_LAST_MODIFIED
+    assert second["filter[date_published][gte]"] == "2026-09-17"
+    assert second["filter[is_published]"] == "true"
+    assert second["sort"] == "date_modified"
+    assert second["page[size]"] == "100"
+    assert osf_api["page2"].call_count == 1
+    assert not osf_api["next_link"].called
+
+
+def test_duplicate_ids_across_pages_are_dropped(adapter, osf_api):
+    page2 = load("preprints_page2.json")
+    page2["data"].insert(0, load("preprints_page1.json")["data"][-1])
+    osf_api["page2"].mock(return_value=httpx.Response(200, json=page2))
+    docs = adapter.fetch_since(SINCE, limit=50)
+    ids = [d.source_id for d in docs]
+    assert len(ids) == len(set(ids)) == 3
+
+
+def test_page_with_single_timestamp_follows_links_next(adapter, osf_api):
+    page1 = load("preprints_page1.json")
+    for record in page1["data"]:
+        record["attributes"]["date_modified"] = "2026-12-08T10:00:00.000000"
+    osf_api["page1"].mock(return_value=httpx.Response(200, json=page1))
+    docs = adapter.fetch_since(SINCE, limit=50)
+    assert osf_api["next_link"].call_count == 1
+    assert not osf_api["page2"].called
+    assert len(docs) == 3
+
+
+def test_page_returning_only_seen_records_stops(adapter, osf_api):
+    page2 = load("preprints_page2.json")
+    page2["links"]["next"] = f"{API}/preprints/?page=3"
+    osf_api["page2"].mock(return_value=httpx.Response(200, json=page2))
+    adapter.fetch_since(SINCE, limit=50)
+    assert osf_api["page2"].call_count == 1
+
+
+def _null_provider(page):
+    page["data"][0]["relationships"]["provider"]["data"] = None
+
+
+def _null_title(page):
+    page["data"][0]["attributes"]["title"] = None
+
+
+def _null_html_link(page):
+    page["data"][0]["links"]["html"] = None
+
+
+@pytest.mark.parametrize("mutate", [_null_provider, _null_title, _null_html_link])
+def test_explicit_nulls_do_not_drop_other_records(adapter, osf_api, mutate):
+    page = load("preprints_page1.json")
+    mutate(page)
+    osf_api["page1"].mock(return_value=httpx.Response(200, json=page))
+    docs = {d.source_id: d for d in adapter.fetch_since(SINCE, limit=50)}
+    assert {"5b8xu_v2", "nofil_v1"} <= set(docs)
+    if mutate is _null_title:
+        assert docs["6nruf_v1"].title == ""
+    if mutate is _null_html_link:
+        assert docs["6nruf_v1"].landing_url == ""
+
+
+def test_record_raising_during_mapping_is_skipped_and_counted(adapter, osf_api, monkeypatch):
+    real = adapter._to_document
+
+    def flaky(record):
+        if record["id"] == "5b8xu_v2":
+            raise ValueError("boom")
+        return real(record)
+
+    monkeypatch.setattr(adapter, "_to_document", flaky)
+    with structlog.testing.capture_logs() as logs:
+        docs = adapter.fetch_since(SINCE, limit=50)
+    assert sorted(d.source_id for d in docs) == ["6nruf_v1", "nofil_v1"]
+    done = next(e for e in logs if e["event"] == "osf_fetch_done")
+    assert done["skipped"] == 1
+    skipped = next(e for e in logs if e["event"] == "osf_record_skipped")
+    assert skipped["source_id"] == "5b8xu_v2"
+
+
+@pytest.mark.parametrize("status", [403, 410])
+def test_primary_file_4xx_gives_none_and_keeps_others(adapter, osf_api, status):
+    osf_api["file_a"].mock(return_value=httpx.Response(status))
+    docs = {d.source_id: d for d in adapter.fetch_since(SINCE, limit=50)}
+    assert docs["6nruf_v1"].file_url is None
+    assert docs["6nruf_v1"].file_mime is None
+    assert docs["5b8xu_v2"].file_url is not None
+    assert len(docs) == 3
+
+
+def test_primary_file_persistent_5xx_gives_none_and_keeps_others(adapter, osf_api):
+    osf_api["file_a"].mock(return_value=httpx.Response(500))
+    docs = {d.source_id: d for d in adapter.fetch_since(SINCE, limit=50)}
+    assert docs["6nruf_v1"].file_url is None
+    assert docs["6nruf_v1"].file_mime is None
+    assert docs["5b8xu_v2"].file_url is not None
+    assert len(docs) == 3
 
 
 def test_429_on_page_two_is_retried(adapter, osf_api, sleeps):
