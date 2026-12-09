@@ -1,0 +1,165 @@
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+import respx
+
+from forrt_notify.config import IngestSettings, OsfSettings
+from forrt_notify.models.schemas import WorkType
+from forrt_notify.sources.osf_preprints import OsfPreprintsAdapter
+
+FIXTURES = Path(__file__).parent.parent / "fixtures" / "osf"
+API = "https://api.osf.io/v2"
+PAGE2 = f"{API}/preprints/?page=2"
+SINCE = datetime(2026, 10, 1, tzinfo=UTC)
+
+
+def load(name: str) -> dict[str, Any]:
+    data: dict[str, Any] = json.loads((FIXTURES / name).read_text())
+    return data
+
+
+@pytest.fixture
+def sleeps() -> list[float]:
+    return []
+
+
+@pytest.fixture
+def adapter(sleeps: list[float]):
+    with httpx.Client() as client:
+        yield OsfPreprintsAdapter(client, OsfSettings(), IngestSettings(), sleep=sleeps.append)
+
+
+@pytest.fixture
+def osf_api():
+    with respx.mock(assert_all_called=False) as router:
+        router.get(f"{API}/preprints/", params={"page": "2"}, name="page2").mock(
+            return_value=httpx.Response(200, json=load("preprints_page2.json"))
+        )
+        router.get(f"{API}/preprints/").mock(
+            return_value=httpx.Response(200, json=load("preprints_page1.json"))
+        )
+        router.get(f"{API}/files/filea0000000000000000001/", name="file_a").mock(
+            return_value=httpx.Response(200, json=load("file_filea0000000000000000001.json"))
+        )
+        router.get(f"{API}/files/fileb0000000000000000002/").mock(
+            return_value=httpx.Response(200, json=load("file_fileb0000000000000000002.json"))
+        )
+        router.get(f"{API}/preprints/5b8xu_v2/").mock(
+            return_value=httpx.Response(200, json=load("preprint_single.json"))
+        )
+        yield router
+
+
+def test_fetch_since_skips_excluded_provider_and_missing_date(adapter, osf_api):
+    docs = adapter.fetch_since(SINCE, limit=50)
+    assert sorted(d.source_id for d in docs) == ["5b8xu_v2", "6nruf_v1", "nofil_v1"]
+    assert [d.published_at for d in docs] == sorted(d.published_at for d in docs)
+
+
+def test_first_request_carries_filters(adapter, osf_api):
+    adapter.fetch_since(SINCE, limit=50)
+    params = osf_api.calls[0].request.url.params
+    assert params["filter[date_published][gte]"] == SINCE.isoformat()
+    assert params["filter[is_published]"] == "true"
+    assert params["sort"] == "date_published"
+    assert params["page[size]"] == "100"
+
+
+def test_versioned_record_with_vor(adapter, osf_api):
+    docs = {d.source_id: d for d in adapter.fetch_since(SINCE, limit=50)}
+    v2 = docs["5b8xu_v2"]
+    assert v2.work_family_id == "5b8xu"
+    assert v2.version == 2
+    assert v2.source == "osf_preprints"
+    assert v2.work_type is WorkType.PREPRINT
+    assert v2.provider == "socarxiv"
+    assert v2.doi == "10.31235/osf.io/5b8xu_v2"
+    assert "10.1234/example.vor" in v2.related_dois
+    assert v2.landing_url == "https://osf.io/preprints/socarxiv/5b8xu_v2/"
+    assert v2.published_at.tzinfo is not None
+    assert set(v2.metadata) == {
+        "date_created",
+        "date_withdrawn",
+        "is_latest_version",
+        "is_published",
+    }
+    assert v2.file_url == "https://osf.io/download/fileb0000000000000000002/"
+    assert v2.file_mime.endswith("wordprocessingml.document")
+
+
+def test_unversioned_record_and_missing_primary_file(adapter, osf_api):
+    docs = {d.source_id: d for d in adapter.fetch_since(SINCE, limit=50)}
+    assert docs["6nruf_v1"].version == 1
+    assert docs["nofil_v1"].file_url is None
+    assert docs["nofil_v1"].file_mime is None
+
+
+def test_file_mime_falls_back_to_filename(adapter, osf_api):
+    docs = {d.source_id: d for d in adapter.fetch_since(SINCE, limit=50)}
+    assert docs["6nruf_v1"].file_mime == "application/pdf"
+
+
+def test_primary_file_404_gives_none(adapter, osf_api):
+    osf_api["file_a"].mock(return_value=httpx.Response(404))
+    docs = {d.source_id: d for d in adapter.fetch_since(SINCE, limit=50)}
+    assert docs["6nruf_v1"].file_url is None
+    assert docs["6nruf_v1"].file_mime is None
+
+
+def test_limit_stops_before_page_two(adapter, osf_api):
+    docs = adapter.fetch_since(SINCE, limit=1)
+    assert len(docs) == 1
+    assert all("page=2" not in str(c.request.url) for c in osf_api.calls)
+
+
+def test_sleeps_request_delay_between_pages(adapter, osf_api, sleeps):
+    adapter.fetch_since(SINCE, limit=50)
+    assert sleeps == [OsfSettings().request_delay_seconds]
+
+
+def test_429_on_page_two_is_retried(adapter, osf_api, sleeps):
+    osf_api["page2"].mock(
+        side_effect=[httpx.Response(429), httpx.Response(200, json=load("preprints_page2.json"))]
+    )
+    docs = adapter.fetch_since(SINCE, limit=50)
+    assert len(docs) == 3
+    assert 2 in sleeps
+
+
+@pytest.mark.parametrize(
+    "identifier",
+    [
+        "5b8xu_v2",
+        "10.31235/osf.io/5b8xu_v2",
+        "https://doi.org/10.31235/osf.io/5b8xu_v2",
+        "https://osf.io/5b8xu_v2",
+        "https://osf.io/preprints/socarxiv/5b8xu_v2/",
+    ],
+)
+def test_fetch_one_accepts_ids_dois_and_urls(adapter, osf_api, identifier):
+    doc = adapter.fetch_one(identifier)
+    assert doc is not None
+    assert doc.source_id == "5b8xu_v2"
+
+
+@respx.mock
+def test_fetch_one_vor_doi_uses_doi_filter(adapter):
+    route = respx.get(f"{API}/preprints/", params={"filter[doi]": "10.1234/example.vor"}).mock(
+        return_value=httpx.Response(200, json={"data": [load("preprint_single.json")["data"]]})
+    )
+    respx.get(f"{API}/files/fileb0000000000000000002/").mock(
+        return_value=httpx.Response(200, json=load("file_fileb0000000000000000002.json"))
+    )
+    doc = adapter.fetch_one("https://doi.org/10.1234/example.vor")
+    assert route.called
+    assert doc is not None
+    assert doc.source_id == "5b8xu_v2"
+
+
+def test_fetch_one_404_returns_none(adapter, osf_api):
+    osf_api.get(f"{API}/preprints/missing/").mock(return_value=httpx.Response(404))
+    assert adapter.fetch_one("https://osf.io/missing") is None

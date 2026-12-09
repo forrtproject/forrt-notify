@@ -1,0 +1,367 @@
+{
+  "data": [
+    {
+      "id": "nodat_v1",
+      "type": "preprints",
+      "attributes": {
+        "date_created": "2026-12-09T02:54:35.127082",
+        "date_modified": "2026-12-09T07:57:28.749820",
+        "date_published": null,
+        "original_publication_date": null,
+        "custom_publication_citation": null,
+        "doi": null,
+        "title": "Preprint without a publication date",
+        "description": "Fixture abstract.",
+        "is_published": true,
+        "is_preprint_orphan": false,
+        "license_record": {
+          "copyright_holders": [
+            "Clayton Antwan Williams"
+          ],
+          "year": "2026"
+        },
+        "tags": [
+          "Atakapa-Ishak",
+          "BAAJA",
+          "H.R. 2347",
+          "National Historic Preservation Act",
+          "Pecan Island",
+          "Section 106",
+          "sovereignty",
+          "tribal consultation"
+        ],
+        "preprint_doi_created": null,
+        "date_withdrawn": null,
+        "current_user_permissions": [],
+        "public": true,
+        "reviews_state": "accepted",
+        "date_last_transitioned": "2026-12-09T07:57:28.723888",
+        "version": 1,
+        "is_latest_version": true,
+        "is_migrated": false,
+        "has_coi": false,
+        "conflict_of_interest_statement": null,
+        "has_data_links": "not_applicable",
+        "why_no_data": null,
+        "data_links": [],
+        "has_prereg_links": "not_applicable",
+        "why_no_prereg": null,
+        "prereg_links": [],
+        "prereg_link_info": null,
+        "default_license_id": "563c1cf88c5e4a3877f9e96a",
+        "subjects": [
+          [
+            {
+              "id": "5a8c80f0c698300375c76c07",
+              "text": "Law"
+            }
+          ],
+          [
+            {
+              "id": "5a8c80f7c698300375c76d84",
+              "text": "Social and Behavioral Sciences"
+            }
+          ]
+        ]
+      },
+      "relationships": {
+        "versions": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/6nruf_v1/versions/",
+              "meta": {}
+            }
+          }
+        },
+        "citation": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/6nruf_v1/citation/",
+              "meta": {}
+            }
+          },
+          "data": {
+            "id": "6nruf_v1",
+            "type": "citation"
+          }
+        },
+        "identifiers": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/6nruf_v1/identifiers/",
+              "meta": {}
+            }
+          }
+        },
+        "node": {
+          "links": {
+            "self": {
+              "href": "https://api.osf.io/v2/preprints/6nruf_v1/relationships/node/",
+              "meta": {}
+            }
+          }
+        },
+        "license": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/licenses/563c1cf88c5e4a3877f9e965/",
+              "meta": {}
+            }
+          },
+          "data": {
+            "id": "563c1cf88c5e4a3877f9e965",
+            "type": "licenses"
+          }
+        },
+        "provider": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/providers/preprints/socarxiv/",
+              "meta": {}
+            }
+          },
+          "data": {
+            "id": "socarxiv",
+            "type": "preprint-providers"
+          }
+        },
+        "files": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/6nruf_v1/files/",
+              "meta": {}
+            }
+          }
+        },
+        "primary_file": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/files/6b18c2faece1842d33f44d50/",
+              "meta": {}
+            }
+          },
+          "data": {
+            "id": "6b18c2faece1842d33f44d50",
+            "type": "files"
+          }
+        },
+        "review_actions": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/6nruf_v1/review_actions/",
+              "meta": {}
+            }
+          }
+        },
+        "requests": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/6nruf_v1/requests/",
+              "meta": {}
+            }
+          }
+        },
+        "affiliated_institutions": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/6nruf_v1/institutions/",
+              "meta": {}
+            },
+            "self": {
+              "href": "https://api.osf.io/v2/preprints/6nruf_v1/relationships/institutions/",
+              "meta": {}
+            }
+          }
+        }
+      },
+      "links": {
+        "self": "https://api.osf.io/v2/preprints/6nruf_v1/",
+        "html": "https://osf.io/preprints/socarxiv/6nruf_v1/",
+        "preprint_doi": "https://doi.org/10.31235/osf.io/nodat_v1",
+        "iri": "https://osf.io/6nruf"
+      }
+    },
+    {
+      "id": "nofil_v1",
+      "type": "preprints",
+      "attributes": {
+        "date_created": "2026-12-09T02:54:35.127082",
+        "date_modified": "2026-12-09T07:57:28.749820",
+        "date_published": "2026-12-09T08:00:00.000000",
+        "original_publication_date": null,
+        "custom_publication_citation": null,
+        "doi": null,
+        "title": "Preprint without a primary file",
+        "description": "Fixture abstract.",
+        "is_published": true,
+        "is_preprint_orphan": false,
+        "license_record": {
+          "copyright_holders": [
+            "Clayton Antwan Williams"
+          ],
+          "year": "2026"
+        },
+        "tags": [
+          "Atakapa-Ishak",
+          "BAAJA",
+          "H.R. 2347",
+          "National Historic Preservation Act",
+          "Pecan Island",
+          "Section 106",
+          "sovereignty",
+          "tribal consultation"
+        ],
+        "preprint_doi_created": null,
+        "date_withdrawn": null,
+        "current_user_permissions": [],
+        "public": true,
+        "reviews_state": "accepted",
+        "date_last_transitioned": "2026-12-09T07:57:28.723888",
+        "version": 1,
+        "is_latest_version": true,
+        "is_migrated": false,
+        "has_coi": false,
+        "conflict_of_interest_statement": null,
+        "has_data_links": "not_applicable",
+        "why_no_data": null,
+        "data_links": [],
+        "has_prereg_links": "not_applicable",
+        "why_no_prereg": null,
+        "prereg_links": [],
+        "prereg_link_info": null,
+        "default_license_id": "563c1cf88c5e4a3877f9e96a",
+        "subjects": [
+          [
+            {
+              "id": "5a8c80f0c698300375c76c07",
+              "text": "Law"
+            }
+          ],
+          [
+            {
+              "id": "5a8c80f7c698300375c76d84",
+              "text": "Social and Behavioral Sciences"
+            }
+          ]
+        ]
+      },
+      "relationships": {
+        "versions": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/6nruf_v1/versions/",
+              "meta": {}
+            }
+          }
+        },
+        "citation": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/6nruf_v1/citation/",
+              "meta": {}
+            }
+          },
+          "data": {
+            "id": "6nruf_v1",
+            "type": "citation"
+          }
+        },
+        "identifiers": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/6nruf_v1/identifiers/",
+              "meta": {}
+            }
+          }
+        },
+        "node": {
+          "links": {
+            "self": {
+              "href": "https://api.osf.io/v2/preprints/6nruf_v1/relationships/node/",
+              "meta": {}
+            }
+          }
+        },
+        "license": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/licenses/563c1cf88c5e4a3877f9e965/",
+              "meta": {}
+            }
+          },
+          "data": {
+            "id": "563c1cf88c5e4a3877f9e965",
+            "type": "licenses"
+          }
+        },
+        "provider": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/providers/preprints/socarxiv/",
+              "meta": {}
+            }
+          },
+          "data": {
+            "id": "socarxiv",
+            "type": "preprint-providers"
+          }
+        },
+        "files": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/6nruf_v1/files/",
+              "meta": {}
+            }
+          }
+        },
+        "review_actions": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/6nruf_v1/review_actions/",
+              "meta": {}
+            }
+          }
+        },
+        "requests": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/6nruf_v1/requests/",
+              "meta": {}
+            }
+          }
+        },
+        "affiliated_institutions": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/6nruf_v1/institutions/",
+              "meta": {}
+            },
+            "self": {
+              "href": "https://api.osf.io/v2/preprints/6nruf_v1/relationships/institutions/",
+              "meta": {}
+            }
+          }
+        }
+      },
+      "links": {
+        "self": "https://api.osf.io/v2/preprints/6nruf_v1/",
+        "html": "https://osf.io/preprints/socarxiv/nofil_v1/",
+        "preprint_doi": "https://doi.org/10.31235/osf.io/nofil_v1",
+        "iri": "https://osf.io/6nruf"
+      },
+      "title": "Preprint without a primary file"
+    }
+  ],
+  "links": {
+    "first": null,
+    "prev": null,
+    "next": null,
+    "last": null,
+    "meta": {}
+  },
+  "meta": {
+    "total": 5,
+    "per_page": 3,
+    "version": "2.20"
+  }
+}

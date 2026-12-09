@@ -1,0 +1,607 @@
+{
+  "data": [
+    {
+      "id": "6nruf_v1",
+      "type": "preprints",
+      "attributes": {
+        "date_created": "2026-12-09T02:54:35.127082",
+        "date_modified": "2026-12-09T07:57:28.749820",
+        "date_published": "2026-12-09T07:57:28.723888",
+        "original_publication_date": null,
+        "custom_publication_citation": null,
+        "doi": null,
+        "title": "The Algorithm of Distraction: Manufactured Division, the Bipartisan American Affordability and Jobs Act of 2026, and the Clock Now Governing Tribal Consultation",
+        "description": "Fixture abstract.",
+        "is_published": true,
+        "is_preprint_orphan": false,
+        "license_record": {
+          "copyright_holders": [
+            "Clayton Antwan Williams"
+          ],
+          "year": "2026"
+        },
+        "tags": [
+          "Atakapa-Ishak",
+          "BAAJA",
+          "H.R. 2347",
+          "National Historic Preservation Act",
+          "Pecan Island",
+          "Section 106",
+          "sovereignty",
+          "tribal consultation"
+        ],
+        "preprint_doi_created": null,
+        "date_withdrawn": null,
+        "current_user_permissions": [],
+        "public": true,
+        "reviews_state": "accepted",
+        "date_last_transitioned": "2026-12-09T07:57:28.723888",
+        "version": 1,
+        "is_latest_version": true,
+        "is_migrated": false,
+        "has_coi": false,
+        "conflict_of_interest_statement": null,
+        "has_data_links": "not_applicable",
+        "why_no_data": null,
+        "data_links": [],
+        "has_prereg_links": "not_applicable",
+        "why_no_prereg": null,
+        "prereg_links": [],
+        "prereg_link_info": null,
+        "default_license_id": "563c1cf88c5e4a3877f9e96a",
+        "subjects": [
+          [
+            {
+              "id": "5a8c80f0c698300375c76c07",
+              "text": "Law"
+            }
+          ],
+          [
+            {
+              "id": "5a8c80f7c698300375c76d84",
+              "text": "Social and Behavioral Sciences"
+            }
+          ]
+        ]
+      },
+      "relationships": {
+        "versions": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/6nruf_v1/versions/",
+              "meta": {}
+            }
+          }
+        },
+        "citation": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/6nruf_v1/citation/",
+              "meta": {}
+            }
+          },
+          "data": {
+            "id": "6nruf_v1",
+            "type": "citation"
+          }
+        },
+        "identifiers": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/6nruf_v1/identifiers/",
+              "meta": {}
+            }
+          }
+        },
+        "node": {
+          "links": {
+            "self": {
+              "href": "https://api.osf.io/v2/preprints/6nruf_v1/relationships/node/",
+              "meta": {}
+            }
+          }
+        },
+        "license": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/licenses/563c1cf88c5e4a3877f9e965/",
+              "meta": {}
+            }
+          },
+          "data": {
+            "id": "563c1cf88c5e4a3877f9e965",
+            "type": "licenses"
+          }
+        },
+        "provider": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/providers/preprints/socarxiv/",
+              "meta": {}
+            }
+          },
+          "data": {
+            "id": "socarxiv",
+            "type": "preprint-providers"
+          }
+        },
+        "files": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/6nruf_v1/files/",
+              "meta": {}
+            }
+          }
+        },
+        "primary_file": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/files/filea0000000000000000001/",
+              "meta": {}
+            }
+          },
+          "data": {
+            "id": "filea0000000000000000001",
+            "type": "files"
+          }
+        },
+        "review_actions": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/6nruf_v1/review_actions/",
+              "meta": {}
+            }
+          }
+        },
+        "requests": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/6nruf_v1/requests/",
+              "meta": {}
+            }
+          }
+        },
+        "affiliated_institutions": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/6nruf_v1/institutions/",
+              "meta": {}
+            },
+            "self": {
+              "href": "https://api.osf.io/v2/preprints/6nruf_v1/relationships/institutions/",
+              "meta": {}
+            }
+          }
+        }
+      },
+      "links": {
+        "self": "https://api.osf.io/v2/preprints/6nruf_v1/",
+        "html": "https://osf.io/preprints/socarxiv/6nruf_v1/",
+        "preprint_doi": "https://doi.org/10.31235/osf.io/6nruf_v1",
+        "iri": "https://osf.io/6nruf"
+      }
+    },
+    {
+      "id": "5b8xu_v2",
+      "type": "preprints",
+      "attributes": {
+        "date_created": "2026-12-08T20:24:19.052986",
+        "date_modified": "2026-12-08T20:58:36.641531",
+        "date_published": "2026-12-08T20:58:36.616587",
+        "original_publication_date": null,
+        "custom_publication_citation": null,
+        "doi": "10.1234/example.vor",
+        "title": "Versioned preprint with a version of record",
+        "description": "Fixture abstract.",
+        "is_published": true,
+        "is_preprint_orphan": false,
+        "license_record": {
+          "copyright_holders": [],
+          "year": null
+        },
+        "tags": [
+          "Discourse Analysis",
+          "Epistemic Network Analysis",
+          "Generation Z",
+          "Global Human Flourishing",
+          "New York Times",
+          "Quantitative Ethnography"
+        ],
+        "preprint_doi_created": null,
+        "date_withdrawn": null,
+        "current_user_permissions": [],
+        "public": true,
+        "reviews_state": "accepted",
+        "date_last_transitioned": "2026-12-08T20:58:36.616587",
+        "version": 1,
+        "is_latest_version": true,
+        "is_migrated": false,
+        "has_coi": false,
+        "conflict_of_interest_statement": null,
+        "has_data_links": "not_applicable",
+        "why_no_data": null,
+        "data_links": [],
+        "has_prereg_links": "not_applicable",
+        "why_no_prereg": null,
+        "prereg_links": [],
+        "prereg_link_info": null,
+        "default_license_id": "563c1cf88c5e4a3877f9e96a",
+        "subjects": [
+          [
+            {
+              "id": "5a8c80f7c698300375c76d84",
+              "text": "Social and Behavioral Sciences"
+            },
+            {
+              "id": "5a8c80f7c698300375c76d98",
+              "text": "Psychology"
+            },
+            {
+              "id": "5a8c80f7c698300375c76da2",
+              "text": "Social Psychology"
+            }
+          ],
+          [
+            {
+              "id": "5a8c80f7c698300375c76d84",
+              "text": "Social and Behavioral Sciences"
+            },
+            {
+              "id": "5a8c80f7c698300375c76d98",
+              "text": "Psychology"
+            },
+            {
+              "id": "5a8c80f8c698300375c76da6",
+              "text": "Industrial and Organizational Psychology"
+            }
+          ],
+          [
+            {
+              "id": "5a8c80f7c698300375c76d84",
+              "text": "Social and Behavioral Sciences"
+            },
+            {
+              "id": "5a8c80f8c698300375c76dd1",
+              "text": "Leadership Studies"
+            }
+          ],
+          [
+            {
+              "id": "5a8c80f7c698300375c76d84",
+              "text": "Social and Behavioral Sciences"
+            },
+            {
+              "id": "5a8c80f9c698300375c76e0d",
+              "text": "Communication"
+            },
+            {
+              "id": "5a8c80f9c698300375c76e18",
+              "text": "Social Media"
+            }
+          ],
+          [
+            {
+              "id": "5a8c80f7c698300375c76d84",
+              "text": "Social and Behavioral Sciences"
+            },
+            {
+              "id": "5a8c80fac698300375c76e20",
+              "text": "Sociology"
+            }
+          ]
+        ]
+      },
+      "relationships": {
+        "versions": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/5b8xu_v1/versions/",
+              "meta": {}
+            }
+          }
+        },
+        "citation": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/5b8xu_v1/citation/",
+              "meta": {}
+            }
+          },
+          "data": {
+            "id": "5b8xu_v1",
+            "type": "citation"
+          }
+        },
+        "identifiers": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/5b8xu_v1/identifiers/",
+              "meta": {}
+            }
+          }
+        },
+        "node": {
+          "links": {
+            "self": {
+              "href": "https://api.osf.io/v2/preprints/5b8xu_v1/relationships/node/",
+              "meta": {}
+            }
+          }
+        },
+        "license": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/licenses/563c1cf88c5e4a3877f9e96a/",
+              "meta": {}
+            }
+          },
+          "data": {
+            "id": "563c1cf88c5e4a3877f9e96a",
+            "type": "licenses"
+          }
+        },
+        "provider": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/providers/preprints/socarxiv/",
+              "meta": {}
+            }
+          },
+          "data": {
+            "id": "socarxiv",
+            "type": "preprint-providers"
+          }
+        },
+        "files": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/5b8xu_v1/files/",
+              "meta": {}
+            }
+          }
+        },
+        "primary_file": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/files/fileb0000000000000000002/",
+              "meta": {}
+            }
+          },
+          "data": {
+            "id": "fileb0000000000000000002",
+            "type": "files"
+          }
+        },
+        "review_actions": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/5b8xu_v1/review_actions/",
+              "meta": {}
+            }
+          }
+        },
+        "requests": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/5b8xu_v1/requests/",
+              "meta": {}
+            }
+          }
+        },
+        "affiliated_institutions": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/5b8xu_v1/institutions/",
+              "meta": {}
+            },
+            "self": {
+              "href": "https://api.osf.io/v2/preprints/5b8xu_v1/relationships/institutions/",
+              "meta": {}
+            }
+          }
+        }
+      },
+      "links": {
+        "self": "https://api.osf.io/v2/preprints/5b8xu_v2/",
+        "html": "https://osf.io/preprints/socarxiv/5b8xu_v2/",
+        "preprint_doi": "https://doi.org/10.31235/osf.io/5b8xu_v2",
+        "iri": "https://osf.io/5b8xu"
+      }
+    },
+    {
+      "id": "5qbxe_v1",
+      "type": "preprints",
+      "attributes": {
+        "date_created": "2026-12-08T18:51:15.358983",
+        "date_modified": "2026-12-08T19:33:56.896409",
+        "date_published": "2026-12-08T19:33:56.868644",
+        "original_publication_date": null,
+        "custom_publication_citation": null,
+        "doi": null,
+        "title": "Everyday Language Models Rarely Relay Whether a Psychological Finding Replicated: A Relay Study and the Third Knowledge Regime",
+        "description": "Fixture abstract.",
+        "is_published": true,
+        "is_preprint_orphan": false,
+        "license_record": {
+          "copyright_holders": [],
+          "year": null
+        },
+        "tags": [
+          "knowledge regimes",
+          "large language models",
+          "metascience",
+          "peer review",
+          "replication",
+          "Reproducibility Project: Psychology",
+          "science communication",
+          "verification"
+        ],
+        "preprint_doi_created": null,
+        "date_withdrawn": null,
+        "current_user_permissions": [],
+        "public": true,
+        "reviews_state": "accepted",
+        "date_last_transitioned": "2026-12-08T19:33:56.868644",
+        "version": 1,
+        "is_latest_version": true,
+        "is_migrated": false,
+        "has_coi": false,
+        "conflict_of_interest_statement": null,
+        "has_data_links": "available",
+        "why_no_data": null,
+        "data_links": [
+          "https://github.com/carlosravello-png/rpp-relay-audit"
+        ],
+        "has_prereg_links": "no",
+        "why_no_prereg": "The study was not preregistered in a registry. The design, the coding rule and the refutation criterion were written and committed to the public repository before the responses were read; the commit history is public. Analyses added after the results are declared as such in the manuscript.",
+        "prereg_links": [],
+        "prereg_link_info": null,
+        "default_license_id": "563c1cf88c5e4a3877f9e96a",
+        "subjects": [
+          [
+            {
+              "id": "5c81de83e48c52001647c154",
+              "text": "Social and Behavioral Sciences"
+            },
+            {
+              "id": "5c81de85e48c52001647c17e",
+              "text": "Psychology"
+            },
+            {
+              "id": "5c81de86e48c52001647c1b9",
+              "text": "Other Psychology"
+            }
+          ]
+        ]
+      },
+      "relationships": {
+        "versions": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/5qbxe_v1/versions/",
+              "meta": {}
+            }
+          }
+        },
+        "citation": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/5qbxe_v1/citation/",
+              "meta": {}
+            }
+          },
+          "data": {
+            "id": "5qbxe_v1",
+            "type": "citation"
+          }
+        },
+        "identifiers": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/5qbxe_v1/identifiers/",
+              "meta": {}
+            }
+          }
+        },
+        "node": {
+          "links": {
+            "self": {
+              "href": "https://api.osf.io/v2/preprints/5qbxe_v1/relationships/node/",
+              "meta": {}
+            }
+          }
+        },
+        "license": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/licenses/563c1cf88c5e4a3877f9e96a/",
+              "meta": {}
+            }
+          },
+          "data": {
+            "id": "563c1cf88c5e4a3877f9e96a",
+            "type": "licenses"
+          }
+        },
+        "provider": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/providers/preprints/metaarxiv/",
+              "meta": {}
+            }
+          },
+          "data": {
+            "id": "thesiscommons",
+            "type": "preprint-providers"
+          }
+        },
+        "files": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/5qbxe_v1/files/",
+              "meta": {}
+            }
+          }
+        },
+        "primary_file": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/files/6b185202d89b605d42ac3cd1/",
+              "meta": {}
+            }
+          },
+          "data": {
+            "id": "6b185202d89b605d42ac3cd1",
+            "type": "files"
+          }
+        },
+        "review_actions": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/5qbxe_v1/review_actions/",
+              "meta": {}
+            }
+          }
+        },
+        "requests": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/5qbxe_v1/requests/",
+              "meta": {}
+            }
+          }
+        },
+        "affiliated_institutions": {
+          "links": {
+            "related": {
+              "href": "https://api.osf.io/v2/preprints/5qbxe_v1/institutions/",
+              "meta": {}
+            },
+            "self": {
+              "href": "https://api.osf.io/v2/preprints/5qbxe_v1/relationships/institutions/",
+              "meta": {}
+            }
+          }
+        }
+      },
+      "links": {
+        "self": "https://api.osf.io/v2/preprints/5qbxe_v1/",
+        "html": "https://osf.io/preprints/metaarxiv/5qbxe_v1/",
+        "preprint_doi": "https://doi.org/10.31222/osf.io/5qbxe_v1",
+        "iri": "https://osf.io/5qbxe"
+      }
+    }
+  ],
+  "links": {
+    "first": null,
+    "prev": null,
+    "next": "https://api.osf.io/v2/preprints/?page=2",
+    "last": "https://api.osf.io/v2/preprints/?page=2",
+    "meta": {}
+  },
+  "meta": {
+    "total": 5,
+    "per_page": 3,
+    "version": "2.20"
+  }
+}

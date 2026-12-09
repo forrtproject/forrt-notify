@@ -29,6 +29,7 @@ dev = ["pytest", "pytest-cov", "respx", "ruff", "mypy"]
 forrt-notify = "forrt_notify.cli:app"
 
 [project.entry-points."forrt_notify.sources"]
+osf_preprints = "forrt_notify.sources.osf_preprints:OsfPreprintsAdapter"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/forrt_notify"]
