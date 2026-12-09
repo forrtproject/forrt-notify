@@ -42,9 +42,12 @@ def run(
     source: str = typer.Option("osf_preprints", "--source", help="Source adapter name."),
     limit: int = typer.Option(500, "--limit", help="Maximum documents to fetch."),
     max_seconds: float | None = typer.Option(None, "--max-seconds", help="Time budget."),
+    retry_unsupported: bool = typer.Option(
+        False, "--retry-unsupported", help="Parse stage: also retry documents marked unsupported."
+    ),
 ) -> None:
     if stage == "parse":
-        _run_parse_stage(limit, max_seconds)
+        _run_parse_stage(limit, max_seconds, retry_unsupported)
         return
     if stage != "ingest":
         typer.echo("stage not implemented yet", err=True)
@@ -88,7 +91,7 @@ def run(
     raise typer.Exit(1 if result.errors else 0)
 
 
-def _run_parse_stage(limit: int, max_seconds: float | None) -> None:
+def _run_parse_stage(limit: int, max_seconds: float | None, retry_unsupported: bool) -> None:
     import dataclasses
     import json
     from pathlib import Path
@@ -140,6 +143,7 @@ def _run_parse_stage(limit: int, max_seconds: float | None) -> None:
                 run_id=new_run_id(),
                 soffice_bin=find_soffice(settings.parsing.soffice_bin),
                 refetch=refetch,
+                retry_unsupported=retry_unsupported,
             )
         except Exception as exc:
             typer.echo(f"parse failed: {exc}", err=True)

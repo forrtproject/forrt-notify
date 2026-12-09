@@ -37,6 +37,13 @@ OFFICE_MIME_TYPES = frozenset(
         "application/vnd.oasis.opendocument.text",
     }
 )
+CONVERTIBLE_MIME_TYPES = OFFICE_MIME_TYPES | {
+    "text/html",
+    "application/xhtml+xml",
+    "application/rtf",
+    "text/rtf",
+    "text/plain",
+}
 RTF_MAGIC = b"{\\rtf"
 TEI_ROOT = "{http://www.tei-c.org/ns/1.0}TEI"
 XHTML_ROOT = "{http://www.w3.org/1999/xhtml}html"

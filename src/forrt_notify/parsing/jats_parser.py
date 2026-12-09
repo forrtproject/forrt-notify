@@ -129,12 +129,13 @@ def parse_jats_references(xml: str) -> list[ExtractedReference]:
         if citation is None:
             raw = _text_without_label(ref)
             doi = _doi(ref)
+            printed = _element_citation_text(ref)
             refs.append(
                 ExtractedReference(
                     ref_index=index,
                     raw_citation=raw,
                     doi=doi,
-                    doi_source=doi_source(doi, raw, fallback="jats"),
+                    doi_source=doi_source(doi, printed, fallback="jats"),
                     title=None,
                     authors=[],
                     year=None,
@@ -144,7 +145,8 @@ def parse_jats_references(xml: str) -> list[ExtractedReference]:
         element_style = _local(citation) == "element-citation"
         raw = _element_citation_text(citation) if element_style else _full_text(citation)
         doi = _doi(citation)
-        source = "jats" if element_style and doi else doi_source(doi, raw, fallback="jats")
+        printed = raw if element_style else _element_citation_text(citation)
+        source = "jats" if element_style and doi else doi_source(doi, printed, fallback="jats")
         refs.append(
             ExtractedReference(
                 ref_index=index,

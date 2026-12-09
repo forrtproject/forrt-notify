@@ -1,6 +1,6 @@
 import re
 
-_ZERO_WIDTH = re.compile(r"[​‌‍⁠﻿]")
+_ZERO_WIDTH = re.compile("[\u200b\u200c\u200d\u2060\ufeff]")
 _ENDERS = " \t\r\n)]}>\"',;"
 _CLOSERS = " \t\r\n)]}>\"'"
 

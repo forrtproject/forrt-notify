@@ -170,3 +170,36 @@ def test_cache_rejects_unsafe_keys(tmp_path, document_id, sha):
     with pytest.raises(ValueError):
         cache.put(document_id, sha, "<TEI/>")
     assert not list(tmp_path.rglob("*"))
+
+
+def test_jats_cache_round_trip_and_default_path(tmp_path):
+    from forrt_notify.parsing.grobid import TeiCache
+
+    cache = TeiCache(tmp_path)
+    assert cache.ref_for(12, SHA) == f"12/{SHA}.tei.xml"
+    assert cache.ref_for(12, SHA, fmt="jats") == f"12/{SHA}.jats.xml"
+    assert cache.put(12, SHA, "<article/>", fmt="jats") == f"12/{SHA}.jats.xml"
+    assert cache.get(12, SHA, fmt="jats") == "<article/>"
+    assert cache.get(12, SHA) is None
+
+
+def test_cache_rejects_unknown_format(tmp_path):
+    from forrt_notify.parsing.grobid import TeiCache
+
+    cache = TeiCache(tmp_path)
+    for call in (
+        lambda: cache.ref_for(12, SHA, fmt="pdf"),
+        lambda: cache.get(12, SHA, fmt="../x"),
+        lambda: cache.put(12, SHA, "x", fmt="docx"),
+    ):
+        with pytest.raises(ValueError):
+            call()
+
+
+def test_format_of_reads_ref_suffix():
+    from forrt_notify.parsing.grobid import TeiCache
+
+    assert TeiCache.format_of(f"12/{SHA}.tei.xml") == "tei"
+    assert TeiCache.format_of(f"12/{SHA}.jats.xml") == "jats"
+    with pytest.raises(ValueError):
+        TeiCache.format_of(f"12/{SHA}.pdf")

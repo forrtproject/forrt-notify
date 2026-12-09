@@ -68,12 +68,17 @@ class DocumentRepo:
         return None if row is None else self._to_source_document(row)
 
     def pending_for_parse(
-        self, limit: int, exclude_mime_types: Collection[str] = ()
+        self,
+        limit: int,
+        exclude_mime_types: Collection[str] = (),
+        *,
+        include_unsupported: bool = False,
     ) -> list[tuple[int, SourceDocument]]:
         condition: ColumnElement[bool] = Document.file_url.is_not(None)
         if exclude_mime_types:
             condition = and_(condition, self._mime_not_in(exclude_mime_types))
-        return self._ingested(condition, limit)
+        statuses = ("ingested", "unsupported") if include_unsupported else ("ingested",)
+        return self._with_status(statuses, condition, limit)
 
     def count_pending_with_mime(self, mime_types: Collection[str]) -> int:
         return (
@@ -104,9 +109,14 @@ class DocumentRepo:
         self._session.flush()
 
     def _ingested(self, condition: Any, limit: int) -> list[tuple[int, SourceDocument]]:
+        return self._with_status(("ingested",), condition, limit)
+
+    def _with_status(
+        self, statuses: Collection[str], condition: Any, limit: int
+    ) -> list[tuple[int, SourceDocument]]:
         rows = self._session.scalars(
             select(Document)
-            .where(Document.status == "ingested", condition)
+            .where(Document.status.in_(statuses), condition)
             .order_by(Document.id)
             .limit(limit)
         ).all()

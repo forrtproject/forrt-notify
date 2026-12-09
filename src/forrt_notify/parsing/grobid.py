@@ -47,27 +47,37 @@ class GrobidClient:
 
 
 _SHA256 = re.compile(r"[0-9a-f]{64}")
+_CACHE_FORMATS = frozenset({"tei", "jats"})
 
 
 class TeiCache:
     def __init__(self, root: Path) -> None:
         self._root = root
 
-    def ref_for(self, document_id: int, file_sha256: str) -> str:
+    def ref_for(self, document_id: int, file_sha256: str, fmt: str = "tei") -> str:
         if not isinstance(document_id, int) or isinstance(document_id, bool):
             raise ValueError(f"document_id must be an int, got {document_id!r}")
         if not isinstance(file_sha256, str) or not _SHA256.fullmatch(file_sha256):
             raise ValueError(f"file_sha256 must be 64 lowercase hex chars, got {file_sha256!r}")
-        return f"{document_id}/{file_sha256}.tei.xml"
+        if fmt not in _CACHE_FORMATS:
+            raise ValueError(f"fmt must be one of {sorted(_CACHE_FORMATS)}, got {fmt!r}")
+        return f"{document_id}/{file_sha256}.{fmt}.xml"
 
-    def get(self, document_id: int, file_sha256: str) -> str | None:
-        path = self._root / self.ref_for(document_id, file_sha256)
+    @staticmethod
+    def format_of(tei_ref: str) -> str:
+        for fmt in sorted(_CACHE_FORMATS):
+            if tei_ref.endswith(f".{fmt}.xml"):
+                return fmt
+        raise ValueError(f"unrecognised cache ref: {tei_ref!r}")
+
+    def get(self, document_id: int, file_sha256: str, fmt: str = "tei") -> str | None:
+        path = self._root / self.ref_for(document_id, file_sha256, fmt)
         if not path.is_file():
             return None
         return path.read_text(encoding="utf-8")
 
-    def put(self, document_id: int, file_sha256: str, tei: str) -> str:
-        ref = self.ref_for(document_id, file_sha256)
+    def put(self, document_id: int, file_sha256: str, tei: str, fmt: str = "tei") -> str:
+        ref = self.ref_for(document_id, file_sha256, fmt)
         path = self._root / ref
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(f"{path.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp")

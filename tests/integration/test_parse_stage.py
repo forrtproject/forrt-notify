@@ -34,6 +34,7 @@ TEI = (REPO_ROOT / "tests" / "fixtures" / "grobid" / "3eazu_v1.tei.xml").read_te
 GROBID = "http://grobid.test"
 PROCESS = f"{GROBID}/api/processReferences"
 PDF = make_pdf(pages=5, words_per_page=250)
+JATS = (REPO_ROOT / "tests" / "fixtures" / "jats" / "element_citation_PMC4573467.xml").read_bytes()
 
 
 def file_url(i: int) -> str:
@@ -134,7 +135,7 @@ def test_rerun_uses_cache_without_calling_grobid(session_factory, tmp_path):
         assert s.scalar(select(func.count()).select_from(DocumentArtifact)) == 1
 
 
-def test_html_body_is_skipped_unsupported_format(session_factory, tmp_path):
+def test_svg_body_is_marked_unsupported(session_factory, tmp_path):
     (doc_id,) = seed(session_factory, make_doc(1))
     with respx.mock(assert_all_called=False) as router:
         serve(router, 1, b'<svg xmlns="http://www.w3.org/2000/svg"/>')
@@ -142,7 +143,121 @@ def test_html_body_is_skipped_unsupported_format(session_factory, tmp_path):
         result = parse(session_factory, tmp_path)
     assert route.call_count == 0
     assert result.skipped == {"unsupported_format": 1}
+    assert status_of(session_factory, doc_id) == "unsupported"
+
+
+def test_jats_body_parsed_without_grobid(session_factory, tmp_path):
+    (doc_id,) = seed(session_factory, make_doc(1))
+    with respx.mock(assert_all_called=False) as router:
+        serve(router, 1, JATS)
+        route = router.post(PROCESS).mock(return_value=httpx.Response(200, text=TEI))
+        result = parse(session_factory, tmp_path)
+    assert route.call_count == 0
+    assert (result.parsed, result.references) == (1, 22)
+    assert status_of(session_factory, doc_id) == "parsed"
+    with session_factory() as s:
+        artifact = s.scalar(select(DocumentArtifact))
+        assert TeiCache.format_of(artifact.tei_ref) == "jats"
+        assert artifact.tei_ref == f"{doc_id}/{artifact.file_sha256}.jats.xml"
+    assert (tmp_path / "tei" / artifact.tei_ref).is_file()
+
+
+def test_tei_body_parsed_without_grobid(session_factory, tmp_path):
+    (doc_id,) = seed(session_factory, make_doc(1))
+    with respx.mock(assert_all_called=False) as router:
+        serve(router, 1, TEI.encode())
+        route = router.post(PROCESS).mock(return_value=httpx.Response(200, text=TEI))
+        result = parse(session_factory, tmp_path)
+    assert route.call_count == 0
+    assert (result.parsed, result.references) == (1, 25)
+    assert status_of(session_factory, doc_id) == "parsed"
+    with session_factory() as s:
+        assert TeiCache.format_of(s.scalar(select(DocumentArtifact)).tei_ref) == "tei"
+
+
+def test_pdf_artifact_format_is_tei(session_factory, tmp_path):
+    seed(session_factory, make_doc(1))
+    with respx.mock(assert_all_called=False) as router:
+        serve(router, 1)
+        router.post(PROCESS).mock(return_value=httpx.Response(200, text=TEI))
+        parse(session_factory, tmp_path)
+    with session_factory() as s:
+        assert TeiCache.format_of(s.scalar(select(DocumentArtifact)).tei_ref) == "tei"
+
+
+def test_unsupported_does_not_consume_limit(session_factory, tmp_path):
+    bad, good = seed(session_factory, make_doc(1), make_doc(2))
+    with respx.mock(assert_all_called=False) as router:
+        serve(router, 1, b'<svg xmlns="http://www.w3.org/2000/svg"/>')
+        serve(router, 2)
+        router.post(PROCESS).mock(return_value=httpx.Response(200, text=TEI))
+        parse(session_factory, tmp_path, limit=1)
+        assert status_of(session_factory, bad) == "unsupported"
+        assert status_of(session_factory, good) == "ingested"
+        result = parse(session_factory, tmp_path, limit=1)
+    assert result.parsed == 1
+    assert status_of(session_factory, good) == "parsed"
+    assert status_of(session_factory, bad) == "unsupported"
+
+
+def test_retry_unsupported_reparses_them(session_factory, tmp_path):
+    bad, good = seed(session_factory, make_doc(1), make_doc(2))
+    with respx.mock(assert_all_called=False) as router:
+        serve(router, 1, b'<svg xmlns="http://www.w3.org/2000/svg"/>')
+        serve(router, 2)
+        router.post(PROCESS).mock(return_value=httpx.Response(200, text=TEI))
+        parse(session_factory, tmp_path, limit=1)
+        serve(router, 1, JATS)
+        result = parse(session_factory, tmp_path, limit=1, retry_unsupported=True)
+    assert result.parsed == 1 and result.references == 22
+    assert status_of(session_factory, bad) == "parsed"
+    assert status_of(session_factory, good) == "ingested"
+
+
+def test_malformed_jats_skips_and_run_continues(session_factory, tmp_path):
+    bad, good = seed(session_factory, make_doc(1), make_doc(2))
+    broken = b"<?xml version='1.0'?><article><back><ref-list><ref></ref-list></back></article>"
+    with respx.mock(assert_all_called=False) as router:
+        serve(router, 1, broken)
+        serve(router, 2)
+        router.post(PROCESS).mock(return_value=httpx.Response(200, text=TEI))
+        result = parse(session_factory, tmp_path)
+    assert result.skipped == {"jats_invalid": 1}
+    assert result.parsed == 1
+    assert status_of(session_factory, bad) == "skipped"
+    assert status_of(session_factory, good) == "parsed"
+
+
+def test_malformed_tei_skips_without_caching(session_factory, tmp_path):
+    (doc_id,) = seed(session_factory, make_doc(1))
+    body = b'<?xml version="1.0"?><TEI xmlns="http://www.tei-c.org/ns/1.0"><broken></TEI>'
+    with respx.mock(assert_all_called=False) as router:
+        serve(router, 1, body)
+        result = parse(session_factory, tmp_path)
+    assert result.skipped == {"tei_invalid": 1}
     assert status_of(session_factory, doc_id) == "skipped"
+    assert not list((tmp_path / "tei").rglob("*.xml"))
+
+
+def test_cli_retry_unsupported_flag_passed_through(tmp_path, monkeypatch):
+    import forrt_notify.pipeline.parse as stage
+
+    seen = {}
+
+    def fake(*args, **kwargs):
+        seen.update(kwargs)
+        return stage.ParseResult("r", 0, {}, 0, 0, 0, False)
+
+    monkeypatch.setattr(stage, "run_parse", fake)
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'n.db'}")
+    monkeypatch.setenv("GROBID_URL", GROBID)
+    monkeypatch.setenv("PARSING__CACHE_DIR", str(tmp_path / "tei"))
+    monkeypatch.chdir(REPO_ROOT)
+    runner = CliRunner()
+    assert runner.invoke(app, ["run", "--stage", "parse"]).exit_code == 0
+    assert seen["retry_unsupported"] is False
+    assert runner.invoke(app, ["run", "--stage", "parse", "--retry-unsupported"]).exit_code == 0
+    assert seen["retry_unsupported"] is True
 
 
 def test_grobid_204_parses_with_zero_references(session_factory, tmp_path):
@@ -199,7 +314,7 @@ def test_download_outage_stops_run(session_factory, tmp_path):
     assert status_of(session_factory, doc_id) == "ingested"
 
 
-def test_docx_without_soffice_stays_ingested_and_run_continues(session_factory, tmp_path):
+def test_docx_without_mime_or_soffice_is_unsupported_and_run_continues(session_factory, tmp_path):
     import io
     import zipfile
 
@@ -214,7 +329,7 @@ def test_docx_without_soffice_stays_ingested_and_run_continues(session_factory, 
         result = parse(session_factory, tmp_path)
     assert result.skipped == {"conversion_unavailable": 1}
     assert result.parsed == 1 and not result.stopped_early
-    assert status_of(session_factory, docx) == "ingested"
+    assert status_of(session_factory, docx) == "unsupported"
     assert status_of(session_factory, good) == "parsed"
 
 
@@ -414,3 +529,56 @@ def test_cli_run_parse_exits_1_on_errors(tmp_path, monkeypatch):
         result = runner.invoke(app, ["run", "--stage", "parse"])
     assert result.exit_code == 1
     assert json.loads(result.stdout)["errors"] == 1
+
+
+def test_convertible_mime_without_soffice_is_left_out_of_the_limit(session_factory, tmp_path):
+    html = make_doc(1).model_copy(update={"file_mime": "text/html"})
+    html_id, pdf_id = seed(session_factory, html, make_doc(2))
+    with respx.mock(assert_all_called=False) as router:
+        html_route = router.get(file_url(1)).mock(return_value=httpx.Response(200, content=b"<p>"))
+        serve(router, 2)
+        router.post(PROCESS).mock(return_value=httpx.Response(200, text=TEI))
+        with structlog.testing.capture_logs() as logs:
+            result = parse(session_factory, tmp_path, limit=1)
+    assert result.parsed == 1 and not html_route.called
+    assert status_of(session_factory, pdf_id) == "parsed"
+    assert status_of(session_factory, html_id) == "ingested"
+    assert [e["left_out"] for e in logs if e["event"] == "soffice_missing"] == [1]
+
+
+def test_mismatched_mime_convertible_without_soffice_becomes_unsupported(session_factory, tmp_path):
+    rtf = make_doc(1).model_copy(update={"file_mime": "application/octet-stream"})
+    (doc_id,) = seed(session_factory, rtf)
+    with respx.mock(assert_all_called=False) as router:
+        serve(router, 1, b"{\\rtf1\\ansi hello}")
+        result = parse(session_factory, tmp_path)
+    assert result.skipped == {"conversion_unavailable": 1}
+    assert status_of(session_factory, doc_id) == "unsupported"
+
+
+def test_latin1_declared_jats_is_parsed_and_cached_as_utf8(session_factory, tmp_path):
+    body = (
+        '<?xml version="1.0" encoding="ISO-8859-1"?><article><back><ref-list><ref>'
+        "<mixed-citation>Caf\xe9 au lait. 2020.</mixed-citation></ref></ref-list></back></article>"
+    ).encode("latin-1")
+    (doc_id,) = seed(session_factory, make_doc(1))
+    with respx.mock(assert_all_called=False) as router:
+        serve(router, 1, body)
+        result = parse(session_factory, tmp_path)
+    assert (result.parsed, result.references) == (1, 1)
+    with session_factory() as s:
+        ref = s.scalar(select(DocumentArtifact)).tei_ref
+    cached = (tmp_path / "tei" / ref).read_text(encoding="utf-8")
+    assert "Café" in cached and 'encoding="UTF-8"' in cached
+
+
+def test_undecodable_xml_bytes_are_jats_invalid(session_factory, tmp_path):
+    body = (
+        b'<?xml version="1.0" encoding="UTF-8"?><article><back><ref-list/>\xff\xfe</back></article>'
+    )
+    (doc_id,) = seed(session_factory, make_doc(1))
+    with respx.mock(assert_all_called=False) as router:
+        serve(router, 1, body)
+        result = parse(session_factory, tmp_path)
+    assert result.skipped == {"jats_invalid": 1}
+    assert status_of(session_factory, doc_id) == "skipped"

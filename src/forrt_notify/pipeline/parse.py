@@ -20,18 +20,21 @@ from forrt_notify.models.repositories import (
 )
 from forrt_notify.models.schemas import ExtractedReference, SourceDocument
 from forrt_notify.parsing import (
-    OFFICE_MIME_TYPES,
+    CONVERTIBLE_MIME_TYPES,
     GrobidClient,
     GrobidRejected,
+    JatsParseError,
     Skip,
     TeiCache,
     TeiParseError,
-    parse_references,
+    decode_xml,
+    parse_cached_references,
     prepare_file,
 )
 
 STAGE = "parse"
 KEEP_INGESTED = {"conversion_unavailable"}
+UNSUPPORTED = "unsupported_format"
 
 
 @dataclass(frozen=True)
@@ -59,6 +62,7 @@ def run_parse(
     refetch: Callable[[str, str], SourceDocument | None] | None = None,
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
+    retry_unsupported: bool = False,
 ) -> ParseResult:
     with structlog.contextvars.bound_contextvars(run_id=run_id, stage=STAGE):
         return _run_parse(
@@ -74,6 +78,7 @@ def run_parse(
             refetch=refetch,
             sleep=sleep,
             clock=clock,
+            retry_unsupported=retry_unsupported,
         )
 
 
@@ -91,6 +96,7 @@ def _run_parse(
     refetch: Callable[[str, str], SourceDocument | None] | None,
     sleep: Callable[[float], None],
     clock: Callable[[], float],
+    retry_unsupported: bool,
 ) -> ParseResult:
     log = get_logger()
 
@@ -113,11 +119,11 @@ def _run_parse(
             stopped_early=stopped_early,
         )
 
-    def skip(document_id: int, reason: str, *, final: bool = True) -> None:
+    def skip(document_id: int, reason: str, *, status: str | None) -> None:
         skipped[reason] += 1
-        if final:
+        if status:
             with session_factory.begin() as session:
-                DocumentRepo(session).set_status(document_id, "skipped")
+                DocumentRepo(session).set_status(document_id, status)
         log.info("document_skipped", reason=reason)
 
     try:
@@ -125,13 +131,16 @@ def _run_parse(
             repo = DocumentRepo(session)
             exclude: frozenset[str] = frozenset()
             if soffice_bin is None:
-                exclude = OFFICE_MIME_TYPES
+                exclude = CONVERTIBLE_MIME_TYPES
                 left_out = repo.count_pending_with_mime(exclude)
                 if left_out:
                     log.warning("soffice_missing", left_out=left_out)
             missing = [(i, d, True) for i, d in repo.without_file(limit)]
             ready = [
-                (i, d, False) for i, d in repo.pending_for_parse(limit - len(missing), exclude)
+                (i, d, False)
+                for i, d in repo.pending_for_parse(
+                    limit - len(missing), exclude, include_unsupported=retry_unsupported
+                )
             ]
         queue = (missing + ready)[:limit]
         started = clock()
@@ -153,7 +162,7 @@ def _run_parse(
                                 raise
                             fresh = None
                         if fresh is None or not fresh.file_url:
-                            skip(document_id, "no_file")
+                            skip(document_id, "no_file", status="skipped")
                             continue
                         with session_factory.begin() as session:
                             DocumentRepo(session).upsert(fresh)
@@ -175,7 +184,7 @@ def _run_parse(
                     log.error("parse_failed", error=repr(exc))
                     break
                 if isinstance(outcome, str):
-                    skip(document_id, outcome, final=outcome not in KEEP_INGESTED)
+                    skip(document_id, outcome, status=_skip_status(outcome, doc.file_mime))
                 else:
                     parsed += 1
                     references += outcome[0]
@@ -210,6 +219,15 @@ def _run_parse(
     return final_result
 
 
+def _skip_status(reason: str, file_mime: str | None) -> str | None:
+    if reason == UNSUPPORTED:
+        return "unsupported"
+    if reason in KEEP_INGESTED:
+        # Wrong or missing MIME is not excluded from the queue, so park it for --retry-unsupported.
+        return None if file_mime in CONVERTIBLE_MIME_TYPES else "unsupported"
+    return "skipped"
+
+
 def _is_permanent_4xx(exc: httpx.HTTPStatusError) -> bool:
     status = exc.response.status_code
     return 400 <= status < 500 and status != 429
@@ -240,33 +258,44 @@ def _parse_one(
         )
         if isinstance(prepared, Skip):
             return prepared.reason
-        if prepared.kind != "pdf":
-            return "unsupported_format"
-        tei = cache.get(document_id, prepared.file_sha256)
-        hit = tei is not None
-        if tei is None:
+        fmt = "jats" if prepared.kind == "jats" else "tei"
+        hit = False
+        if prepared.kind == "pdf":
+            doc_text = cache.get(document_id, prepared.file_sha256)
+            hit = doc_text is not None
+            if doc_text is None:
+                try:
+                    doc_text = grobid.process_references(prepared.path.read_bytes())
+                except GrobidRejected:
+                    return "grobid_rejected"
+                if doc_text is not None:
+                    cache.put(document_id, prepared.file_sha256, doc_text)
+        else:
             try:
-                tei = grobid.process_references(prepared.path.read_bytes())
-            except GrobidRejected:
-                return "grobid_rejected"
-            if tei is not None:
-                cache.put(document_id, prepared.file_sha256, tei)
+                doc_text = decode_xml(prepared.path.read_bytes())
+            except ValueError:
+                return f"{fmt}_invalid"
+            try:
+                parse_cached_references(doc_text, fmt)
+            except (TeiParseError, JatsParseError):
+                return f"{fmt}_invalid"
+            cache.put(document_id, prepared.file_sha256, doc_text, fmt)
 
     refs: list[ExtractedReference] = []
-    if tei is not None:
+    if doc_text is not None:
         try:
-            refs = parse_references(tei)
-        except TeiParseError:
-            return "tei_invalid"
+            refs = parse_cached_references(doc_text, fmt)
+        except (TeiParseError, JatsParseError):
+            return f"{fmt}_invalid"
 
     with session_factory.begin() as session:
         ReferenceRepo(session).replace(document_id, refs)
         # GROBID 204 yields no TEI, so there is nothing to reference.
-        if tei is not None:
+        if doc_text is not None:
             ArtifactRepo(session).record(
                 document_id,
                 prepared.file_sha256,
-                cache.ref_for(document_id, prepared.file_sha256),
+                cache.ref_for(document_id, prepared.file_sha256, fmt),
                 datetime.now(UTC),
             )
         DocumentRepo(session).set_status(document_id, "parsed")

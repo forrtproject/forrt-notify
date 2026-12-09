@@ -289,6 +289,18 @@ def test_pending_for_parse_excludes_mime_types_but_keeps_unknown_mime(session: S
     assert repo.count_pending_with_mime(excluded) == 1
 
 
+def test_pending_for_parse_include_unsupported(session: Session):
+    repo = DocumentRepo(session)
+    a, _ = repo.upsert(_doc(source_id="a", work_family_id="a"))
+    u, _ = repo.upsert(_doc(source_id="b", work_family_id="b"))
+    c, _ = repo.upsert(_doc(source_id="c", work_family_id="c"))
+    repo.set_status(u, "unsupported")
+    repo.set_status(c, "skipped")
+
+    assert [i for i, _ in repo.pending_for_parse(10)] == [a]
+    assert [i for i, _ in repo.pending_for_parse(10, include_unsupported=True)] == [a, u]
+
+
 def test_set_status_round_trip(session: Session):
     repo = DocumentRepo(session)
     doc_id, _ = repo.upsert(_doc())

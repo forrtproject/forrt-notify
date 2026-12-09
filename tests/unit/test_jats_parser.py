@@ -53,6 +53,42 @@ def test_unprinted_pub_id_in_mixed_citation_is_jats():
     assert (ref.doi, ref.doi_source) == ("10.1234/abc", "jats")
 
 
+def test_pub_id_with_space_before_it_is_still_jats():
+    xml = wrap(
+        "<ref><mixed-citation>A. Title. "
+        '<pub-id pub-id-type="doi">10.1234/abc</pub-id></mixed-citation></ref>'
+    )
+    ref = parse_jats_references(xml)[0]
+    assert (ref.doi, ref.doi_source) == ("10.1234/abc", "jats")
+    assert ref.raw_citation == "A. Title. 10.1234/abc"
+
+
+def test_structured_citation_with_spaced_pub_id_is_jats():
+    xml = wrap(
+        "<ref><citation>\n <person-group><name><surname>Smith</surname></name></person-group>\n"
+        ' <article-title>T</article-title>\n <pub-id pub-id-type="doi">10.1234/abc</pub-id>\n'
+        "</citation></ref>"
+    )
+    ref = parse_jats_references(xml)[0]
+    assert (ref.doi, ref.doi_source) == ("10.1234/abc", "jats")
+
+
+def test_ref_without_citation_and_spaced_pub_id_is_jats():
+    xml = wrap('<ref><note>Data <pub-id pub-id-type="doi">10.1234/abc</pub-id></note></ref>')
+    assert parse_jats_references(xml)[0].doi_source == "jats"
+
+
+def test_doi_printed_as_plain_text_outside_pub_id_is_raw():
+    xml = wrap(
+        "<ref><mixed-citation>A. Title. doi:10.1234/abc "
+        '<ext-link ext-link-type="doi" xlink:href="https://doi.org/10.1234/abc">link</ext-link>'
+        "</mixed-citation></ref>",
+        ' xmlns:xlink="http://www.w3.org/1999/xlink"',
+    )
+    ref = parse_jats_references(xml)[0]
+    assert (ref.doi, ref.doi_source) == ("10.1234/abc", "raw")
+
+
 def test_ext_link_href_doi():
     xml = wrap(
         '<ref><element-citation><ext-link xmlns:xlink="http://www.w3.org/1999/xlink" '
@@ -131,5 +167,5 @@ def test_ref_without_citation_element_is_kept():
     assert [r.raw_citation for r in refs] == ["See the appendix.", "", "Data 10.1234/abc"]
     assert [r.ref_index for r in refs] == [0, 1, 2]
     assert refs[0].doi is None and refs[0].doi_source is None
-    assert (refs[2].doi, refs[2].doi_source) == ("10.1234/abc", "raw")
+    assert (refs[2].doi, refs[2].doi_source) == ("10.1234/abc", "jats")
     assert refs[0].title is None and refs[0].authors == [] and refs[0].year is None
