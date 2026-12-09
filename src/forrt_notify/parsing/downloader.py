@@ -27,6 +27,13 @@ FileKind = Literal["pdf", "office"]
 
 OLE_MAGIC = bytes.fromhex("D0CF11E0A1B11AE1")
 ODT_MIMETYPE = b"application/vnd.oasis.opendocument.text"
+OFFICE_MIME_TYPES = frozenset(
+    {
+        "application/msword",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.oasis.opendocument.text",
+    }
+)
 WORD_RE = re.compile(r"\b\w+\b", flags=re.UNICODE)
 MAX_DOWNLOAD_ATTEMPTS = 6
 ZIP_ERRORS = (zipfile.BadZipFile, OSError, zlib.error, RuntimeError, NotImplementedError, EOFError)
@@ -110,6 +117,8 @@ def _stream_once(
             raise DownloadSkipped("file_gone")
         if status == 429 or status >= 500:
             return None, response
+        if 400 <= status < 500:
+            raise DownloadSkipped("file_unavailable")
         response.raise_for_status()
         declared = response.headers.get("Content-Length", "")
         if declared.isdigit() and int(declared) > max_bytes:

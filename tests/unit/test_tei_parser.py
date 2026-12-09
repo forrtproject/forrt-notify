@@ -93,6 +93,19 @@ def test_invalid_idno_gives_no_doi():
     assert refs[0].doi_source is None
 
 
+@pytest.mark.parametrize("idno", ["10.1234/" + "a" * 248, "10.1234/ab cd", "10.1234/ab\tcd"])
+def test_overlong_or_whitespace_doi_is_rejected(idno):
+    refs = parse_references(tei(bibl("Foo", idno)))
+    assert refs[0].doi is None
+    assert refs[0].doi_source is None
+
+
+def test_doi_at_255_chars_is_kept():
+    doi = "10.1234/" + "a" * 247
+    assert len(doi) == 255
+    assert parse_references(tei(bibl("Foo", doi)))[0].doi == doi
+
+
 def test_first_valid_idno_wins():
     xml = (
         '<biblStruct><analytic><idno type="DOI">junk</idno>'

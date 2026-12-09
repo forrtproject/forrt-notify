@@ -125,10 +125,12 @@ def test_download_file_exhausted_retries(tmp_path):
 
 
 @respx.mock
-def test_download_file_other_4xx_raises(tmp_path):
-    respx.get(URL).mock(return_value=httpx.Response(403))
-    with httpx.Client() as c, pytest.raises(httpx.HTTPStatusError):
+@pytest.mark.parametrize("status", [400, 401, 403, 451])
+def test_download_file_other_4xx_is_file_unavailable(tmp_path, status):
+    respx.get(URL).mock(return_value=httpx.Response(status))
+    with httpx.Client() as c, pytest.raises(DownloadSkipped) as exc:
         download_file(c, URL, tmp_path / "f", max_bytes=1000)
+    assert exc.value.reason == "file_unavailable"
 
 
 def test_pdf_length_status(tmp_path):

@@ -9,6 +9,7 @@ import respx
 import structlog.testing
 
 from forrt_notify.config import IngestSettings, OsfSettings
+from forrt_notify.http import TransientHTTPError
 from forrt_notify.models.schemas import WorkType
 from forrt_notify.sources.osf_preprints import OsfPreprintsAdapter
 
@@ -312,3 +313,16 @@ def test_fetch_one_vor_doi_uses_doi_filter(adapter):
 def test_fetch_one_404_returns_none(adapter, osf_api):
     osf_api.get(f"{API}/preprints/missing/").mock(return_value=httpx.Response(404))
     assert adapter.fetch_one("https://osf.io/missing") is None
+
+
+def test_fetch_one_propagates_transient_primary_file_failure(adapter, osf_api):
+    osf_api.get(f"{API}/files/fileb0000000000000000002/").mock(return_value=httpx.Response(500))
+    with pytest.raises(TransientHTTPError):
+        adapter.fetch_one("5b8xu_v2")
+
+
+def test_fetch_one_primary_file_4xx_still_gives_no_file(adapter, osf_api):
+    osf_api.get(f"{API}/files/fileb0000000000000000002/").mock(return_value=httpx.Response(403))
+    doc = adapter.fetch_one("5b8xu_v2")
+    assert doc is not None
+    assert doc.file_url is None

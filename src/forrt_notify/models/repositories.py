@@ -1,7 +1,8 @@
+from collections.abc import Collection
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import ColumnElement, and_, delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from forrt_notify.models.db import (
@@ -66,8 +67,31 @@ class DocumentRepo:
         row = self._session.scalar(select(Document).where(Document.source_id == source_id))
         return None if row is None else self._to_source_document(row)
 
-    def pending_for_parse(self, limit: int) -> list[tuple[int, SourceDocument]]:
-        return self._ingested(Document.file_url.is_not(None), limit)
+    def pending_for_parse(
+        self, limit: int, exclude_mime_types: Collection[str] = ()
+    ) -> list[tuple[int, SourceDocument]]:
+        condition: ColumnElement[bool] = Document.file_url.is_not(None)
+        if exclude_mime_types:
+            condition = and_(condition, self._mime_not_in(exclude_mime_types))
+        return self._ingested(condition, limit)
+
+    def count_pending_with_mime(self, mime_types: Collection[str]) -> int:
+        return (
+            self._session.scalar(
+                select(func.count())
+                .select_from(Document)
+                .where(
+                    Document.status == "ingested",
+                    Document.file_url.is_not(None),
+                    Document.file_mime.in_(mime_types),
+                )
+            )
+            or 0
+        )
+
+    @staticmethod
+    def _mime_not_in(mime_types: Collection[str]) -> Any:
+        return or_(Document.file_mime.is_(None), Document.file_mime.not_in(mime_types))
 
     def without_file(self, limit: int) -> list[tuple[int, SourceDocument]]:
         return self._ingested(Document.file_url.is_(None), limit)

@@ -13,3 +13,8 @@ def test_version_option():
     result = CliRunner().invoke(app, ["--version"])
     assert result.exit_code == 0
     assert "0.1.0" in result.output
+
+
+def test_unimplemented_stage_still_exits_2():
+    result = CliRunner().invoke(app, ["run", "--stage", "extract"])
+    assert result.exit_code == 2

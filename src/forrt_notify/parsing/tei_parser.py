@@ -37,11 +37,15 @@ def _raw_citation(bibl: ET.Element) -> str:
     return ""
 
 
+MAX_DOI_LENGTH = 255
+
+
 def _doi(bibl: ET.Element) -> str | None:
     for idno in _walk(bibl, "idno"):
         if idno.get("type") == "DOI":
             doi = normalize_doi(idno.text)
-            if doi:
+            # references.doi is String(255); GROBID can glue a trailing URL onto a DOI.
+            if doi and len(doi) <= MAX_DOI_LENGTH and not any(c.isspace() for c in doi):
                 return doi
     return None
 

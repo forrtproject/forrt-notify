@@ -276,6 +276,19 @@ def test_pending_for_parse_filters_and_orders_by_id(session: Session):
     assert [i for i, _ in repo.without_file(10)] == [no_file]
 
 
+def test_pending_for_parse_excludes_mime_types_but_keeps_unknown_mime(session: Session):
+    repo = DocumentRepo(session)
+    docx, _ = repo.upsert(_doc(source_id="a", work_family_id="a", file_mime="application/msword"))
+    pdf, _ = repo.upsert(_doc(source_id="b", work_family_id="b", file_mime="application/pdf"))
+    unknown, _ = repo.upsert(_doc(source_id="c", work_family_id="c", file_mime=None))
+    excluded = {"application/msword"}
+
+    assert [i for i, _ in repo.pending_for_parse(10, excluded)] == [pdf, unknown]
+    assert [i for i, _ in repo.pending_for_parse(1, excluded)] == [pdf]
+    assert [i for i, _ in repo.pending_for_parse(10)] == [docx, pdf, unknown]
+    assert repo.count_pending_with_mime(excluded) == 1
+
+
 def test_set_status_round_trip(session: Session):
     repo = DocumentRepo(session)
     doc_id, _ = repo.upsert(_doc())
