@@ -11,6 +11,7 @@ from pydantic_settings import (
 )
 
 DEFAULT_CONFIG_PATH = Path("config/default.toml")
+DEFAULT_ENV_FILE = Path(".env")
 
 
 class IngestSettings(BaseModel):
@@ -26,7 +27,13 @@ class OsfSettings(BaseModel):
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_nested_delimiter="__", toml_file=None)
+    model_config = SettingsConfigDict(
+        env_nested_delimiter="__",
+        toml_file=None,
+        env_file=DEFAULT_ENV_FILE,
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
 
     database_url: str = "sqlite:///./data/notify.db"
     grobid_url: str = "http://localhost:8070"
@@ -46,6 +53,7 @@ class Settings(BaseSettings):
         return (
             init_settings,
             env_settings,
+            dotenv_settings,
             TomlConfigSettingsSource(settings_cls),
             file_secret_settings,
         )
@@ -54,7 +62,9 @@ class Settings(BaseSettings):
 def load_settings(config_path: Path | None = None) -> Settings:
     path = config_path or Path(os.environ.get("FORRT_NOTIFY_CONFIG", DEFAULT_CONFIG_PATH))
 
+    env_file = Path(os.environ.get("FORRT_NOTIFY_ENV_FILE", DEFAULT_ENV_FILE))
+
     class _Settings(Settings):
-        model_config = SettingsConfigDict(toml_file=path)
+        model_config = SettingsConfigDict(toml_file=path, env_file=env_file)
 
     return _Settings()

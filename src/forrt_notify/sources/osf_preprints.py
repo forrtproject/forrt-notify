@@ -44,9 +44,13 @@ class OsfPreprintsAdapter:
         self._osf = osf
         self._ingest = ingest
         self._sleep = sleep
+        self._requested = False
         self._log = get_logger(source=self.name)
 
     def _get(self, url: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+        if self._requested:
+            self._sleep(self._osf.request_delay_seconds)
+        self._requested = True
         return get_json(self._client, url, params, sleep=self._sleep)
 
     @staticmethod
@@ -98,7 +102,6 @@ class OsfPreprintsAdapter:
             next_link = (page.get("links") or {}).get("next")
             if len(docs) >= limit or not next_link:
                 break
-            self._sleep(self._osf.request_delay_seconds)
             modified = {(r.get("attributes") or {}).get("date_modified") for r in data}
             last = _parse_datetime((data[-1].get("attributes") or {}).get("date_modified"))
             if len(modified) == 1 or last is None:

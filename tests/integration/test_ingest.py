@@ -294,6 +294,7 @@ def test_error_outside_upsert_still_finishes_run(session_factory):
 def test_cli_run_ingest_with_osf_fixtures(tmp_path, monkeypatch):
     url = f"sqlite:///{tmp_path / 'notify.db'}"
     monkeypatch.setenv("DATABASE_URL", url)
+    monkeypatch.setenv("OSF__REQUEST_DELAY_SECONDS", "0")
     monkeypatch.chdir(REPO_ROOT)
     runner = CliRunner()
     assert runner.invoke(app, ["db", "upgrade"]).exit_code == 0

@@ -141,9 +141,29 @@ def test_limit_stops_before_page_two(adapter, osf_api):
     assert not osf_api["next_link"].called
 
 
-def test_sleeps_request_delay_between_pages(adapter, osf_api, sleeps):
+def test_every_request_but_the_first_is_paced(adapter, osf_api, sleeps):
     adapter.fetch_since(SINCE, limit=50)
-    assert sleeps == [OsfSettings().request_delay_seconds]
+    requests = osf_api.calls.call_count
+    assert requests > 2
+    assert sleeps == [OsfSettings().request_delay_seconds] * (requests - 1)
+
+
+def test_primary_file_request_is_preceded_by_pacing_sleep(osf_api):
+    events: list[str] = []
+    osf_api["file_a"].mock(
+        side_effect=lambda request: (
+            events.append("file"),
+            httpx.Response(200, json=load("file_filea0000000000000000001.json")),
+        )[1]
+    )
+    with httpx.Client() as client:
+        adapter = OsfPreprintsAdapter(
+            client, OsfSettings(), IngestSettings(), sleep=lambda _: events.append("sleep")
+        )
+        adapter.fetch_since(SINCE, limit=50)
+    index = events.index("file")
+    assert index > 0
+    assert events[index - 1] == "sleep"
 
 
 def test_second_request_uses_last_date_modified_keyset(adapter, osf_api):
