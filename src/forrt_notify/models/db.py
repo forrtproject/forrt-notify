@@ -69,6 +69,11 @@ class DocumentRelatedDoi(Base):
 
 class DocumentArtifact(Base):
     __tablename__ = "document_artifacts"
+    __table_args__ = (
+        sa.UniqueConstraint(
+            "document_id", "file_sha256", name="uq_document_artifacts_document_sha"
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     document_id: Mapped[int] = mapped_column(sa.ForeignKey("documents.id"), index=True)
@@ -79,6 +84,9 @@ class DocumentArtifact(Base):
 
 class Reference(Base):
     __tablename__ = "references"
+    __table_args__ = (
+        sa.UniqueConstraint("document_id", "ref_index", name="uq_references_document_ref_index"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     document_id: Mapped[int] = mapped_column(sa.ForeignKey("documents.id"), index=True)

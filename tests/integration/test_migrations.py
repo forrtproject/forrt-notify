@@ -157,3 +157,24 @@ def test_reference_findings_get_document_and_doi_on_downgrade(db_url: str):
     with engine.connect() as conn:
         row = conn.execute(sa.text("SELECT document_id, original_doi FROM findings")).one()
     assert tuple(row) == (1, "10.1/ref")
+
+
+def test_parse_constraints_round_trip(db_url: str):
+    command.upgrade(_cfg(), "head")
+    command.downgrade(_cfg(), "0002")
+    engine = sa.create_engine(db_url)
+    inspector = sa.inspect(engine)
+    assert not inspector.get_unique_constraints("document_artifacts")
+    assert not inspector.get_unique_constraints("references")
+
+    command.upgrade(_cfg(), "head")
+    inspector = sa.inspect(engine)
+    assert "uq_document_artifacts_document_sha" in {
+        c["name"] for c in inspector.get_unique_constraints("document_artifacts")
+    }
+    assert "uq_references_document_ref_index" in {
+        c["name"] for c in inspector.get_unique_constraints("references")
+    }
+    with engine.connect() as conn:
+        diff = compare_metadata(MigrationContext.configure(conn), Base.metadata)
+    assert diff == []
