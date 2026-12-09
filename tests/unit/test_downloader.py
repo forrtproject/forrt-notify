@@ -15,15 +15,16 @@ from forrt_notify.config import ParsingSettings
 from forrt_notify.http import TransientHTTPError
 from forrt_notify.parsing import (
     DownloadSkipped,
-    PreparedPdf,
+    PreparedFile,
     Skip,
     convert_office_to_pdf,
     download_file,
     find_soffice,
     pdf_length_status,
-    prepare_pdf,
+    prepare_file,
     sniff_kind,
 )
+from forrt_notify.parsing.downloader import _office_extension
 
 URL = "https://files.example.org/f"
 OLE = bytes.fromhex("D0CF11E0A1B11AE1") + b"\x00" * 32
@@ -51,11 +52,21 @@ def sniff(tmp_path: Path, data: bytes):
     ("data", "expected"),
     [
         (b"%PDF-1.7 rest", "pdf"),
-        (b"<!DOCTYPE html><html></html>", None),
-        (DOCX, "office"),
-        (ODT, "office"),
-        (OLE, "office"),
+        (b"<!DOCTYPE html><html></html>", "convertible"),
+        (DOCX, "convertible"),
+        (ODT, "convertible"),
+        (OLE, "convertible"),
         (make_zip({"a.txt": b"hi"}), None),
+        (b"{\\rtf1\\ansi hello}", "convertible"),
+        (b"\xef\xbb\xbf  \n<HTML><body/></HTML>", "convertible"),
+        (b'<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"/>', "convertible"),
+        (b'<html xmlns="http://www.w3.org/1999/xhtml"/>', "convertible"),
+        (b'<?xml version="1.0"?><article xmlns:x="urn:x"><body/></article>', "jats"),
+        (b'<svg xmlns="http://www.w3.org/2000/svg"/>', None),
+        (b"<rss></rss>", None),
+        (b"<article><unclosed", None),
+        ("Café résumé naïve prose, with enough words to be text.\n".encode() * 3, "convertible"),
+        (b"\x00\x01\x02random\x00bytes" * 10, None),
     ],
 )
 def test_sniff_kind(tmp_path, data, expected):
@@ -216,32 +227,32 @@ def test_find_soffice_falls_back_to_path(monkeypatch):
 
 
 @respx.mock
-def test_prepare_pdf_html_unsupported(tmp_path):
+def test_prepare_file_html_needs_conversion(tmp_path):
     respx.get(URL).mock(return_value=httpx.Response(200, content=b"<!DOCTYPE html><html>"))
     with httpx.Client() as c:
-        r = prepare_pdf(c, URL, tmp_path, ParsingSettings(), soffice_bin=None)
-    assert r == Skip("unsupported_format")
-
-
-@respx.mock
-def test_prepare_pdf_office_without_soffice(tmp_path):
-    respx.get(URL).mock(return_value=httpx.Response(200, content=DOCX))
-    with httpx.Client() as c:
-        r = prepare_pdf(c, URL, tmp_path, ParsingSettings(), soffice_bin=None)
+        r = prepare_file(c, URL, tmp_path, ParsingSettings(), soffice_bin=None)
     assert r == Skip("conversion_unavailable")
 
 
 @respx.mock
-def test_prepare_pdf_office_conversion_failed(tmp_path):
+def test_prepare_file_office_without_soffice(tmp_path):
+    respx.get(URL).mock(return_value=httpx.Response(200, content=DOCX))
+    with httpx.Client() as c:
+        r = prepare_file(c, URL, tmp_path, ParsingSettings(), soffice_bin=None)
+    assert r == Skip("conversion_unavailable")
+
+
+@respx.mock
+def test_prepare_file_office_conversion_failed(tmp_path):
     respx.get(URL).mock(return_value=httpx.Response(200, content=DOCX))
     script = stub(tmp_path, "exit 1\n")
     with httpx.Client() as c:
-        r = prepare_pdf(c, URL, tmp_path / "w", ParsingSettings(), soffice_bin=script)
+        r = prepare_file(c, URL, tmp_path / "w", ParsingSettings(), soffice_bin=script)
     assert r == Skip("conversion_failed")
 
 
 @respx.mock
-def test_prepare_pdf_office_converted(tmp_path):
+def test_prepare_file_office_converted(tmp_path):
     respx.get(URL).mock(return_value=httpx.Response(200, content=DOCX))
     pdf = tmp_path / "real.pdf"
     pdf.write_bytes(make_pdf(pages=6, words_per_page=200))
@@ -251,45 +262,45 @@ def test_prepare_pdf_office_converted(tmp_path):
         f'for last; do :; done\nb=$(basename "$last")\ncp {pdf} "$outdir/${{b%.*}}.pdf"\n',
     )
     with httpx.Client() as c:
-        r = prepare_pdf(c, URL, tmp_path / "w", ParsingSettings(), soffice_bin=script)
-    assert isinstance(r, PreparedPdf)
-    assert r.converted_from == "office"
+        r = prepare_file(c, URL, tmp_path / "w", ParsingSettings(), soffice_bin=script)
+    assert isinstance(r, PreparedFile)
+    assert r.converted_from == "convertible"
     assert r.file_sha256 == hashlib.sha256(DOCX).hexdigest()
 
 
 @respx.mock
-def test_prepare_pdf_too_short(tmp_path):
+def test_prepare_file_too_short(tmp_path):
     respx.get(URL).mock(
         return_value=httpx.Response(200, content=make_pdf(pages=2, words_per_page=50))
     )
     with httpx.Client() as c:
-        r = prepare_pdf(c, URL, tmp_path, ParsingSettings(), soffice_bin=None)
+        r = prepare_file(c, URL, tmp_path, ParsingSettings(), soffice_bin=None)
     assert r == Skip("too_short")
 
 
 @respx.mock
-def test_prepare_pdf_file_gone_and_too_large(tmp_path):
+def test_prepare_file_file_gone_and_too_large(tmp_path):
     respx.get(URL).mock(return_value=httpx.Response(404))
     with httpx.Client() as c:
-        assert prepare_pdf(c, URL, tmp_path, ParsingSettings(), soffice_bin=None) == Skip(
+        assert prepare_file(c, URL, tmp_path, ParsingSettings(), soffice_bin=None) == Skip(
             "file_gone"
         )
     respx.get(URL).mock(
         return_value=httpx.Response(200, content=b"x", headers={"Content-Length": str(10**9)})
     )
     with httpx.Client() as c:
-        assert prepare_pdf(c, URL, tmp_path, ParsingSettings(), soffice_bin=None) == Skip(
+        assert prepare_file(c, URL, tmp_path, ParsingSettings(), soffice_bin=None) == Skip(
             "too_large"
         )
 
 
 @respx.mock
-def test_prepare_pdf_good_pdf(tmp_path):
+def test_prepare_file_good_pdf(tmp_path):
     data = make_pdf(pages=6, words_per_page=200)
     respx.get(URL).mock(return_value=httpx.Response(200, content=data))
     with httpx.Client() as c:
-        r = prepare_pdf(c, URL, tmp_path, ParsingSettings(), soffice_bin=None)
-    assert isinstance(r, PreparedPdf)
+        r = prepare_file(c, URL, tmp_path, ParsingSettings(), soffice_bin=None)
+    assert isinstance(r, PreparedFile)
     assert r.converted_from == "pdf"
     assert r.file_sha256 == hashlib.sha256(data).hexdigest()
     assert r.path.exists()
@@ -304,14 +315,14 @@ def deflated_zip(names: dict[str, bytes]) -> bytes:
 
 
 @respx.mock
-def test_prepare_pdf_corrupt_zip_entry_is_unsupported(tmp_path):
+def test_prepare_file_corrupt_zip_entry_is_unsupported(tmp_path):
     data = bytearray(deflated_zip({"mimetype": b"application/vnd.oasis.opendocument.text" * 50}))
     start = data.index(b"mimetype") + len("mimetype")
     for i in range(start + 2, start + 12):
         data[i] ^= 0xFF
     respx.get(URL).mock(return_value=httpx.Response(200, content=bytes(data)))
     with httpx.Client() as c:
-        r = prepare_pdf(c, URL, tmp_path, ParsingSettings(), soffice_bin="/bin/true")
+        r = prepare_file(c, URL, tmp_path, ParsingSettings(), soffice_bin="/bin/true")
     assert r == Skip("unsupported_format")
 
 
@@ -364,3 +375,112 @@ def test_download_file_deadline_checked_per_received_piece(tmp_path):
         )
     assert yielded < 100
     assert not (tmp_path / "f").exists()
+
+
+JATS_FIXTURE = (
+    Path(__file__).parent.parent / "fixtures" / "jats" / "element_citation_PMC4573467.xml"
+)
+TEI_FIXTURE = Path(__file__).parent.parent / "fixtures" / "grobid" / "3eazu_v1.tei.xml"
+
+
+def test_sniff_jats_fixture_with_doctype(tmp_path):
+    assert sniff(tmp_path, JATS_FIXTURE.read_bytes()) == "jats"
+
+
+def test_sniff_tei_fixture(tmp_path):
+    assert sniff(tmp_path, TEI_FIXTURE.read_bytes()) == "tei"
+
+
+@pytest.mark.parametrize(
+    ("ns", "expected"),
+    [
+        ("http://jats.nlm.nih.gov", "jats"),
+        ("https://jats.nlm.nih.gov", "jats"),
+        ("http://jats.nlm.nih.gov/ns/archiving/1.4/", "jats"),
+        ("https://jats.nlm.nih.gov/ns/archiving/1.4/", "jats"),
+        ("http://example.org", None),
+        ("urn:x", None),
+    ],
+)
+def test_sniff_article_namespace(tmp_path, ns, expected):
+    assert sniff(tmp_path, f'<article xmlns="{ns}"/>'.encode()) == expected
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        b'<?xml version="1.0" encoding="bogus"?><article/>',
+        b'<?xml version="1.0" encoding="utf-16"?><article/>',
+        b"<",
+        b"<?xml",
+    ],
+)
+def test_sniff_never_raises_on_odd_xml(tmp_path, data):
+    assert sniff(tmp_path, data) in (None, "jats", "convertible")
+
+
+def test_sniff_text_with_multibyte_cut_at_8kib(tmp_path):
+    data = b"a" * 8191 + "é".encode()
+    assert sniff(tmp_path, data) == "convertible"
+
+
+def test_sniff_xml_reads_only_root_start(tmp_path):
+    data = b"<article>" + b"<p>x</p>" * 100_000 + b"</article"
+    assert sniff(tmp_path, data) == "jats"
+
+
+@respx.mock
+def test_prepare_file_jats_skips_conversion_and_length_check(tmp_path):
+    body = JATS_FIXTURE.read_bytes()
+    respx.get(URL).mock(return_value=httpx.Response(200, content=body))
+    with httpx.Client() as c:
+        r = prepare_file(c, URL, tmp_path, ParsingSettings(), soffice_bin="/nonexistent/soffice")
+    assert isinstance(r, PreparedFile)
+    assert r.kind == "jats"
+    assert r.converted_from == "jats"
+    assert r.file_sha256 == hashlib.sha256(body).hexdigest()
+    assert r.path.read_bytes() == body
+
+
+@respx.mock
+def test_prepare_file_tei(tmp_path):
+    respx.get(URL).mock(return_value=httpx.Response(200, content=TEI_FIXTURE.read_bytes()))
+    with httpx.Client() as c:
+        r = prepare_file(c, URL, tmp_path, ParsingSettings(), soffice_bin=None)
+    assert isinstance(r, PreparedFile)
+    assert r.kind == "tei"
+
+
+@respx.mock
+def test_prepare_file_rtf_without_soffice(tmp_path):
+    respx.get(URL).mock(return_value=httpx.Response(200, content=b"{\\rtf1 hello}"))
+    with httpx.Client() as c:
+        r = prepare_file(c, URL, tmp_path, ParsingSettings(), soffice_bin=None)
+    assert r == Skip("conversion_unavailable")
+
+
+@respx.mock
+def test_prepare_file_svg_unsupported(tmp_path):
+    respx.get(URL).mock(
+        return_value=httpx.Response(200, content=b'<svg xmlns="http://www.w3.org/2000/svg"/>')
+    )
+    with httpx.Client() as c:
+        r = prepare_file(c, URL, tmp_path, ParsingSettings(), soffice_bin=None)
+    assert r == Skip("unsupported_format")
+
+
+@pytest.mark.parametrize(
+    ("data", "ext"),
+    [
+        (OLE, ".doc"),
+        (DOCX, ".docx"),
+        (ODT, ".odt"),
+        (b"{\\rtf1 x}", ".rtf"),
+        (b"<html><body>hi</body></html>", ".html"),
+        (b"plain words here", ".txt"),
+    ],
+)
+def test_office_extension_mapping(tmp_path, data, ext):
+    p = tmp_path / "download.bin"
+    p.write_bytes(data)
+    assert _office_extension(p) == ext

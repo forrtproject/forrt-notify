@@ -4,13 +4,11 @@ from collections.abc import Iterator
 
 from forrt_notify.doi import normalize_doi
 from forrt_notify.models.schemas import ExtractedReference
+from forrt_notify.parsing.doi_source import doi_source
 
 _TEI = "{http://www.tei-c.org/ns/1.0}"
-_ZERO_WIDTH = re.compile(r"[\u200b\u200c\u200d\u2060\ufeff]")
 _YEAR = re.compile(r"(?<!\d)(\d{4})(?!\d)")
 _BIBL = f"{_TEI}biblStruct"
-_ENDERS = " \t\r\n)]}>\"',;"
-_CLOSERS = " \t\r\n)]}>\"'"
 
 
 class TeiParseError(Exception):
@@ -92,27 +90,6 @@ def _year(bibl: ET.Element) -> int | None:
     return None
 
 
-def _right_boundary_ok(rest: str) -> bool:
-    if not rest or rest[0] in _ENDERS:
-        return True
-    stripped = rest.lstrip(".,;:")
-    if len(stripped) == len(rest):
-        return False
-    return not stripped or stripped[0] in _CLOSERS
-
-
-def _doi_source(doi: str | None, raw: str) -> str | None:
-    if doi is None:
-        return None
-    text = _ZERO_WIDTH.sub("", raw).lower()
-    pattern = re.compile(r"\s*".join(re.escape(c) for c in doi))
-    for m in pattern.finditer(text):
-        left_ok = m.start() == 0 or not re.match(r"[a-z0-9.]", text[m.start() - 1])
-        if left_ok and _right_boundary_ok(text[m.end() :]):
-            return "raw"
-    return "grobid"
-
-
 def parse_references(tei: str) -> list[ExtractedReference]:
     try:
         root = ET.fromstring(tei)
@@ -129,7 +106,7 @@ def parse_references(tei: str) -> list[ExtractedReference]:
                 ref_index=index,
                 raw_citation=raw,
                 doi=doi,
-                doi_source=_doi_source(doi, raw),
+                doi_source=doi_source(doi, raw, fallback="grobid"),
                 title=_title(bibl),
                 authors=_authors(bibl),
                 year=_year(bibl),

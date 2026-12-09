@@ -1,3 +1,4 @@
+import codecs
 import contextlib
 import hashlib
 import os
@@ -7,6 +8,7 @@ import signal
 import subprocess
 import tempfile
 import time
+import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 from collections.abc import Callable
@@ -23,7 +25,8 @@ from forrt_notify.http import TransientHTTPError, backoff_delay
 
 log = structlog.get_logger()
 
-FileKind = Literal["pdf", "office"]
+FileKind = Literal["pdf", "convertible", "jats", "tei"]
+PreparedKind = Literal["pdf", "jats", "tei"]
 
 OLE_MAGIC = bytes.fromhex("D0CF11E0A1B11AE1")
 ODT_MIMETYPE = b"application/vnd.oasis.opendocument.text"
@@ -34,6 +37,13 @@ OFFICE_MIME_TYPES = frozenset(
         "application/vnd.oasis.opendocument.text",
     }
 )
+RTF_MAGIC = b"{\\rtf"
+TEI_ROOT = "{http://www.tei-c.org/ns/1.0}TEI"
+XHTML_ROOT = "{http://www.w3.org/1999/xhtml}html"
+JATS_NS_HOST = "jats.nlm.nih.gov"
+BOM = b"\xef\xbb\xbf"
+TEXT_SNIFF_BYTES = 8192
+MIN_PRINTABLE_RATIO = 0.95
 WORD_RE = re.compile(r"\b\w+\b", flags=re.UNICODE)
 MAX_DOWNLOAD_ATTEMPTS = 6
 ZIP_ERRORS = (zipfile.BadZipFile, OSError, zlib.error, RuntimeError, NotImplementedError, EOFError)
@@ -50,9 +60,10 @@ class DownloadSkipped(Exception):
 
 
 @dataclass(frozen=True)
-class PreparedPdf:
+class PreparedFile:
     path: Path
     file_sha256: str
+    kind: PreparedKind
     converted_from: FileKind
 
 
@@ -69,32 +80,93 @@ def _zip_has_word_document(path: Path) -> bool:
         return False
 
 
+def _lead(head: bytes) -> bytes:
+    return head.removeprefix(BOM).lstrip()
+
+
+def _is_html_start(lead: bytes) -> bool:
+    return lead[:15].lower().startswith((b"<!doctype html", b"<html"))
+
+
+def _xml_root_kind(path: Path) -> FileKind | None:
+    try:
+        with path.open("rb") as fh:
+            events = ET.iterparse(fh, events=("start",))
+            _, root = next(events)
+            # A second pull surfaces errors in the first chunk without parsing the tree.
+            next(events, None)
+    except (ET.ParseError, StopIteration, OSError, ValueError, LookupError):
+        return None
+    tag = root.tag
+    if tag == "article":
+        return "jats"
+    if tag.startswith("{") and tag.endswith("}article") and JATS_NS_HOST in tag:
+        return "jats"
+    if tag == TEI_ROOT:
+        return "tei"
+    return "convertible" if tag == XHTML_ROOT else None
+
+
+def _looks_like_text(sample: bytes) -> bool:
+    if not sample or b"\x00" in sample:
+        return False
+    try:
+        text = codecs.getincrementaldecoder("utf-8")().decode(sample, final=False)
+    except UnicodeDecodeError:
+        return False
+    if not text:
+        return False
+    printable = sum(1 for ch in text if ch.isprintable() or ch.isspace())
+    return printable / len(text) >= MIN_PRINTABLE_RATIO
+
+
+def _read_prefix(path: Path, size: int) -> bytes:
+    with path.open("rb") as fh:
+        return fh.read(size)
+
+
 def sniff_kind(head: bytes, path: Path) -> FileKind | None:
     if head.startswith(b"%PDF-"):
         return "pdf"
     if head.startswith(OLE_MAGIC):
-        return "office"
+        return "convertible"
     if head.startswith(b"PK"):
         try:
             with zipfile.ZipFile(path) as z:
                 names = set(z.namelist())
                 if "word/document.xml" in names:
-                    return "office"
+                    return "convertible"
                 if "mimetype" in names:
                     with z.open("mimetype") as entry:
                         if entry.read(100).strip() == ODT_MIMETYPE:
-                            return "office"
+                            return "convertible"
         except ZIP_ERRORS:
             return None
-    return None
+        return None
+    if head.startswith(RTF_MAGIC):
+        return "convertible"
+    try:
+        prefix = _read_prefix(path, TEXT_SNIFF_BYTES)
+    except OSError:
+        return None
+    lead = _lead(prefix)
+    if _is_html_start(lead):
+        return "convertible"
+    if lead.startswith(b"<"):
+        return _xml_root_kind(path)
+    return "convertible" if _looks_like_text(prefix.removeprefix(BOM)) else None
 
 
 def _office_extension(path: Path) -> str:
     # soffice picks its import filter partly from the extension.
-    with path.open("rb") as fh:
-        if fh.read(8) == OLE_MAGIC:
-            return ".doc"
-    return ".docx" if _zip_has_word_document(path) else ".odt"
+    head = _read_prefix(path, TEXT_SNIFF_BYTES)
+    if head.startswith(OLE_MAGIC):
+        return ".doc"
+    if head.startswith(b"PK"):
+        return ".docx" if _zip_has_word_document(path) else ".odt"
+    if head.startswith(RTF_MAGIC):
+        return ".rtf"
+    return ".html" if _lead(head).startswith(b"<") else ".txt"
 
 
 def _remove(path: Path) -> None:
@@ -257,7 +329,7 @@ def convert_office_to_pdf(
     return candidate if candidate.exists() else None
 
 
-def prepare_pdf(
+def prepare_file(
     client: httpx.Client,
     url: str,
     workdir: Path,
@@ -265,7 +337,7 @@ def prepare_pdf(
     *,
     soffice_bin: str | None,
     sleep: Callable[[float], None] = time.sleep,
-) -> PreparedPdf | Skip:
+) -> PreparedFile | Skip:
     workdir.mkdir(parents=True, exist_ok=True)
     downloaded = workdir / "download.bin"
     try:
@@ -284,6 +356,11 @@ def prepare_pdf(
         kind = sniff_kind(fh.read(16), downloaded)
     if kind is None:
         return Skip("unsupported_format")
+
+    if kind in ("jats", "tei"):
+        xml_path = downloaded.with_name("file.xml")
+        downloaded.replace(xml_path)
+        return PreparedFile(path=xml_path, file_sha256=sha, kind=kind, converted_from=kind)
 
     if kind == "pdf":
         pdf_path = downloaded.with_name("file.pdf")
@@ -310,4 +387,4 @@ def prepare_pdf(
     if status == "too_short":
         return Skip("too_short")
     # "unreadable" proceeds so GROBID gets the final say (v1 behaviour).
-    return PreparedPdf(path=pdf_path, file_sha256=sha, converted_from=kind)
+    return PreparedFile(path=pdf_path, file_sha256=sha, kind="pdf", converted_from=kind)

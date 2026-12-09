@@ -27,7 +27,7 @@ from forrt_notify.parsing import (
     TeiCache,
     TeiParseError,
     parse_references,
-    prepare_pdf,
+    prepare_file,
 )
 
 STAGE = "parse"
@@ -230,7 +230,7 @@ def _parse_one(
     """Return a skip reason, or (reference count, cache hits) once persisted."""
     assert doc.file_url is not None
     with tempfile.TemporaryDirectory(prefix="forrt_parse_") as workdir:
-        prepared = prepare_pdf(
+        prepared = prepare_file(
             download_client,
             doc.file_url,
             Path(workdir),
@@ -240,6 +240,8 @@ def _parse_one(
         )
         if isinstance(prepared, Skip):
             return prepared.reason
+        if prepared.kind != "pdf":
+            return "unsupported_format"
         tei = cache.get(document_id, prepared.file_sha256)
         hit = tei is not None
         if tei is None:

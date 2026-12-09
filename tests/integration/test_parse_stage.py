@@ -137,7 +137,7 @@ def test_rerun_uses_cache_without_calling_grobid(session_factory, tmp_path):
 def test_html_body_is_skipped_unsupported_format(session_factory, tmp_path):
     (doc_id,) = seed(session_factory, make_doc(1))
     with respx.mock(assert_all_called=False) as router:
-        serve(router, 1, b"<html>login</html>")
+        serve(router, 1, b'<svg xmlns="http://www.w3.org/2000/svg"/>')
         route = router.post(PROCESS).mock(return_value=httpx.Response(200, text=TEI))
         result = parse(session_factory, tmp_path)
     assert route.call_count == 0
