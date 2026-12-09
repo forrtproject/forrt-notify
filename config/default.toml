@@ -1,0 +1,8 @@
+[ingest]
+start_date = 2026-09-17
+excluded_providers = ["thesiscommons"]
+
+[osf]
+api_base = "https://api.osf.io/v2"
+page_size = 100
+request_delay_seconds = 0.3

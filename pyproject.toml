@@ -1,0 +1,52 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "forrt-notify"
+version = "0.1.0"
+description = "FORRT Notify: detect replications and reproductions of preprints and notify authors"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.12"
+dependencies = [
+    "typer>=0.12",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "sqlalchemy>=2.0",
+    "alembic>=1.13",
+    "httpx>=0.27",
+    "structlog>=24.1",
+]
+
+[project.optional-dependencies]
+postgres = ["psycopg[binary]>=3.1"]
+
+[dependency-groups]
+dev = ["pytest", "pytest-cov", "respx", "ruff", "mypy"]
+
+[project.scripts]
+forrt-notify = "forrt_notify.cli:app"
+
+[project.entry-points."forrt_notify.sources"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/forrt_notify"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.mypy]
+python_version = "3.12"
+
+[[tool.mypy.overrides]]
+module = ["forrt_notify.models.*", "forrt_notify.sources.base", "forrt_notify.doi"]
+strict = true
