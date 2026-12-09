@@ -6,3 +6,14 @@ excluded_providers = ["thesiscommons"]
 api_base = "https://api.osf.io/v2"
 page_size = 100
 request_delay_seconds = 0.3
+
+[parsing]
+cache_dir = "data/tei"
+max_file_mb = 50
+download_timeout_seconds = 300
+request_delay_seconds = 0.3
+min_pdf_pages = 5
+min_pdf_words = 1000
+soffice_bin = ""
+soffice_timeout_seconds = 180
+grobid_timeout_seconds = 120
