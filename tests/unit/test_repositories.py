@@ -1,21 +1,29 @@
 from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from sqlalchemy.pool import StaticPool
 
-from forrt_notify.models.db import Base, Document, Notification, make_session_factory
+from forrt_notify.models.db import (
+    Base,
+    Document,
+    DocumentRelatedDoi,
+    FindingRow,
+    Notification,
+    NotificationFinding,
+    Reference,
+    SentFamily,
+    make_engine,
+    make_session_factory,
+)
 from forrt_notify.models.repositories import DocumentRepo, PipelineRunRepo, SyncStateRepo
 from forrt_notify.models.schemas import SourceDocument, WorkType
 
 
 @pytest.fixture
 def session():
-    engine = create_engine(
-        "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
-    )
+    engine = make_engine("sqlite://")
     Base.metadata.create_all(engine)
     with make_session_factory(engine)() as s:
         yield s
@@ -103,28 +111,145 @@ def test_pipeline_run_start_finish(session: Session):
     assert row.finished_at is not None
 
 
-def _notification(doc_id: int, status: str) -> Notification:
-    return Notification(
-        work_family_id="abc12",
-        document_id=doc_id,
-        finding_ids_json=[],
-        recipient_policy="dry",
-        status=status,
+def _notification(doc_id: int, status: str = "dry_run") -> Notification:
+    return Notification(document_id=doc_id, recipient_policy="dry", status=status)
+
+
+def _related(session: Session, doc_id: int) -> set[str]:
+    rows = session.scalars(
+        select(DocumentRelatedDoi.doi).where(DocumentRelatedDoi.document_id == doc_id)
     )
+    return set(rows)
 
 
-def test_second_sent_notification_per_family_rejected(session: Session):
+def test_upsert_replaces_related_dois(session: Session):
+    repo = DocumentRepo(session)
+    doc_id, _ = repo.upsert(_doc(related_dois=["a", "b"]))
+    assert _related(session, doc_id) == {"a", "b"}
+    same_id, created = repo.upsert(_doc(related_dois=["b", "c"]))
+    assert (same_id, created) == (doc_id, False)
+    assert _related(session, doc_id) == {"b", "c"}
+    session.expire_all()
+    stored = repo.get_by_source_id("abc12_v1")
+    assert stored is not None
+    assert stored.related_dois == ["b", "c"]
+
+
+def test_related_doi_lookup_by_doi_returns_document(session: Session):
+    doc_id, _ = DocumentRepo(session).upsert(_doc(related_dois=["10.1/self"]))
+    found = session.scalars(
+        select(DocumentRelatedDoi.document_id).where(DocumentRelatedDoi.doi == "10.1/self")
+    ).all()
+    assert found == [doc_id]
+
+
+def test_duplicate_related_dois_in_input_are_stored_once(session: Session):
+    doc_id, _ = DocumentRepo(session).upsert(_doc(related_dois=["a", "a"]))
+    assert _related(session, doc_id) == {"a"}
+
+
+def test_sent_family_is_unique(session: Session):
     doc_id, _ = DocumentRepo(session).upsert(_doc())
-    session.add(_notification(doc_id, "sent"))
+    first, second = _notification(doc_id, "sent"), _notification(doc_id, "sent")
+    session.add_all([first, second])
     session.flush()
-    session.add(_notification(doc_id, "sent"))
+    session.add(SentFamily(work_family_id="abc12", notification_id=first.id))
+    session.flush()
+    session.add(SentFamily(work_family_id="abc12", notification_id=second.id))
+    with pytest.raises(IntegrityError):
+        session.flush()
+
+
+def test_notification_findings_composite_pk_rejects_duplicates(session: Session):
+    doc_id, _ = DocumentRepo(session).upsert(_doc())
+    note = _notification(doc_id)
+    finding = FindingRow(
+        document_id=doc_id,
+        check_module="m",
+        category="c",
+        original_doi="10.1/o",
+        confidence="high",
+    )
+    session.add_all([note, finding])
+    session.flush()
+    session.add(NotificationFinding(notification_id=note.id, finding_id=finding.id))
+    session.flush()
+    session.add(NotificationFinding(notification_id=note.id, finding_id=finding.id))
+    with pytest.raises(IntegrityError):
+        session.flush()
+
+
+def _finding(**kw) -> FindingRow:
+    return FindingRow(check_module="m", category="c", confidence="high", **kw)
+
+
+def _doc_and_ref(session: Session) -> tuple[int, int]:
+    doc_id, _ = DocumentRepo(session).upsert(_doc())
+    ref = Reference(document_id=doc_id, ref_index=0, raw_citation="x")
+    session.add(ref)
+    session.flush()
+    return doc_id, ref.id
+
+
+def test_finding_by_reference_only_is_valid(session: Session):
+    _, ref_id = _doc_and_ref(session)
+    session.add(_finding(reference_id=ref_id))
+    session.flush()
+
+
+def test_finding_by_document_and_doi_is_valid(session: Session):
+    doc_id, _ = _doc_and_ref(session)
+    session.add(_finding(document_id=doc_id, original_doi="10.1/o"))
+    session.flush()
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"reference_id": 1, "document_id": 1},
+        {"reference_id": 1, "original_doi": "10.1/o"},
+        {"reference_id": 1, "document_id": 1, "original_doi": "10.1/o"},
+        {},
+        {"document_id": 1},
+        {"original_doi": "10.1/o"},
+    ],
+)
+def test_finding_violating_reference_xor_document_rejected(session: Session, fields):
+    _doc_and_ref(session)
+    session.add(_finding(**fields))
     with pytest.raises(IntegrityError):
         session.flush()
 
 
 def test_multiple_dry_run_notifications_allowed(session: Session):
     doc_id, _ = DocumentRepo(session).upsert(_doc())
-    session.add_all([_notification(doc_id, "dry_run"), _notification(doc_id, "dry_run")])
+    session.add_all([_notification(doc_id), _notification(doc_id)])
     session.flush()
     assert session.query(Notification).count() == 2
     assert session.query(Document).count() == 1
+
+
+def test_deleting_document_cascades_related_dois(session: Session):
+    doc_id, _ = DocumentRepo(session).upsert(_doc(related_dois=["a", "b"]))
+    session.execute(delete(Document).where(Document.id == doc_id))
+    assert _related(session, doc_id) == set()
+
+
+def test_deleting_notification_cascades_findings(session: Session):
+    doc_id, _ = DocumentRepo(session).upsert(_doc())
+    note = _notification(doc_id)
+    finding = FindingRow(
+        document_id=doc_id, check_module="m", category="c", original_doi="o", confidence="high"
+    )
+    session.add_all([note, finding])
+    session.flush()
+    session.add(NotificationFinding(notification_id=note.id, finding_id=finding.id))
+    session.flush()
+    session.execute(delete(Notification).where(Notification.id == note.id))
+    assert session.scalars(select(NotificationFinding)).all() == []
+
+
+def test_sent_family_requires_existing_notification(session: Session):
+    session.add(SentFamily(work_family_id="abc12", notification_id=999))
+    with pytest.raises(IntegrityError):
+        session.flush()

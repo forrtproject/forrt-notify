@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Any
 
 import sqlalchemy as sa
-from sqlalchemy import Engine, Index, create_engine
+from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
@@ -52,11 +52,19 @@ class Document(Base):
     landing_url: Mapped[str] = mapped_column(sa.Text)
     file_url: Mapped[str | None] = mapped_column(sa.Text, default=None)
     file_mime: Mapped[str | None] = mapped_column(sa.String(128), default=None)
-    related_dois: Mapped[list[str]] = mapped_column(JSONType, default=list)
     metadata_json: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
     status: Mapped[str] = mapped_column(sa.String(32), default="ingested")
     published_at: Mapped[datetime] = mapped_column(UTCDateTime)
     ingested_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utcnow)
+
+
+class DocumentRelatedDoi(Base):
+    __tablename__ = "document_related_dois"
+
+    document_id: Mapped[int] = mapped_column(
+        sa.ForeignKey("documents.id", ondelete="CASCADE"), primary_key=True
+    )
+    doi: Mapped[str] = mapped_column(sa.String(255), primary_key=True, index=True)
 
 
 class DocumentArtifact(Base):
@@ -83,15 +91,26 @@ class Reference(Base):
 
 class FindingRow(Base):
     __tablename__ = "findings"
+    __table_args__ = (
+        sa.CheckConstraint(
+            "(reference_id IS NOT NULL AND document_id IS NULL AND original_doi IS NULL) OR "
+            "(reference_id IS NULL AND document_id IS NOT NULL AND original_doi IS NOT NULL)",
+            name="ck_findings_reference_xor_document",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    document_id: Mapped[int] = mapped_column(sa.ForeignKey("documents.id"), index=True)
+    document_id: Mapped[int | None] = mapped_column(
+        sa.ForeignKey("documents.id"), index=True, default=None
+    )
+    reference_id: Mapped[int | None] = mapped_column(
+        sa.ForeignKey("references.id"), index=True, default=None
+    )
     check_module: Mapped[str] = mapped_column(sa.String(64))
     category: Mapped[str] = mapped_column(sa.String(64))
-    original_doi: Mapped[str] = mapped_column(sa.String(255))
+    original_doi: Mapped[str | None] = mapped_column(sa.String(255), default=None)
     evidence_doi: Mapped[str | None] = mapped_column(sa.String(255), default=None)
     confidence: Mapped[str] = mapped_column(sa.String(16))
-    match_distance: Mapped[float | None] = mapped_column(default=None)
     gate_status: Mapped[str] = mapped_column(sa.String(32), default="pending_review")
     payload_json: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
     expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
@@ -99,24 +118,35 @@ class FindingRow(Base):
 
 class Notification(Base):
     __tablename__ = "notifications"
-    __table_args__ = (
-        Index(
-            "uq_notifications_sent_family",
-            "work_family_id",
-            unique=True,
-            sqlite_where=sa.text("status = 'sent'"),
-            postgresql_where=sa.text("status = 'sent'"),
-        ),
-    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    work_family_id: Mapped[str] = mapped_column(sa.String(255))
     document_id: Mapped[int] = mapped_column(sa.ForeignKey("documents.id"), index=True)
-    finding_ids_json: Mapped[list[int]] = mapped_column(JSONType, default=list)
     recipient_policy: Mapped[str] = mapped_column(sa.String(64))
     status: Mapped[str] = mapped_column(sa.String(16))
     provider_msg_id: Mapped[str | None] = mapped_column(sa.String(255), default=None)
     sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+
+
+class NotificationFinding(Base):
+    __tablename__ = "notification_findings"
+
+    notification_id: Mapped[int] = mapped_column(
+        sa.ForeignKey("notifications.id", ondelete="CASCADE"), primary_key=True
+    )
+    finding_id: Mapped[int] = mapped_column(
+        sa.ForeignKey("findings.id"), primary_key=True, index=True
+    )
+
+
+class SentFamily(Base):
+    __tablename__ = "sent_families"
+
+    work_family_id: Mapped[str] = mapped_column(sa.String(255), primary_key=True)
+    notification_id: Mapped[int] = mapped_column(sa.ForeignKey("notifications.id"))
+
+    __table_args__ = (
+        sa.UniqueConstraint("notification_id", name="uq_sent_families_notification_id"),
+    )
 
 
 class PipelineRun(Base):
@@ -145,7 +175,14 @@ def make_engine(url: str) -> Engine:
     if parsed.get_backend_name() == "sqlite" and parsed.database not in (None, "", ":memory:"):
         assert parsed.database is not None
         Path(parsed.database).parent.mkdir(parents=True, exist_ok=True)
-    return create_engine(url)
+    engine = create_engine(url)
+    if parsed.get_backend_name() == "sqlite":
+
+        @event.listens_for(engine, "connect")
+        def _enable_foreign_keys(dbapi_conn: Any, _record: Any) -> None:
+            dbapi_conn.execute("PRAGMA foreign_keys=ON")
+
+    return engine
 
 
 def make_session_factory(engine: Engine) -> sessionmaker[Session]:

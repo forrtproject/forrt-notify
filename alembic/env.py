@@ -26,6 +26,10 @@ def run_migrations_online() -> None:
     url = _url()
     connectable = make_engine(url)
     with connectable.connect() as connection:
+        if connection.dialect.name == "sqlite":
+            # batch table rebuilds DROP the parent table, which fails or cascades with FKs on
+            connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+            connection.commit()
         context.configure(
             connection=connection,
             target_metadata=target_metadata,

@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -34,3 +35,125 @@ def test_db_upgrade_cli(db_url: str):
     result = CliRunner().invoke(app, ["db", "upgrade"])
     assert result.exit_code == 0, result.output
     assert "documents" in sa.inspect(sa.create_engine(db_url)).get_table_names()
+
+
+def _cfg() -> Config:
+    return Config(str(REPO_ROOT / "alembic.ini"))
+
+
+def test_related_dois_data_migrates_both_ways(db_url: str):
+    command.upgrade(_cfg(), "0001")
+    engine = sa.create_engine(db_url)
+    with engine.begin() as conn:
+        conn.execute(
+            sa.text(
+                "INSERT INTO documents (source, source_id, work_family_id, work_type, title, "
+                "landing_url, related_dois, metadata_json, status, published_at, ingested_at) "
+                "VALUES ('s', 'sid', 'fam', 'preprint', 't', 'u', :r, '{}', 'ingested', "
+                "'2026-10-01 00:00:00', '2026-10-01 00:00:00')"
+            ),
+            {"r": '["x", "y"]'},
+        )
+
+    command.upgrade(_cfg(), "head")
+    with engine.connect() as conn:
+        rows = conn.execute(sa.text("SELECT doi FROM document_related_dois ORDER BY doi")).all()
+    assert [r[0] for r in rows] == ["x", "y"]
+
+    command.downgrade(_cfg(), "0001")
+    with engine.connect() as conn:
+        raw = conn.execute(sa.text("SELECT related_dois FROM documents")).scalar_one()
+    assert json.loads(raw) == ["x", "y"]
+
+
+def test_sent_notifications_migrate_to_sent_families(db_url: str):
+    command.upgrade(_cfg(), "0001")
+    engine = sa.create_engine(db_url)
+    with engine.begin() as conn:
+        conn.execute(
+            sa.text(
+                "INSERT INTO documents (id, source, source_id, work_family_id, work_type, title, "
+                "landing_url, related_dois, metadata_json, status, published_at, ingested_at) "
+                "VALUES (1, 's', 'sid', 'fam', 'preprint', 't', 'u', '[]', '{}', 'ingested', "
+                "'2026-10-01 00:00:00', '2026-10-01 00:00:00')"
+            )
+        )
+        conn.execute(
+            sa.text(
+                "INSERT INTO notifications (id, work_family_id, document_id, finding_ids_json, "
+                "recipient_policy, status) VALUES (7, 'fam', 1, '[]', 'p', 'sent')"
+            )
+        )
+    command.upgrade(_cfg(), "head")
+    with engine.connect() as conn:
+        rows = conn.execute(
+            sa.text("SELECT work_family_id, notification_id FROM sent_families")
+        ).all()
+    assert [tuple(r) for r in rows] == [("fam", 7)]
+
+
+def test_findings_survive_migration_both_ways(db_url: str):
+    command.upgrade(_cfg(), "0001")
+    engine = sa.create_engine(db_url)
+    with engine.begin() as conn:
+        conn.execute(
+            sa.text(
+                "INSERT INTO documents (id, source, source_id, work_family_id, work_type, title, "
+                "landing_url, related_dois, metadata_json, status, published_at, ingested_at) "
+                "VALUES (1, 's', 'sid', 'fam', 'preprint', 't', 'u', '[]', '{}', 'ingested', "
+                "'2026-10-01 00:00:00', '2026-10-01 00:00:00')"
+            )
+        )
+        conn.execute(
+            sa.text(
+                "INSERT INTO findings (id, document_id, check_module, category, original_doi, "
+                "confidence, gate_status, payload_json) "
+                "VALUES (5, 1, 'm', 'c', '10.1/o', 'high', 'pending_review', '{}')"
+            )
+        )
+
+    command.upgrade(_cfg(), "head")
+    with engine.connect() as conn:
+        row = conn.execute(
+            sa.text("SELECT document_id, original_doi, reference_id FROM findings")
+        ).one()
+        assert tuple(row) == (1, "10.1/o", None)
+        ddl = conn.execute(
+            sa.text("SELECT sql FROM sqlite_master WHERE name='findings'")
+        ).scalar_one()
+    assert "ck_findings_reference_xor_document" in ddl
+
+    command.downgrade(_cfg(), "0001")
+    with engine.connect() as conn:
+        row = conn.execute(sa.text("SELECT document_id, original_doi FROM findings")).one()
+    assert tuple(row) == (1, "10.1/o")
+
+
+def test_reference_findings_get_document_and_doi_on_downgrade(db_url: str):
+    command.upgrade(_cfg(), "head")
+    engine = sa.create_engine(db_url)
+    with engine.begin() as conn:
+        conn.execute(
+            sa.text(
+                "INSERT INTO documents (id, source, source_id, work_family_id, work_type, title, "
+                "landing_url, metadata_json, status, published_at, ingested_at) "
+                "VALUES (1, 's', 'sid', 'fam', 'preprint', 't', 'u', '{}', 'ingested', "
+                "'2026-10-01 00:00:00', '2026-10-01 00:00:00')"
+            )
+        )
+        conn.execute(
+            sa.text(
+                'INSERT INTO "references" (id, document_id, ref_index, raw_citation, doi) '
+                "VALUES (3, 1, 0, 'x', '10.1/ref')"
+            )
+        )
+        conn.execute(
+            sa.text(
+                "INSERT INTO findings (id, reference_id, check_module, category, confidence, "
+                "gate_status, payload_json) VALUES (5, 3, 'm', 'c', 'high', 'pending_review', '{}')"
+            )
+        )
+    command.downgrade(_cfg(), "0001")
+    with engine.connect() as conn:
+        row = conn.execute(sa.text("SELECT document_id, original_doi FROM findings")).one()
+    assert tuple(row) == (1, "10.1/ref")

@@ -1,10 +1,10 @@
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from forrt_notify.models.db import Document, PipelineRun, SyncState
+from forrt_notify.models.db import Document, DocumentRelatedDoi, PipelineRun, SyncState
 from forrt_notify.models.schemas import SourceDocument, WorkType
 
 
@@ -29,17 +29,41 @@ class DocumentRepo:
             self._session.add(row)
         row.title = doc.title
         row.doi = doc.doi
-        row.related_dois = list(doc.related_dois)
         row.file_url = doc.file_url
         row.file_mime = doc.file_mime
         row.metadata_json = dict(doc.metadata)
         self._session.flush()
+        self._replace_related_dois(row.id, set(doc.related_dois))
         return row.id, created
+
+    def _replace_related_dois(self, document_id: int, dois: set[str]) -> None:
+        existing = set(
+            self._session.scalars(
+                select(DocumentRelatedDoi.doi).where(DocumentRelatedDoi.document_id == document_id)
+            )
+        )
+        stale = existing - dois
+        if stale:
+            self._session.execute(
+                delete(DocumentRelatedDoi).where(
+                    DocumentRelatedDoi.document_id == document_id,
+                    DocumentRelatedDoi.doi.in_(stale),
+                )
+            )
+        self._session.add_all(
+            DocumentRelatedDoi(document_id=document_id, doi=d) for d in dois - existing
+        )
+        self._session.flush()
 
     def get_by_source_id(self, source_id: str) -> SourceDocument | None:
         row = self._session.scalar(select(Document).where(Document.source_id == source_id))
         if row is None:
             return None
+        related = self._session.scalars(
+            select(DocumentRelatedDoi.doi)
+            .where(DocumentRelatedDoi.document_id == row.id)
+            .order_by(DocumentRelatedDoi.doi)
+        ).all()
         return SourceDocument(
             source=row.source,
             source_id=row.source_id,
@@ -49,7 +73,7 @@ class DocumentRepo:
             provider=row.provider,
             title=row.title,
             doi=row.doi,
-            related_dois=list(row.related_dois),
+            related_dois=list(related),
             landing_url=row.landing_url,
             file_url=row.file_url,
             file_mime=row.file_mime,
