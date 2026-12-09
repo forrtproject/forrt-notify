@@ -34,3 +34,48 @@ def db_upgrade() -> None:
     cfg = Config("alembic.ini")
     cfg.set_main_option("sqlalchemy.url", load_settings().database_url.replace("%", "%%"))
     command.upgrade(cfg, "head")
+
+
+@app.command("run")
+def run(
+    stage: str = typer.Option(..., "--stage", help="Pipeline stage to run."),
+    source: str = typer.Option("osf_preprints", "--source", help="Source adapter name."),
+    limit: int = typer.Option(500, "--limit", help="Maximum documents to fetch."),
+    max_seconds: float | None = typer.Option(None, "--max-seconds", help="Time budget."),
+) -> None:
+    if stage != "ingest":
+        typer.echo("stage not implemented yet", err=True)
+        raise typer.Exit(2)
+
+    import dataclasses
+    import json
+
+    from forrt_notify.config import load_settings
+    from forrt_notify.http import build_client
+    from forrt_notify.logging import configure_logging, new_run_id
+    from forrt_notify.models.db import make_engine, make_session_factory
+    from forrt_notify.sources import load_source
+    from forrt_notify.sources.ingest import run_ingest
+
+    settings = load_settings()
+    configure_logging(json=settings.log_json)
+    token = settings.osf.api_token.get_secret_value() if settings.osf.api_token else None
+    session_factory = make_session_factory(make_engine(settings.database_url))
+    with build_client(token=token) as client:
+        adapter = load_source(source, client=client, osf=settings.osf, ingest=settings.ingest)
+        try:
+            result = run_ingest(
+                adapter,
+                session_factory,
+                start_date=settings.ingest.start_date,
+                limit=limit,
+                max_seconds=max_seconds,
+                run_id=new_run_id(),
+            )
+        except Exception as exc:
+            typer.echo(f"ingest failed: {exc}", err=True)
+            raise typer.Exit(1) from exc
+    payload = dataclasses.asdict(result)
+    payload["cursor"] = result.cursor.isoformat() if result.cursor else None
+    typer.echo(json.dumps(payload))
+    raise typer.Exit(1 if result.errors else 0)

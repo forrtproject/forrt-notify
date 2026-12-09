@@ -57,16 +57,32 @@ def osf_api():
 def test_fetch_since_skips_excluded_provider_and_missing_date(adapter, osf_api):
     docs = adapter.fetch_since(SINCE, limit=50)
     assert sorted(d.source_id for d in docs) == ["5b8xu_v2", "6nruf_v1", "nofil_v1"]
-    assert [d.published_at for d in docs] == sorted(d.published_at for d in docs)
 
 
 def test_first_request_carries_filters(adapter, osf_api):
     adapter.fetch_since(SINCE, limit=50)
     params = osf_api.calls[0].request.url.params
-    assert params["filter[date_published][gte]"] == SINCE.isoformat()
+    assert params["filter[date_modified][gte]"] == SINCE.isoformat()
+    assert params["filter[date_published][gte]"] == "2026-09-17"
     assert params["filter[is_published]"] == "true"
-    assert params["sort"] == "date_published"
+    assert params["sort"] == "date_modified"
     assert params["page[size]"] == "100"
+
+
+def test_documents_follow_date_modified_order_not_date_published(adapter, osf_api):
+    docs = adapter.fetch_since(SINCE, limit=50)
+    assert [d.source_id for d in docs] == ["6nruf_v1", "5b8xu_v2", "nofil_v1"]
+    cursors = [d.metadata["sync_cursor"] for d in docs]
+    assert cursors == sorted(cursors)
+    assert [d.published_at for d in docs] != sorted(d.published_at for d in docs)
+
+
+def test_record_without_date_modified_is_skipped(adapter, osf_api):
+    page = load("preprints_page1.json")
+    del page["data"][0]["attributes"]["date_modified"]
+    osf_api.get(f"{API}/preprints/").mock(return_value=httpx.Response(200, json=page))
+    docs = adapter.fetch_since(SINCE, limit=50)
+    assert "6nruf_v1" not in [d.source_id for d in docs]
 
 
 def test_versioned_record_with_vor(adapter, osf_api):
@@ -81,7 +97,9 @@ def test_versioned_record_with_vor(adapter, osf_api):
     assert "10.1234/example.vor" in v2.related_dois
     assert v2.landing_url == "https://osf.io/preprints/socarxiv/5b8xu_v2/"
     assert v2.published_at.tzinfo is not None
+    assert v2.metadata["sync_cursor"] == "2026-12-08T20:58:36.641531+00:00"
     assert set(v2.metadata) == {
+        "sync_cursor",
         "date_created",
         "date_withdrawn",
         "is_latest_version",

@@ -52,9 +52,10 @@ class OsfPreprintsAdapter:
     def fetch_since(self, since: datetime, *, limit: int) -> list[SourceDocument]:
         url: str | None = f"{self._osf.api_base}/preprints/"
         params: dict[str, Any] | None = {
-            "filter[date_published][gte]": since.isoformat(),
+            "filter[date_modified][gte]": since.isoformat(),
+            "filter[date_published][gte]": self._ingest.start_date.isoformat(),
             "filter[is_published]": "true",
-            "sort": "date_published",
+            "sort": "date_modified",
             "page[size]": self._osf.page_size,
         }
         docs: list[SourceDocument] = []
@@ -76,7 +77,7 @@ class OsfPreprintsAdapter:
             if url and len(docs) < limit:
                 self._sleep(self._osf.request_delay_seconds)
         self._log.info("osf_fetch_done", fetched=len(docs), excluded_providers_skipped=excluded)
-        return sorted(docs, key=lambda d: d.published_at)
+        return docs
 
     def fetch_one(self, identifier: str) -> SourceDocument | None:
         osf_id = self._resolve_id(identifier.strip())
@@ -117,6 +118,10 @@ class OsfPreprintsAdapter:
         if published_at is None:
             self._log.warning("osf_record_skipped_bad_date", source_id=osf_id)
             return None
+        modified_at = _parse_datetime(attrs.get("date_modified"))
+        if modified_at is None:
+            self._log.warning("osf_record_skipped_bad_date_modified", source_id=osf_id)
+            return None
         file_url, file_mime = self._primary_file(record)
         return SourceDocument(
             source=self.name,
@@ -132,7 +137,10 @@ class OsfPreprintsAdapter:
             file_url=file_url,
             file_mime=file_mime,
             published_at=published_at,
-            metadata={k: attrs.get(k) for k in _METADATA_KEYS},
+            metadata={
+                **{k: attrs.get(k) for k in _METADATA_KEYS},
+                "sync_cursor": modified_at.astimezone(UTC).isoformat(),
+            },
         )
 
     def _primary_file(self, record: dict[str, Any]) -> tuple[str | None, str | None]:
