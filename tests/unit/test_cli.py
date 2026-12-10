@@ -18,3 +18,11 @@ def test_version_option():
 def test_unimplemented_stage_still_exits_2():
     result = CliRunner().invoke(app, ["run", "--stage", "extract"])
     assert result.exit_code == 2
+
+
+def test_run_stage_enrich_is_dispatched(monkeypatch):
+    calls = []
+    monkeypatch.setattr("forrt_notify.cli._run_enrich_stage", lambda *a: calls.append(a))
+    result = CliRunner().invoke(app, ["run", "--stage", "enrich", "--limit", "3"])
+    assert result.exit_code == 0
+    assert calls == [(3, None)]

@@ -2,11 +2,10 @@ import re
 import xml.etree.ElementTree as ET
 from collections.abc import Iterator
 
-from forrt_notify.doi import normalize_doi
+from forrt_notify.doi import is_storable_doi, normalize_doi
 from forrt_notify.models.schemas import ExtractedReference
 from forrt_notify.parsing.doi_source import doi_source
 
-MAX_DOI_LENGTH = 255
 _YEAR = re.compile(r"(?<!\d)(\d{4})(?!\d)")
 _CITATION_TAGS = ("mixed-citation", "element-citation", "citation")
 _SKIPPED_IN_ELEMENT_CITATION = {"pub-id", "ext-link", "uri", "comment"}
@@ -59,7 +58,7 @@ def _doi(citation: ET.Element) -> str | None:
         candidates.append(href if "doi.org/" in href else text if "doi.org/" in text else None)
     for candidate in candidates:
         doi = normalize_doi(candidate)
-        if doi and len(doi) <= MAX_DOI_LENGTH and not any(c.isspace() for c in doi):
+        if doi and is_storable_doi(doi):
             return doi
     return None
 

@@ -17,3 +17,15 @@ min_pdf_words = 1000
 soffice_bin = ""
 soffice_timeout_seconds = 180
 grobid_timeout_seconds = 120
+
+[enrichment]
+crossref_api = "https://api.crossref.org"
+openalex_api = "https://api.openalex.org"
+citation_url_template = "https://api.crossref.org/works/{doi}/transform"
+citation_style = "apa"
+crossref_rows = 30
+crossref_threshold = 78
+openalex_per_page = 5
+openalex_threshold = 78
+request_delay_seconds = 0.2
+timeout_seconds = 30.0

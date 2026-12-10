@@ -138,3 +138,16 @@ def test_request_with_retry_raises_when_exhausted():
     respx.get(URL).mock(return_value=httpx.Response(503))
     with httpx.Client() as client, pytest.raises(TransientHTTPError):
         request_with_retry(client, "GET", URL, max_attempts=2, sleep=lambda s: None)
+
+
+def test_build_client_user_agent_includes_mailto_when_set():
+    client = build_client(mailto="ops@example.org")
+    assert client.headers["User-Agent"] == (
+        f"forrt-notify/{__version__} "
+        "(+https://github.com/forrtproject/forrt-notify; mailto:ops@example.org)"
+    )
+
+
+def test_build_client_user_agent_has_no_mailto_by_default():
+    assert "mailto" not in build_client().headers["User-Agent"]
+    assert "mailto" not in build_client(mailto=None).headers["User-Agent"]

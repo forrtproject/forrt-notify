@@ -2,7 +2,7 @@ from collections.abc import Collection
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_, delete, func, or_, select
+from sqlalchemy import ColumnElement, and_, delete, func, or_, select, true
 from sqlalchemy.orm import Session
 
 from forrt_notify.models.db import (
@@ -98,6 +98,9 @@ class DocumentRepo:
     def _mime_not_in(mime_types: Collection[str]) -> Any:
         return or_(Document.file_mime.is_(None), Document.file_mime.not_in(mime_types))
 
+    def pending_for_enrich(self, limit: int) -> list[tuple[int, SourceDocument]]:
+        return self._with_status(("parsed",), true(), limit)
+
     def without_file(self, limit: int) -> list[tuple[int, SourceDocument]]:
         return self._ingested(Document.file_url.is_(None), limit)
 
@@ -164,6 +167,15 @@ class ArtifactRepo:
         row.parsed_at = parsed_at
         self._session.flush()
 
+    def latest_for_document(self, document_id: int) -> tuple[str, str] | None:
+        row = self._session.execute(
+            select(DocumentArtifact.file_sha256, DocumentArtifact.tei_ref)
+            .where(DocumentArtifact.document_id == document_id)
+            .order_by(DocumentArtifact.parsed_at.desc(), DocumentArtifact.id.desc())
+            .limit(1)
+        ).first()
+        return None if row is None or row[0] is None or row[1] is None else (row[0], row[1])
+
 
 class ReferenceRepo:
     def __init__(self, session: Session) -> None:
@@ -182,6 +194,20 @@ class ReferenceRepo:
             )
             for r in refs
         )
+        self._session.flush()
+
+    def update_enrichment(self, document_id: int, refs: list[ExtractedReference]) -> None:
+        by_index = {r.ref_index: r for r in refs}
+        rows = self._session.scalars(
+            select(Reference).where(
+                Reference.document_id == document_id, Reference.ref_index.in_(by_index)
+            )
+        ).all()
+        for row in rows:
+            ref = by_index[row.ref_index]
+            row.doi = ref.doi
+            row.doi_source = ref.doi_source
+            row.match_distance = ref.match_distance
         self._session.flush()
 
     def list_for_document(self, document_id: int) -> list[ExtractedReference]:
