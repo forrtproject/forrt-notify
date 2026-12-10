@@ -1,0 +1,88 @@
+{
+  "data": {
+    "id": "fileb0000000000000000002",
+    "type": "files",
+    "attributes": {
+      "guid": null,
+      "checkout": null,
+      "name": "manuscript.docx",
+      "kind": "file",
+      "path": "/6b18c2faece1842d33f44d50",
+      "size": 55146,
+      "provider": "osfstorage",
+      "materialized_path": "/paper.pdf",
+      "last_touched": null,
+      "date_modified": "2026-12-09T02:54:51.002415",
+      "date_created": "2026-12-09T02:54:51.002415Z",
+      "extra": {
+        "hashes": {
+          "md5": "222e078295a16fdf8319f887ddfdb8a3",
+          "sha256": "4c11bfc37ee126f843893aa2cb96d658da4782d141e37f6c369d2ee73fb6f226"
+        },
+        "downloads": 0
+      },
+      "tags": [],
+      "current_user_can_comment": false,
+      "current_version": 1,
+      "show_as_unviewed": false,
+      "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    },
+    "relationships": {
+      "parent_folder": {
+        "links": {
+          "related": {
+            "href": "https://api.osf.io/v2/files/6b18c2eb454a0d7267c9168f/",
+            "meta": {}
+          }
+        },
+        "data": {
+          "id": "6b18c2eb454a0d7267c9168f",
+          "type": "files"
+        }
+      },
+      "versions": {
+        "links": {
+          "related": {
+            "href": "https://api.osf.io/v2/files/6b18c2faece1842d33f44d50/versions/",
+            "meta": {}
+          }
+        }
+      },
+      "target": {
+        "links": {
+          "related": {
+            "href": "https://api.osf.io/v2/preprints/6nruf_v1/",
+            "meta": {
+              "type": "preprints"
+            }
+          }
+        },
+        "data": {
+          "type": "preprints",
+          "id": "6nruf_v1"
+        }
+      },
+      "cedar_metadata_records": {
+        "links": {
+          "related": {
+            "href": "https://api.osf.io/v2/files/6b18c2faece1842d33f44d50/cedar_metadata_records/",
+            "meta": {}
+          }
+        }
+      }
+    },
+    "links": {
+      "info": "https://api.osf.io/v2/files/6b18c2faece1842d33f44d50/",
+      "move": "https://files.osf.io/v1/resources/6nruf_v1/providers/osfstorage/6b18c2faece1842d33f44d50",
+      "upload": "https://files.osf.io/v1/resources/6nruf_v1/providers/osfstorage/6b18c2faece1842d33f44d50",
+      "delete": "https://files.osf.io/v1/resources/6nruf_v1/providers/osfstorage/6b18c2faece1842d33f44d50",
+      "download": "https://osf.io/download/fileb0000000000000000002/",
+      "render": "https://mfr.osf.io/render?url=https%3A%2F%2Fosf.io%2Fdownload%2F6b18c2faece1842d33f44d50%2F%3Fdirect%26mode%3Drender",
+      "html": "https://osf.io/6nruf_v1/files/osfstorage/6b18c2faece1842d33f44d50",
+      "self": "https://api.osf.io/v2/files/6b18c2faece1842d33f44d50/"
+    }
+  },
+  "meta": {
+    "version": "2.0"
+  }
+}
