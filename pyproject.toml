@@ -20,13 +20,15 @@ dependencies = [
     "pypdf>=7.3.1",
     "thefuzz>=0.22",
     "rapidfuzz>=3.9",
+    "jinja2>=3.1",
+    "markdown>=3.6",
 ]
 
 [project.optional-dependencies]
 postgres = ["psycopg[binary]>=3.1"]
 
 [dependency-groups]
-dev = ["pytest", "pytest-cov", "respx", "ruff", "mypy"]
+dev = ["pytest", "pytest-cov", "respx", "ruff", "mypy", "types-Markdown"]
 
 [project.scripts]
 forrt-notify = "forrt_notify.cli:app"
@@ -37,6 +39,10 @@ osf_preprints = "forrt_notify.sources.osf_preprints:OsfPreprintsAdapter"
 [project.entry-points."forrt_notify.checks"]
 flora_replications = "forrt_notify.checks.flora_replications:from_settings"
 retractions = "forrt_notify.checks.retractions:from_settings"
+
+[project.entry-points."forrt_notify.delivery"]
+dry_run = "forrt_notify.delivery.sinks:dry_run_from_settings"
+json_file = "forrt_notify.delivery.sinks:json_file_from_settings"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/forrt_notify"]
@@ -56,9 +62,18 @@ testpaths = ["tests"]
 python_version = "3.12"
 
 [[tool.mypy.overrides]]
-module = ["forrt_notify.models.*", "forrt_notify.sources.base", "forrt_notify.doi"]
+module = [
+    "forrt_notify.models.*",
+    "forrt_notify.sources.base",
+    "forrt_notify.doi",
+    "forrt_notify.delivery.*",
+]
 strict = true
 
 [[tool.mypy.overrides]]
 module = ["thefuzz", "thefuzz.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["markdown", "markdown.*"]
 ignore_missing_imports = true

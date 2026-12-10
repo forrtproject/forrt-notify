@@ -1,4 +1,4 @@
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -13,11 +13,16 @@ from forrt_notify.models.db import (
     DocumentArtifact,
     DocumentRelatedDoi,
     FindingRow,
+    Notification,
+    NotificationFinding,
     PipelineRun,
     Reference,
+    SentFamily,
     SyncState,
 )
 from forrt_notify.models.schemas import (
+    DeliveryResult,
+    DeliveryStatus,
     ExtractedReference,
     Finding,
     FindingCategory,
@@ -72,6 +77,12 @@ class DocumentRepo:
             DocumentRelatedDoi(document_id=document_id, doi=d) for d in dois - existing
         )
         self._session.flush()
+
+    def get(self, document_id: int) -> SourceDocument:
+        row = self._session.get(Document, document_id)
+        if row is None:
+            raise LookupError(f"document {document_id} not found")
+        return self._to_source_document(row)
 
     def get_by_source_id(self, source_id: str) -> SourceDocument | None:
         row = self._session.scalar(select(Document).where(Document.source_id == source_id))
@@ -333,32 +344,42 @@ class FindingRepo:
                 or_(FindingRow.document_id == document_id, Reference.document_id == document_id)
             ).order_by(FindingRow.id)
         ).all()
-        findings = []
-        for row, ref in rows:
-            payload = dict(row.payload_json)
-            stored = payload.pop(STORED_KEY, {})
-            if ref is not None and ref.doi_source is not None:
-                payload["doi_source"] = ref.doi_source
-            original_doi = ref.doi if ref is not None else row.original_doi
-            match_distance = finding_match_distance(row, ref)
-            citation = stored.get("original_citation")
-            if citation is None and ref is not None:
-                citation = ref.raw_citation
-            findings.append(
-                Finding(
-                    check_module=row.check_module,
-                    category=FindingCategory(row.category),
-                    original_doi=original_doi or "",
-                    original_citation=citation or "",
-                    evidence_doi=row.evidence_doi,
-                    evidence_url=stored.get("evidence_url"),
-                    summary=stored.get("summary") or "",
-                    confidence=row.confidence,
-                    match_distance=match_distance,
-                    payload=payload,
-                )
-            )
-        return findings
+        return [self._to_finding(row, ref) for row, ref in rows]
+
+    def get_many(self, finding_ids: Sequence[int]) -> list[Finding]:
+        rows = self._session.execute(
+            select(FindingRow, Reference)
+            .outerjoin(Reference, FindingRow.reference_id == Reference.id)
+            .where(FindingRow.id.in_(finding_ids))
+            .order_by(FindingRow.id)
+        ).all()
+        missing = set(finding_ids) - {row.id for row, _ in rows}
+        if missing:
+            raise LookupError(f"findings not found: {sorted(missing)}")
+        return [self._to_finding(row, ref) for row, ref in rows]
+
+    @staticmethod
+    def _to_finding(row: FindingRow, ref: Reference | None) -> Finding:
+        payload = dict(row.payload_json)
+        stored = payload.pop(STORED_KEY, {})
+        if ref is not None and ref.doi_source is not None:
+            payload["doi_source"] = ref.doi_source
+        original_doi = ref.doi if ref is not None else row.original_doi
+        citation = stored.get("original_citation")
+        if citation is None and ref is not None:
+            citation = ref.raw_citation
+        return Finding(
+            check_module=row.check_module,
+            category=FindingCategory(row.category),
+            original_doi=original_doi or "",
+            original_citation=citation or "",
+            evidence_doi=row.evidence_doi,
+            evidence_url=stored.get("evidence_url"),
+            summary=stored.get("summary") or "",
+            confidence=row.confidence,
+            match_distance=finding_match_distance(row, ref),
+            payload=payload,
+        )
 
     def ungated_for_document(self, document_id: int) -> list[GateInput]:
         rows = self._session.execute(
@@ -392,6 +413,57 @@ class FindingRepo:
         row.gated_at = now
         row.expires_at = now + review_ttl if decision.status is GateStatus.PENDING_REVIEW else None
         self._session.flush()
+
+
+class NotificationRepo:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def family_sent(self, work_family_id: str) -> bool:
+        return self._session.get(SentFamily, work_family_id) is not None
+
+    def failed_count(self, document_id: int) -> int:
+        return (
+            self._session.scalar(
+                select(func.count())
+                .select_from(Notification)
+                .where(
+                    Notification.document_id == document_id,
+                    Notification.status == DeliveryStatus.FAILED.value,
+                )
+            )
+            or 0
+        )
+
+    def record(
+        self,
+        document_id: int,
+        finding_ids: Sequence[int],
+        result: DeliveryResult,
+        *,
+        recipient_policy: str,
+        now: datetime,
+    ) -> int:
+        doc = self._session.get(Document, document_id)
+        if doc is None:
+            raise LookupError(f"document {document_id} not found")
+        sent = result.status is DeliveryStatus.SENT
+        row = Notification(
+            document_id=document_id,
+            recipient_policy=recipient_policy,
+            status=result.status.value,
+            provider_msg_id=result.provider_msg_id,
+            sent_at=now if sent else None,
+        )
+        self._session.add(row)
+        self._session.flush()
+        self._session.add_all(
+            NotificationFinding(notification_id=row.id, finding_id=fid) for fid in finding_ids
+        )
+        if sent:
+            self._session.add(SentFamily(work_family_id=doc.work_family_id, notification_id=row.id))
+        self._session.flush()
+        return row.id
 
 
 class SyncStateRepo:

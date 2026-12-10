@@ -167,3 +167,29 @@ def test_gating_rejects_out_of_range_values(field, value):
 def test_gating_accepts_zero_hold_and_zero_bands():
     s = GatingSettings(auto_pass_max=0, review_max=0, mixed_hold_hours=0)
     assert s.mixed_hold_hours == 0
+
+
+def test_delivery_and_notification_defaults(tmp_path):
+    s = load_settings(tmp_path / "missing.toml")
+    assert s.delivery.sink == "dry_run"
+    assert s.delivery.outbox_dir == "data/outbox"
+    assert s.delivery.recipient_policy == "none"
+    assert s.delivery.max_attempts == 3
+    assert s.notification.greeting == "Dear Author,"
+    assert s.notification.feedback_base_url == ""
+    assert s.notification.unsubscribe_url == ""
+    assert s.notification.privacy_url == "https://forrt.org/marco/privacy"
+    assert s.notification.project_url == "https://forrt.org/marco"
+
+
+def test_delivery_sink_env_override(tmp_path, monkeypatch):
+    monkeypatch.setenv("DELIVERY__SINK", "json_file")
+    assert load_settings(tmp_path / "missing.toml").delivery.sink == "json_file"
+
+
+def test_default_toml_matches_delivery_defaults():
+    from forrt_notify.config import DeliverySettings, NotificationSettings
+
+    s = load_settings(DEFAULT_TOML)
+    assert s.delivery == DeliverySettings()
+    assert s.notification == NotificationSettings()

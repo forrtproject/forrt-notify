@@ -56,3 +56,29 @@ class Finding(BaseModel):
     confidence: str  # "high" | "borderline" | "low"
     match_distance: float | None = None
     payload: dict[str, Any] = Field(default_factory=dict)
+
+
+class DeliveryStatus(StrEnum):
+    DRY_RUN = "dry_run"
+    SENT = "sent"
+    SUPPRESSED = "suppressed"
+    FAILED = "failed"
+
+
+class RenderedNotification(BaseModel):
+    source: str
+    source_id: str
+    work_family_id: str
+    work_type: WorkType
+    landing_url: str
+    subject: str
+    body_markdown: str
+    body_html: str
+    body_text: str
+    findings: list[Finding]
+
+
+class DeliveryResult(BaseModel):
+    status: DeliveryStatus
+    provider_msg_id: str | None = None
+    detail: str | None = None

@@ -61,6 +61,9 @@ def run(
     if stage == "gate":
         _run_gate_stage(limit, max_seconds)
         return
+    if stage == "deliver":
+        _run_deliver_stage(limit, max_seconds)
+        return
     if stage != "ingest":
         typer.echo("stage not implemented yet", err=True)
         raise typer.Exit(2)
@@ -275,6 +278,38 @@ def _run_gate_stage(limit: int, max_seconds: float | None) -> None:
         )
     except Exception as exc:
         typer.echo(f"gate failed: {exc}", err=True)
+        raise typer.Exit(1) from exc
+    typer.echo(json.dumps(dataclasses.asdict(result)))
+    raise typer.Exit(1 if result.errors else 0)
+
+
+def _run_deliver_stage(limit: int, max_seconds: float | None) -> None:
+    import dataclasses
+    import json
+
+    from forrt_notify.config import load_settings
+    from forrt_notify.delivery.base import load_sink
+    from forrt_notify.logging import configure_logging, new_run_id
+    from forrt_notify.models.db import make_engine, make_session_factory
+    from forrt_notify.pipeline.deliver import run_deliver
+
+    settings = load_settings()
+    configure_logging(json=settings.log_json)
+    session_factory = make_session_factory(make_engine(settings.database_url))
+    try:
+        result = run_deliver(
+            session_factory,
+            sink=load_sink(settings.delivery.sink, settings),
+            gating=settings.gating,
+            notification=settings.notification,
+            recipient_policy=settings.delivery.recipient_policy,
+            max_attempts=settings.delivery.max_attempts,
+            limit=limit,
+            max_seconds=max_seconds,
+            run_id=new_run_id(),
+        )
+    except Exception as exc:
+        typer.echo(f"deliver failed: {type(exc).__name__}", err=True)
         raise typer.Exit(1) from exc
     typer.echo(json.dumps(dataclasses.asdict(result)))
     raise typer.Exit(1 if result.errors else 0)

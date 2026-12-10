@@ -94,6 +94,21 @@ class GatingSettings(BaseModel):
         return self
 
 
+class DeliverySettings(BaseModel):
+    sink: str = "dry_run"
+    outbox_dir: str = "data/outbox"
+    recipient_policy: str = "none"
+    max_attempts: int = 3
+
+
+class NotificationSettings(BaseModel):
+    greeting: str = "Dear Author,"
+    feedback_base_url: str = ""
+    unsubscribe_url: str = ""
+    privacy_url: str = "https://forrt.org/marco/privacy"
+    project_url: str = "https://forrt.org/marco"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_nested_delimiter="__",
@@ -114,6 +129,8 @@ class Settings(BaseSettings):
     flora: FloraSettings = Field(default_factory=FloraSettings)
     retractions: RetractionsSettings = Field(default_factory=RetractionsSettings)
     gating: GatingSettings = Field(default_factory=GatingSettings)
+    delivery: DeliverySettings = Field(default_factory=DeliverySettings)
+    notification: NotificationSettings = Field(default_factory=NotificationSettings)
 
     @classmethod
     def settings_customise_sources(
