@@ -21,6 +21,7 @@ from forrt_notify.models.db import (
 from forrt_notify.models.repositories import (
     ArtifactRepo,
     DocumentRepo,
+    FindingRepo,
     PipelineRunRepo,
     ReferenceRepo,
     SyncStateRepo,
@@ -398,3 +399,143 @@ def test_update_enrichment_updates_by_ref_index(session: Session):
     assert [r.doi for r in got] == [None, "10.1/z"]
     assert got[1].doi_source == "crossref" and got[1].match_distance == 0.5
     assert len(got) == 2
+
+
+def _seed_enriched(session: Session, refs: list[ExtractedReference]) -> int:
+    doc_id, _ = DocumentRepo(session).upsert(_doc(related_dois=["10.1000/sibling"]))
+    ReferenceRepo(session).replace(doc_id, refs)
+    DocumentRepo(session).set_status(doc_id, "enriched")
+    return doc_id
+
+
+def _flora_finding(original_doi: str, **kw):
+    from forrt_notify.models.schemas import Finding, FindingCategory
+
+    fields = {
+        "check_module": "flora_replications",
+        "category": FindingCategory.UNCITED_REPLICATION,
+        "original_doi": original_doi,
+        "original_citation": "Orig (2013)",
+        "evidence_doi": "10.1000/rep",
+        "evidence_url": "https://doi.org/10.1000/rep",
+        "summary": "A summary.",
+        "confidence": "ungated",
+        "match_distance": 0.5,
+        "payload": {"outcome": "failed"},
+    }
+    return Finding(**{**fields, **kw})
+
+
+def test_pending_for_check_returns_enriched_with_related_dois(session: Session):
+    doc_id = _seed_enriched(session, [])
+    DocumentRepo(session).upsert(_doc(source_id="other_v1", work_family_id="other"))
+    pending = DocumentRepo(session).pending_for_check(10)
+    assert [(i, d.related_dois) for i, d in pending] == [(doc_id, ["10.1000/sibling"])]
+    assert DocumentRepo(session).pending_for_check(0) == []
+
+
+def test_reference_ids_by_doi_takes_lowest_ref_index(session: Session):
+    doc_id = _seed_enriched(
+        session,
+        [
+            ExtractedReference(ref_index=0, raw_citation="a", doi=None),
+            ExtractedReference(ref_index=1, raw_citation="b", doi="10.1000/ORIG"),
+            ExtractedReference(ref_index=2, raw_citation="c", doi="10.1000/orig"),
+        ],
+    )
+    ids = ReferenceRepo(session).reference_ids_by_doi(doc_id)
+    lowest = session.scalar(
+        select(Reference.id).where(Reference.document_id == doc_id, Reference.ref_index == 1)
+    )
+    assert ids == {"10.1000/orig": lowest}
+
+
+def test_finding_linked_to_reference_stores_no_copy_and_round_trips(session: Session):
+    doc_id = _seed_enriched(
+        session,
+        [ExtractedReference(ref_index=1, raw_citation="b", doi="10.1000/orig", match_distance=0.2)],
+    )
+    ids = ReferenceRepo(session).reference_ids_by_doi(doc_id)
+    finding = _flora_finding("10.1000/orig", match_distance=0.2)
+    assert FindingRepo(session).add(doc_id, "flora_replications", [finding], ids) == 1
+    row = session.scalars(select(FindingRow)).one()
+    assert (row.reference_id, row.document_id, row.original_doi) == (
+        ids["10.1000/orig"],
+        None,
+        None,
+    )
+    assert row.gate_status == "ungated"
+    assert FindingRepo(session).list_for_document(doc_id) == [finding]
+
+
+def test_finding_without_reference_uses_document_and_original_doi(session: Session):
+    doc_id = _seed_enriched(session, [])
+    finding = _flora_finding("10.1000/orig")
+    FindingRepo(session).add(doc_id, "flora_replications", [finding], {})
+    row = session.scalars(select(FindingRow)).one()
+    assert (row.reference_id, row.document_id, row.original_doi) == (None, doc_id, "10.1000/orig")
+    assert FindingRepo(session).list_for_document(doc_id) == [finding]
+
+
+def test_linked_finding_does_not_copy_citation_equal_to_raw_citation(session: Session):
+    doc_id = _seed_enriched(
+        session, [ExtractedReference(ref_index=1, raw_citation="raw b", doi="10.1000/orig")]
+    )
+    ids = ReferenceRepo(session).reference_ids_by_doi(doc_id)
+    same = _flora_finding("10.1000/orig", original_citation="raw b", match_distance=None)
+    FindingRepo(session).add(doc_id, "flora_replications", [same], ids)
+    row = session.scalars(select(FindingRow)).one()
+    assert "original_citation" not in row.payload_json["_stored"]
+    assert FindingRepo(session).list_for_document(doc_id) == [same]
+
+
+def test_module_payload_key_named_like_stored_field_survives(session: Session):
+    doc_id = _seed_enriched(session, [])
+    finding = _flora_finding("10.1000/orig", payload={"_summary": "mine", "summary": "x"})
+    FindingRepo(session).add(doc_id, "flora_replications", [finding], {})
+    assert FindingRepo(session).list_for_document(doc_id) == [finding]
+
+
+def test_add_twice_leaves_one_set_linked_and_unlinked(session: Session):
+    doc_id = _seed_enriched(
+        session, [ExtractedReference(ref_index=1, raw_citation="b", doi="10.1000/orig")]
+    )
+    ids = ReferenceRepo(session).reference_ids_by_doi(doc_id)
+    findings = [_flora_finding("10.1000/orig"), _flora_finding("10.1000/other")]
+    for _ in range(2):
+        FindingRepo(session).add(doc_id, "flora_replications", findings, ids)
+    assert len(session.scalars(select(FindingRow)).all()) == 2
+
+
+def test_add_keeps_other_modules_and_gated_findings(session: Session):
+    doc_id = _seed_enriched(session, [])
+    FindingRepo(session).add(
+        doc_id, "other", [_flora_finding("10.1000/a", check_module="other")], {}
+    )
+    FindingRepo(session).add(doc_id, "flora_replications", [_flora_finding("10.1000/a")], {})
+    gated = session.scalars(select(FindingRow).where(FindingRow.check_module != "other")).one()
+    gated.gate_status = "passed"
+    FindingRepo(session).add(doc_id, "flora_replications", [_flora_finding("10.1000/a")], {})
+    assert len(session.scalars(select(FindingRow)).all()) == 3
+
+
+def test_doi_source_is_rebuilt_from_reference_not_stored(session: Session):
+    doc_id = _seed_enriched(
+        session,
+        [ExtractedReference(ref_index=1, raw_citation="b", doi="10.1000/orig", doi_source="raw")],
+    )
+    ids = ReferenceRepo(session).reference_ids_by_doi(doc_id)
+    findings = [_flora_finding("10.1000/orig"), _flora_finding("10.1000/unlinked")]
+    FindingRepo(session).add(doc_id, "flora_replications", findings, ids)
+    assert all("doi_source" not in r.payload_json for r in session.scalars(select(FindingRow)))
+    linked, unlinked = FindingRepo(session).list_for_document(doc_id)
+    assert linked.payload["doi_source"] == "raw"
+    assert "doi_source" not in unlinked.payload
+
+
+def test_module_returning_nothing_clears_its_ungated_findings(session: Session):
+    doc_id = _seed_enriched(session, [])
+    repo = FindingRepo(session)
+    repo.add(doc_id, "flora_replications", [_flora_finding("10.1000/a")], {})
+    repo.add(doc_id, "flora_replications", [], {})
+    assert session.scalars(select(FindingRow)).all() == []
