@@ -54,7 +54,7 @@ class EnrichmentSettings(BaseModel):
 
 
 class ChecksSettings(BaseModel):
-    enabled: list[str] = Field(default_factory=lambda: ["flora_replications"])
+    enabled: list[str] = Field(default_factory=lambda: ["flora_replications", "retractions"])
 
 
 class FloraSettings(BaseModel):
@@ -68,6 +68,17 @@ class FloraSettings(BaseModel):
     title_guard_ratio: int = 90
     download_timeout_seconds: float = 180
     max_csv_mb: int = 100
+
+
+class RetractionsSettings(BaseModel):
+    csv_url: str = (
+        "https://gitlab.com/crossref/retraction-watch-data/-/raw/main/retraction_watch.csv"
+        "?ref_type=heads"
+    )
+    csv_path: str = "data/retractions/retraction_watch.csv"
+    csv_ttl_hours: float = 24
+    max_csv_mb: int = 200
+    download_timeout_seconds: float = 300
 
 
 class Settings(BaseSettings):
@@ -88,6 +99,7 @@ class Settings(BaseSettings):
     enrichment: EnrichmentSettings = Field(default_factory=EnrichmentSettings)
     checks: ChecksSettings = Field(default_factory=ChecksSettings)
     flora: FloraSettings = Field(default_factory=FloraSettings)
+    retractions: RetractionsSettings = Field(default_factory=RetractionsSettings)
 
     @classmethod
     def settings_customise_sources(

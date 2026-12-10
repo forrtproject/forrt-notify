@@ -3,6 +3,7 @@ from pathlib import Path
 import httpx
 from thefuzz import fuzz
 
+from forrt_notify.checks.common import self_dois
 from forrt_notify.checks.flora_data import (
     FloraCsvCache,
     FloraDataUnavailable,
@@ -24,10 +25,7 @@ SUMMARY = (
     "that is not in its reference list."
 )
 
-
-def self_dois(doc: SourceDocument) -> set[str]:
-    normalised = (normalize_doi(value) for value in [doc.doi, *doc.related_dois])
-    return {value for value in normalised if value is not None}
+__all__ = ["FloraReplicationsCheck", "from_settings", "self_dois"]
 
 
 class FloraReplicationsCheck:

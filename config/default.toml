@@ -31,7 +31,7 @@ request_delay_seconds = 0.2
 timeout_seconds = 30.0
 
 [checks]
-enabled = ["flora_replications"]
+enabled = ["flora_replications", "retractions"]
 
 [flora]
 csv_url = "https://github.com/forrtproject/FReD-data/raw/refs/heads/main/output/flora_filtered.csv"
@@ -41,3 +41,10 @@ atlas_url = "https://forrt.org/flora-replication-atlas/"
 replications_only = false
 title_guard_ratio = 90
 download_timeout_seconds = 180
+
+[retractions]
+csv_url = "https://gitlab.com/crossref/retraction-watch-data/-/raw/main/retraction_watch.csv?ref_type=heads"
+csv_path = "data/retractions/retraction_watch.csv"
+csv_ttl_hours = 24
+max_csv_mb = 200
+download_timeout_seconds = 300

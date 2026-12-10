@@ -9,7 +9,9 @@ from sqlalchemy.pool import StaticPool
 
 from forrt_notify.checks.flora_data import FloraCsvCache, FloraDataUnavailable, load_flora_csv
 from forrt_notify.checks.flora_replications import FloraReplicationsCheck
-from forrt_notify.config import FloraSettings
+from forrt_notify.checks.retraction_data import load_retraction_statuses
+from forrt_notify.checks.retractions import RetractionsCheck
+from forrt_notify.config import FloraSettings, RetractionsSettings
 from forrt_notify.http import TransientHTTPError, build_client
 from forrt_notify.models.db import (
     Base,
@@ -30,7 +32,11 @@ from forrt_notify.models.schemas import (
 from forrt_notify.pipeline.check import run_checks
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "flora" / "flora_filtered_slice.csv"
+RETRACTION_SLICE = (
+    Path(__file__).parents[1] / "fixtures" / "retractions" / "retraction_watch_slice.csv"
+)
 KIDD = "10.1126/science.1239918"
+RETRACTED = "10.9999/ret.a"
 
 
 def make_doc(i: int) -> SourceDocument:
@@ -238,6 +244,46 @@ def test_real_cache_without_file_and_http_500_stops_stage(session_factory, tmp_p
         )
         module = FloraReplicationsCheck(settings=FloraSettings(), cache=cache)
         result = run(session_factory, modules=[module])
+    assert result.stopped_early and result.checked == 0 and result.errors == 1
+    assert status(session_factory, doc_id) == "enriched"
+    with session_factory() as s:
+        assert s.scalars(select(FindingRow)).all() == []
+
+
+def retractions_check() -> RetractionsCheck:
+    return RetractionsCheck(
+        settings=RetractionsSettings(), statuses=load_retraction_statuses(RETRACTION_SLICE)
+    )
+
+
+def test_flora_and_retractions_run_together_and_rerun_adds_nothing(session_factory):
+    doc_id = seed(session_factory, 1, [RETRACTED, KIDD])
+    modules = [flora_check(), retractions_check()]
+    result = run(session_factory, modules=modules)
+    assert (result.checked, result.errors) == (1, 0)
+    assert result.findings == {"flora_replications": 5, "retractions": 1}
+    assert status(session_factory, doc_id) == "checked"
+    with session_factory() as s:
+        found = FindingRepo(s).list_for_document(doc_id)
+    retraction = [f for f in found if f.check_module == "retractions"]
+    assert [(f.category, f.original_doi) for f in retraction] == [
+        (FindingCategory.CITED_RETRACTION, RETRACTED)
+    ]
+    assert {f.original_doi for f in found if f.check_module == "flora_replications"} == {KIDD}
+    again = run(session_factory, modules=modules)
+    assert again.checked == 0
+    with session_factory() as s:
+        assert len(s.scalars(select(FindingRow)).all()) == 6
+
+
+@respx.mock
+def test_retraction_csv_unavailable_stops_stage_before_any_findings(session_factory, tmp_path):
+    settings = RetractionsSettings(csv_path=str(tmp_path / "retractions" / "rw.csv"))
+    respx.get(settings.csv_url).mock(return_value=httpx.Response(500))
+    doc_id = seed(session_factory, 1, [RETRACTED, KIDD])
+    with build_client(timeout=5) as client:
+        module = RetractionsCheck(settings=settings, client=client)
+        result = run(session_factory, modules=[flora_check(), module])
     assert result.stopped_early and result.checked == 0 and result.errors == 1
     assert status(session_factory, doc_id) == "enriched"
     with session_factory() as s:
