@@ -58,7 +58,7 @@ def test_empty_enabled_gives_no_checks(fake_eps, no_env_file, tmp_path, monkeypa
 
 def test_check_settings_defaults(no_env_file, tmp_path):
     s = load_settings(tmp_path / "missing.toml")
-    assert s.checks.enabled == ["flora_replications"]
+    assert s.checks.enabled == ["flora_replications", "retractions"]
     assert s.flora.csv_path == "data/flora/flora_filtered.csv"
     assert s.flora.csv_ttl_hours == 48
     assert s.flora.replications_only is False

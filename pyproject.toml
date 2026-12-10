@@ -36,6 +36,7 @@ osf_preprints = "forrt_notify.sources.osf_preprints:OsfPreprintsAdapter"
 
 [project.entry-points."forrt_notify.checks"]
 flora_replications = "forrt_notify.checks.flora_replications:from_settings"
+retractions = "forrt_notify.checks.retractions:from_settings"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/forrt_notify"]
