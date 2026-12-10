@@ -1,9 +1,14 @@
-from datetime import UTC, datetime
+import signal
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import typer
 
 from forrt_notify import __version__
+from forrt_notify.parsing import Skip
 
 app = typer.Typer(name="forrt-notify", no_args_is_help=True)
 
@@ -49,84 +54,208 @@ def run(
         False, "--retry-unsupported", help="Parse stage: also retry documents marked unsupported."
     ),
 ) -> None:
-    if stage == "parse":
-        _run_parse_stage(limit, max_seconds, retry_unsupported)
-        return
-    if stage == "enrich":
-        _run_enrich_stage(limit, max_seconds)
-        return
-    if stage == "check":
-        _run_check_stage(limit, max_seconds)
-        return
-    if stage == "gate":
-        _run_gate_stage(limit, max_seconds)
-        return
-    if stage == "deliver":
-        _run_deliver_stage(limit, max_seconds)
-        return
-    if stage != "ingest":
+    if stage not in _STAGES:
         typer.echo("stage not implemented yet", err=True)
         raise typer.Exit(2)
+    from forrt_notify.logging import new_run_id
 
+    if stage == "ingest":
+        _require_source(source)
+    run_id = new_run_id()
+    with _leased(run_id, max_seconds) as (budget, _renew):
+        if stage == "parse":
+            _run_parse_stage(limit, budget, retry_unsupported, run_id)
+        elif stage == "enrich":
+            _run_enrich_stage(limit, budget, run_id)
+        elif stage == "check":
+            _run_check_stage(limit, budget, run_id)
+        elif stage == "gate":
+            _run_gate_stage(limit, budget, run_id)
+        elif stage == "deliver":
+            _run_deliver_stage(limit, budget, run_id)
+        else:
+            _run_ingest_stage(source, limit, budget, run_id)
+
+
+_STAGES = ("ingest", "parse", "enrich", "check", "gate", "deliver")
+
+
+def _require_source(source: str) -> None:
+    from forrt_notify.sources import require_source
+
+    try:
+        require_source(source)
+    except KeyError as exc:
+        typer.echo(exc.args[0], err=True)
+        raise typer.Exit(2) from exc
+
+
+@contextmanager
+def _leased(run_id: str, max_seconds: float | None) -> Iterator[tuple[float, Callable[[], None]]]:
+    from forrt_notify.config import load_settings
+    from forrt_notify.pipeline.lease import LeaseHeld, cap_budget, pipeline_lease
+
+    settings = load_settings()
+    session_factory = _session_factory(settings)
+    ttl = timedelta(minutes=settings.pipeline.lease_ttl_minutes)
+    budget = cap_budget(max_seconds, settings.pipeline.lease_ttl_minutes)
+
+    def on_sigterm(signum: int, frame: Any) -> None:
+        raise KeyboardInterrupt
+
+    previous = signal.signal(signal.SIGTERM, on_sigterm)
+    try:
+        with pipeline_lease(session_factory, holder=run_id, ttl=ttl) as renew:
+            yield budget, renew
+    except LeaseHeld as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(3) from exc
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+
+
+def _session_factory(settings: Any) -> Any:
+    from forrt_notify.models.db import make_engine, make_session_factory
+
+    return make_session_factory(make_engine(settings.database_url))
+
+
+def _finish(result: Any, extra: dict[str, Any] | None = None) -> None:
     import dataclasses
     import json
 
-    from forrt_notify.config import load_settings
-    from forrt_notify.http import build_client
-    from forrt_notify.logging import configure_logging, new_run_id
-    from forrt_notify.models.db import make_engine, make_session_factory
-    from forrt_notify.sources import load_source
-    from forrt_notify.sources.ingest import run_ingest
-
-    settings = load_settings()
-    configure_logging(json=settings.log_json)
-    token = settings.osf.api_token.get_secret_value() if settings.osf.api_token else None
-    session_factory = make_session_factory(make_engine(settings.database_url))
-    with build_client(token=token) as client:
-        try:
-            adapter = load_source(source, client=client, osf=settings.osf, ingest=settings.ingest)
-        except KeyError as exc:
-            typer.echo(exc.args[0], err=True)
-            raise typer.Exit(2) from exc
-        try:
-            result = run_ingest(
-                adapter,
-                session_factory,
-                start_date=settings.ingest.start_date,
-                limit=limit,
-                max_seconds=max_seconds,
-                run_id=new_run_id(),
-            )
-        except Exception as exc:
-            typer.echo(f"ingest failed: {exc}", err=True)
-            raise typer.Exit(1) from exc
     payload = dataclasses.asdict(result)
-    payload["cursor"] = result.cursor.isoformat() if result.cursor else None
+    payload.update(extra or {})
     typer.echo(json.dumps(payload))
     raise typer.Exit(1 if result.errors else 0)
 
 
-def _run_parse_stage(limit: int, max_seconds: float | None, retry_unsupported: bool) -> None:
-    import dataclasses
-    import json
-    from pathlib import Path
+def _ingest_runner(
+    settings: Any,
+    session_factory: Any,
+    source: str,
+    limit: int,
+    max_seconds: float | None,
+    run_id: str,
+) -> Any:
+    from forrt_notify.http import build_client
+    from forrt_notify.sources import load_source
+    from forrt_notify.sources.ingest import run_ingest
 
+    token = settings.osf.api_token.get_secret_value() if settings.osf.api_token else None
+    with build_client(token=token) as client:
+        adapter = load_source(source, client=client, osf=settings.osf, ingest=settings.ingest)
+        return run_ingest(
+            adapter,
+            session_factory,
+            start_date=settings.ingest.start_date,
+            limit=limit,
+            max_seconds=max_seconds,
+            run_id=run_id,
+        )
+
+
+def _run_ingest_stage(source: str, limit: int, max_seconds: float | None, run_id: str) -> None:
+    from forrt_notify.config import load_settings
+    from forrt_notify.logging import configure_logging
+
+    settings = load_settings()
+    configure_logging(json=settings.log_json)
+    try:
+        result = _ingest_runner(
+            settings, _session_factory(settings), source, limit, max_seconds, run_id
+        )
+    except KeyError as exc:
+        typer.echo(exc.args[0], err=True)
+        raise typer.Exit(2) from exc
+    except Exception as exc:
+        typer.echo(f"ingest failed: {exc}", err=True)
+        raise typer.Exit(1) from exc
+    _finish(result, {"cursor": result.cursor.isoformat() if result.cursor else None})
+
+
+def _build_grobid(settings: Any, http: Any) -> Any:
+    from forrt_notify.parsing import GrobidClient
+
+    return GrobidClient(
+        http, settings.grobid_url, timeout_seconds=settings.parsing.grobid_timeout_seconds
+    )
+
+
+def _enrichment_client(settings: Any) -> Any:
+    from forrt_notify.http import build_client
+
+    cfg = settings.enrichment
+    return build_client(timeout=cfg.timeout_seconds, mailto=cfg.mailto or None)
+
+
+def _build_lookups(settings: Any, client: Any) -> list[Any]:
+    from forrt_notify.parsing import CrossrefLookup, OpenAlexLookup
+
+    cfg = settings.enrichment
+    return [
+        CrossrefLookup(
+            client,
+            api_base=cfg.crossref_api,
+            mailto=cfg.mailto,
+            rows=cfg.crossref_rows,
+            threshold=cfg.crossref_threshold,
+            delay_seconds=cfg.request_delay_seconds,
+        ),
+        OpenAlexLookup(
+            client,
+            api_base=cfg.openalex_api,
+            mailto=cfg.mailto,
+            api_key=cfg.openalex_api_key,
+            per_page=cfg.openalex_per_page,
+            threshold=cfg.openalex_threshold,
+            delay_seconds=cfg.request_delay_seconds,
+        ),
+    ]
+
+
+def _build_citations(settings: Any, client: Any) -> Any:
+    from forrt_notify.parsing import CitationFetcher
+
+    cfg = settings.enrichment
+    return CitationFetcher(
+        client,
+        url_template=cfg.citation_url_template,
+        style=cfg.citation_style,
+        delay_seconds=cfg.request_delay_seconds,
+    )
+
+
+def _check_client(settings: Any) -> Any:
+    from forrt_notify.http import build_client
+
+    return build_client(timeout=settings.flora.download_timeout_seconds)
+
+
+def _enabled_checks(settings: Any, client: Any) -> list[Any]:
+    from forrt_notify.checks import enabled_checks
+
+    return enabled_checks(settings, client=client)
+
+
+def _parse_runner(
+    settings: Any,
+    session_factory: Any,
+    limit: int,
+    max_seconds: float | None,
+    run_id: str,
+    retry_unsupported: bool = False,
+) -> Any:
     import httpx
 
-    from forrt_notify.config import load_settings
     from forrt_notify.http import build_client
-    from forrt_notify.logging import configure_logging, new_run_id
-    from forrt_notify.models.db import make_engine, make_session_factory
     from forrt_notify.models.schemas import SourceDocument
-    from forrt_notify.parsing import GrobidClient, TeiCache, find_soffice
+    from forrt_notify.parsing import TeiCache, find_soffice
     from forrt_notify.pipeline.parse import run_parse
     from forrt_notify.sources import load_source
     from forrt_notify.sources.base import SourceAdapter
 
-    settings = load_settings()
-    configure_logging(json=settings.log_json)
     token = settings.osf.api_token.get_secret_value() if settings.osf.api_token else None
-    session_factory = make_session_factory(make_engine(settings.database_url))
     adapters: dict[str, SourceAdapter] = {}
 
     with (
@@ -142,177 +271,243 @@ def _run_parse_stage(limit: int, max_seconds: float | None, retry_unsupported: b
                 )
             return adapters[source].fetch_one(source_id)
 
-        try:
-            result = run_parse(
-                session_factory,
-                download_client=download,
-                grobid=GrobidClient(
-                    grobid_http,
-                    settings.grobid_url,
-                    timeout_seconds=settings.parsing.grobid_timeout_seconds,
-                ),
-                cache=TeiCache(Path(settings.parsing.cache_dir)),
-                settings=settings.parsing,
-                limit=limit,
-                max_seconds=max_seconds,
-                run_id=new_run_id(),
-                soffice_bin=find_soffice(settings.parsing.soffice_bin),
-                refetch=refetch,
-                retry_unsupported=retry_unsupported,
-            )
-        except Exception as exc:
-            typer.echo(f"parse failed: {exc}", err=True)
-            raise typer.Exit(1) from exc
-    typer.echo(json.dumps(dataclasses.asdict(result)))
-    raise typer.Exit(1 if result.errors else 0)
+        return run_parse(
+            session_factory,
+            download_client=download,
+            grobid=_build_grobid(settings, grobid_http),
+            cache=TeiCache(Path(settings.parsing.cache_dir)),
+            settings=settings.parsing,
+            limit=limit,
+            max_seconds=max_seconds,
+            run_id=run_id,
+            soffice_bin=find_soffice(settings.parsing.soffice_bin),
+            refetch=refetch,
+            retry_unsupported=retry_unsupported,
+        )
 
 
-def _run_enrich_stage(limit: int, max_seconds: float | None) -> None:
-    import dataclasses
-    import json
-    from pathlib import Path
-
-    from forrt_notify.config import load_settings
-    from forrt_notify.http import build_client
-    from forrt_notify.logging import configure_logging, new_run_id
-    from forrt_notify.models.db import make_engine, make_session_factory
-    from forrt_notify.parsing import CitationFetcher, CrossrefLookup, OpenAlexLookup, TeiCache
+def _enrich_runner(
+    settings: Any, session_factory: Any, limit: int, max_seconds: float | None, run_id: str
+) -> Any:
+    from forrt_notify.parsing import TeiCache
     from forrt_notify.pipeline.enrich import run_enrich
 
-    settings = load_settings()
-    configure_logging(json=settings.log_json)
-    cfg = settings.enrichment
-    session_factory = make_session_factory(make_engine(settings.database_url))
-
-    with build_client(timeout=cfg.timeout_seconds, mailto=cfg.mailto or None) as client:
-        try:
-            result = run_enrich(
-                session_factory,
-                lookups=[
-                    CrossrefLookup(
-                        client,
-                        api_base=cfg.crossref_api,
-                        mailto=cfg.mailto,
-                        rows=cfg.crossref_rows,
-                        threshold=cfg.crossref_threshold,
-                        delay_seconds=cfg.request_delay_seconds,
-                    ),
-                    OpenAlexLookup(
-                        client,
-                        api_base=cfg.openalex_api,
-                        mailto=cfg.mailto,
-                        api_key=cfg.openalex_api_key,
-                        per_page=cfg.openalex_per_page,
-                        threshold=cfg.openalex_threshold,
-                        delay_seconds=cfg.request_delay_seconds,
-                    ),
-                ],
-                citations=CitationFetcher(
-                    client,
-                    url_template=cfg.citation_url_template,
-                    style=cfg.citation_style,
-                    delay_seconds=cfg.request_delay_seconds,
-                ),
-                cache=TeiCache(Path(settings.parsing.cache_dir)),
-                limit=limit,
-                max_seconds=max_seconds,
-                run_id=new_run_id(),
-            )
-        except Exception as exc:
-            typer.echo(f"enrich failed: {exc}", err=True)
-            raise typer.Exit(1) from exc
-    typer.echo(json.dumps(dataclasses.asdict(result)))
-    raise typer.Exit(1 if result.errors else 0)
+    with _enrichment_client(settings) as client:
+        return run_enrich(
+            session_factory,
+            lookups=_build_lookups(settings, client),
+            citations=_build_citations(settings, client),
+            cache=TeiCache(Path(settings.parsing.cache_dir)),
+            limit=limit,
+            max_seconds=max_seconds,
+            run_id=run_id,
+        )
 
 
-def _run_check_stage(limit: int, max_seconds: float | None) -> None:
-    import dataclasses
-    import json
-
-    from forrt_notify.checks import enabled_checks
-    from forrt_notify.config import load_settings
-    from forrt_notify.http import build_client
-    from forrt_notify.logging import configure_logging, new_run_id
-    from forrt_notify.models.db import make_engine, make_session_factory
+def _check_runner(
+    settings: Any, session_factory: Any, limit: int, max_seconds: float | None, run_id: str
+) -> Any:
     from forrt_notify.pipeline.check import run_checks
 
-    settings = load_settings()
-    configure_logging(json=settings.log_json)
-    session_factory = make_session_factory(make_engine(settings.database_url))
-
-    with build_client(timeout=settings.flora.download_timeout_seconds) as client:
-        try:
-            result = run_checks(
-                session_factory,
-                modules=enabled_checks(settings, client=client),
-                limit=limit,
-                max_seconds=max_seconds,
-                run_id=new_run_id(),
-            )
-        except Exception as exc:
-            typer.echo(f"check failed: {exc}", err=True)
-            raise typer.Exit(1) from exc
-    typer.echo(json.dumps(dataclasses.asdict(result)))
-    raise typer.Exit(1 if result.errors else 0)
+    with _check_client(settings) as client:
+        return run_checks(
+            session_factory,
+            modules=_enabled_checks(settings, client),
+            limit=limit,
+            max_seconds=max_seconds,
+            run_id=run_id,
+        )
 
 
-def _run_gate_stage(limit: int, max_seconds: float | None) -> None:
-    import dataclasses
-    import json
-
-    from forrt_notify.config import load_settings
-    from forrt_notify.logging import configure_logging, new_run_id
-    from forrt_notify.models.db import make_engine, make_session_factory
+def _gate_runner(
+    settings: Any, session_factory: Any, limit: int, max_seconds: float | None, run_id: str
+) -> Any:
     from forrt_notify.pipeline.gate import run_gate
 
+    return run_gate(
+        session_factory,
+        settings=settings.gating,
+        limit=limit,
+        max_seconds=max_seconds,
+        run_id=run_id,
+    )
+
+
+def _deliver_runner(
+    settings: Any, session_factory: Any, limit: int, max_seconds: float | None, run_id: str
+) -> Any:
+    from forrt_notify.delivery.base import load_sink
+    from forrt_notify.pipeline.deliver import run_deliver
+
+    return run_deliver(
+        session_factory,
+        sink=load_sink(settings.delivery.sink, settings),
+        gating=settings.gating,
+        notification=settings.notification,
+        recipient_policy=settings.delivery.recipient_policy,
+        max_attempts=settings.delivery.max_attempts,
+        limit=limit,
+        max_seconds=max_seconds,
+        run_id=run_id,
+    )
+
+
+def _run_stage(name: str, runner: Any, *args: Any) -> None:
+    from forrt_notify.config import load_settings
+    from forrt_notify.logging import configure_logging
+
     settings = load_settings()
     configure_logging(json=settings.log_json)
-    session_factory = make_session_factory(make_engine(settings.database_url))
     try:
-        result = run_gate(
-            session_factory,
-            settings=settings.gating,
-            limit=limit,
-            max_seconds=max_seconds,
-            run_id=new_run_id(),
-        )
+        result = runner(settings, _session_factory(settings), *args)
     except Exception as exc:
-        typer.echo(f"gate failed: {exc}", err=True)
+        detail = type(exc).__name__ if name == "deliver" else str(exc)
+        typer.echo(f"{name} failed: {detail}", err=True)
         raise typer.Exit(1) from exc
-    typer.echo(json.dumps(dataclasses.asdict(result)))
-    raise typer.Exit(1 if result.errors else 0)
+    _finish(result)
 
 
-def _run_deliver_stage(limit: int, max_seconds: float | None) -> None:
+def _run_parse_stage(
+    limit: int, max_seconds: float | None, retry_unsupported: bool, run_id: str
+) -> None:
+    _run_stage("parse", _parse_runner, limit, max_seconds, run_id, retry_unsupported)
+
+
+def _run_enrich_stage(limit: int, max_seconds: float | None, run_id: str) -> None:
+    _run_stage("enrich", _enrich_runner, limit, max_seconds, run_id)
+
+
+def _run_check_stage(limit: int, max_seconds: float | None, run_id: str) -> None:
+    _run_stage("check", _check_runner, limit, max_seconds, run_id)
+
+
+def _run_gate_stage(limit: int, max_seconds: float | None, run_id: str) -> None:
+    _run_stage("gate", _gate_runner, limit, max_seconds, run_id)
+
+
+def _run_deliver_stage(limit: int, max_seconds: float | None, run_id: str) -> None:
+    _run_stage("deliver", _deliver_runner, limit, max_seconds, run_id)
+
+
+@app.command("run-all")
+def run_all_command(
+    source: str = typer.Option("osf_preprints", "--source", help="Source adapter name."),
+    limit: int = typer.Option(500, "--limit", help="Maximum documents per stage."),
+    max_seconds: float | None = typer.Option(None, "--max-seconds", help="Time budget."),
+) -> None:
     import dataclasses
     import json
 
     from forrt_notify.config import load_settings
-    from forrt_notify.delivery.base import load_sink
     from forrt_notify.logging import configure_logging, new_run_id
-    from forrt_notify.models.db import make_engine, make_session_factory
-    from forrt_notify.pipeline.deliver import run_deliver
+    from forrt_notify.pipeline.run_all import run_all
 
     settings = load_settings()
     configure_logging(json=settings.log_json)
-    session_factory = make_session_factory(make_engine(settings.database_url))
-    try:
-        result = run_deliver(
-            session_factory,
-            sink=load_sink(settings.delivery.sink, settings),
-            gating=settings.gating,
-            notification=settings.notification,
-            recipient_policy=settings.delivery.recipient_policy,
-            max_attempts=settings.delivery.max_attempts,
-            limit=limit,
-            max_seconds=max_seconds,
-            run_id=new_run_id(),
+    run_id = new_run_id()
+    _require_source(source)
+    session_factory = _session_factory(settings)
+    stage_runners = {
+        "ingest": lambda lim, rem: _ingest_runner(
+            settings, session_factory, source, lim, rem, run_id
+        ),
+        "parse": lambda lim, rem: _parse_runner(settings, session_factory, lim, rem, run_id),
+        "enrich": lambda lim, rem: _enrich_runner(settings, session_factory, lim, rem, run_id),
+        "check": lambda lim, rem: _check_runner(settings, session_factory, lim, rem, run_id),
+        "gate": lambda lim, rem: _gate_runner(settings, session_factory, lim, rem, run_id),
+        "deliver": lambda lim, rem: _deliver_runner(settings, session_factory, lim, rem, run_id),
+    }
+    with _leased(run_id, max_seconds) as (budget, renew):
+        result = run_all(
+            stage_runners, limit=limit, max_seconds=budget, run_id=run_id, before_stage=renew
         )
-    except Exception as exc:
-        typer.echo(f"deliver failed: {type(exc).__name__}", err=True)
-        raise typer.Exit(1) from exc
     typer.echo(json.dumps(dataclasses.asdict(result)))
     raise typer.Exit(1 if result.errors else 0)
+
+
+@app.command("check-one")
+def check_one_command(
+    doi: str | None = typer.Option(None, "--doi", help="OSF preprint DOI, URL or id."),
+    pdf: str | None = typer.Option(None, "--pdf", help="Local document to check."),
+    output_format: str = typer.Option("json", "--format", help="Output format."),
+) -> None:
+    import json
+    import tempfile
+    from contextlib import ExitStack
+
+    import httpx
+
+    from forrt_notify.config import load_settings
+    from forrt_notify.http import build_client
+    from forrt_notify.logging import configure_logging
+    from forrt_notify.parsing import find_soffice, prepare_file, prepare_local_file
+    from forrt_notify.pipeline.check_one import check_one, local_document
+    from forrt_notify.sources import load_source
+
+    if (doi is None) == (pdf is None):
+        typer.echo("give exactly one of --doi or --pdf", err=True)
+        raise typer.Exit(2)
+    if output_format != "json":
+        typer.echo(f"unsupported format: {output_format}", err=True)
+        raise typer.Exit(2)
+    if pdf is not None and not Path(pdf).is_file():
+        typer.echo(f"no such file: {pdf}", err=True)
+        raise typer.Exit(2)
+
+    settings = load_settings()
+    configure_logging(json=settings.log_json)
+    token = settings.osf.api_token.get_secret_value() if settings.osf.api_token else None
+    soffice_bin = find_soffice(settings.parsing.soffice_bin)
+    with ExitStack() as stack:
+        workdir = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="forrt_check_one_")))
+        try:
+            if pdf is not None:
+                document = local_document(Path(pdf))
+                prepared = prepare_local_file(
+                    Path(pdf), workdir, settings.parsing, soffice_bin=soffice_bin
+                )
+            else:
+                assert doi is not None
+                osf_client = stack.enter_context(build_client(token=token))
+                adapter = load_source(
+                    "osf_preprints", client=osf_client, osf=settings.osf, ingest=settings.ingest
+                )
+                found = adapter.fetch_one(doi)
+                if found is None:
+                    typer.echo("not found or unsupported identifier", err=True)
+                    raise typer.Exit(2)
+                document = found
+                if document.file_url is None:
+                    prepared = Skip("no_file")
+                else:
+                    download = stack.enter_context(
+                        build_client(token=None, timeout=settings.parsing.download_timeout_seconds)
+                    )
+                    prepared = prepare_file(
+                        download,
+                        document.file_url,
+                        workdir,
+                        settings.parsing,
+                        soffice_bin=soffice_bin,
+                    )
+            grobid_http = stack.enter_context(httpx.Client())
+            enrich_client = stack.enter_context(_enrichment_client(settings))
+            checks_client = stack.enter_context(_check_client(settings))
+            result = check_one(
+                document,
+                prepared,
+                grobid=_build_grobid(settings, grobid_http),
+                lookups=_build_lookups(settings, enrich_client),
+                citations=_build_citations(settings, enrich_client),
+                modules=_enabled_checks(settings, checks_client),
+                gating=settings.gating,
+            )
+        except typer.Exit:
+            raise
+        except Exception as exc:
+            typer.echo(f"check-one failed: {exc}", err=True)
+            raise typer.Exit(1) from exc
+    typer.echo(json.dumps(result.to_json(), indent=2, default=str))
 
 
 review_app = typer.Typer(help="Review queue commands.", no_args_is_help=True)

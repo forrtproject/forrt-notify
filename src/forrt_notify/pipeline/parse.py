@@ -18,19 +18,15 @@ from forrt_notify.models.repositories import (
     PipelineRunRepo,
     ReferenceRepo,
 )
-from forrt_notify.models.schemas import ExtractedReference, SourceDocument
+from forrt_notify.models.schemas import SourceDocument
 from forrt_notify.parsing import (
     CONVERTIBLE_MIME_TYPES,
     GrobidClient,
-    GrobidRejected,
-    JatsParseError,
     Skip,
     TeiCache,
-    TeiParseError,
-    decode_xml,
-    parse_cached_references,
     prepare_file,
 )
+from forrt_notify.parsing.document import extract_references
 
 STAGE = "parse"
 KEEP_INGESTED = {"conversion_unavailable"}
@@ -258,35 +254,11 @@ def _parse_one(
         )
         if isinstance(prepared, Skip):
             return prepared.reason
-        fmt = "jats" if prepared.kind == "jats" else "tei"
-        hit = False
-        if prepared.kind == "pdf":
-            doc_text = cache.get(document_id, prepared.file_sha256)
-            hit = doc_text is not None
-            if doc_text is None:
-                try:
-                    doc_text = grobid.process_references(prepared.path.read_bytes())
-                except GrobidRejected:
-                    return "grobid_rejected"
-                if doc_text is not None:
-                    cache.put(document_id, prepared.file_sha256, doc_text)
-        else:
-            try:
-                doc_text = decode_xml(prepared.path.read_bytes())
-            except ValueError:
-                return f"{fmt}_invalid"
-            try:
-                parse_cached_references(doc_text, fmt)
-            except (TeiParseError, JatsParseError):
-                return f"{fmt}_invalid"
-            cache.put(document_id, prepared.file_sha256, doc_text, fmt)
-
-    refs: list[ExtractedReference] = []
-    if doc_text is not None:
-        try:
-            refs = parse_cached_references(doc_text, fmt)
-        except (TeiParseError, JatsParseError):
-            return f"{fmt}_invalid"
+        hit = prepared.kind == "pdf" and cache.get(document_id, prepared.file_sha256) is not None
+        extracted = extract_references(prepared, grobid, cache, document_id)
+        if isinstance(extracted, str):
+            return extracted
+        refs, doc_text, fmt = extracted
 
     with session_factory.begin() as session:
         ReferenceRepo(session).replace(document_id, refs)

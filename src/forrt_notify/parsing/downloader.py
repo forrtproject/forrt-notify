@@ -17,13 +17,11 @@ from pathlib import Path
 from typing import Literal
 
 import httpx
-import structlog
 from pypdf import PdfReader
 
 from forrt_notify.config import ParsingSettings
 from forrt_notify.http import TransientHTTPError, backoff_delay
-
-log = structlog.get_logger()
+from forrt_notify.logging import get_logger
 
 FileKind = Literal["pdf", "convertible", "jats", "tei"]
 PreparedKind = Literal["pdf", "jats", "tei"]
@@ -320,13 +318,13 @@ def convert_office_to_pdf(
         )
         proc.communicate(timeout=timeout_seconds)
         if proc.returncode != 0:
-            log.warning("office_conversion_failed", returncode=proc.returncode)
+            get_logger().warning("office_conversion_failed", returncode=proc.returncode)
             return None
     except subprocess.TimeoutExpired:
-        log.warning("office_conversion_timeout", timeout_seconds=timeout_seconds)
+        get_logger().warning("office_conversion_timeout", timeout_seconds=timeout_seconds)
         return None
     except OSError as exc:
-        log.warning("office_conversion_unavailable", error=str(exc))
+        get_logger().warning("office_conversion_unavailable", error=str(exc))
         return None
     finally:
         if proc is not None:
@@ -358,7 +356,35 @@ def prepare_file(
         )
     except DownloadSkipped as skipped:
         return Skip(skipped.reason)
+    return _finish_prepare(downloaded, sha, workdir, settings, soffice_bin)
 
+
+def prepare_local_file(
+    source: Path,
+    workdir: Path,
+    settings: ParsingSettings,
+    *,
+    soffice_bin: str | None,
+) -> PreparedFile | Skip:
+    if source.stat().st_size > settings.max_file_mb * 1024 * 1024:
+        return Skip("too_large")
+    workdir.mkdir(parents=True, exist_ok=True)
+    copied = workdir / "download.bin"
+    digest = hashlib.sha256()
+    with source.open("rb") as src, copied.open("wb") as dst:
+        while chunk := src.read(1024 * 1024):
+            digest.update(chunk)
+            dst.write(chunk)
+    return _finish_prepare(copied, digest.hexdigest(), workdir, settings, soffice_bin)
+
+
+def _finish_prepare(
+    downloaded: Path,
+    sha: str,
+    workdir: Path,
+    settings: ParsingSettings,
+    soffice_bin: str | None,
+) -> PreparedFile | Skip:
     with downloaded.open("rb") as fh:
         kind = sniff_kind(fh.read(16), downloaded)
     if kind is None:

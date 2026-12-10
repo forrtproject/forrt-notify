@@ -14,7 +14,13 @@ from typer.testing import CliRunner
 from forrt_notify.cli import app
 from forrt_notify.http import TransientHTTPError
 from forrt_notify.logging import configure_logging, get_logger
-from forrt_notify.models.db import Base, Document, PipelineRun, make_session_factory
+from forrt_notify.models.db import (
+    Base,
+    Document,
+    PipelineRun,
+    make_engine,
+    make_session_factory,
+)
 from forrt_notify.models.repositories import DocumentRepo, PipelineRunRepo, SyncStateRepo
 from forrt_notify.models.schemas import SourceDocument, WorkType
 from forrt_notify.sources.ingest import run_ingest
@@ -326,7 +332,9 @@ def test_cli_unknown_stage_exits_2():
 
 
 def test_cli_unknown_source_exits_2_without_traceback(tmp_path, monkeypatch):
-    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'notify.db'}")
+    url = f"sqlite:///{tmp_path / 'notify.db'}"
+    monkeypatch.setenv("DATABASE_URL", url)
+    Base.metadata.create_all(make_engine(url))
     result = CliRunner().invoke(app, ["run", "--stage", "ingest", "--source", "nope"])
     assert result.exit_code == 2
     assert "unknown source 'nope'" in result.stderr

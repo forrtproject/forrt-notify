@@ -35,8 +35,6 @@ _PUNCT_FIX = str.maketrans(
 )
 _WS = re.compile(r"\s+")
 
-logger = get_logger()
-
 
 def _asciify(text: str) -> str:
     if not text:
@@ -247,14 +245,14 @@ class OpenAlexLookup:
             self._client, "GET", self._url, params=params, sleep=self._sleep
         )
         if response.status_code != 200:
-            logger.warning("openalex_search_failed", status=response.status_code)
+            get_logger().warning("openalex_search_failed", status=response.status_code)
             return []
         try:
             results = response.json().get("results") or []
         except (ValueError, AttributeError):
-            logger.warning("openalex_unexpected_body")
+            get_logger().warning("openalex_unexpected_body")
             return []
         if not isinstance(results, list):
-            logger.warning("openalex_unexpected_body")
+            get_logger().warning("openalex_unexpected_body")
             return []
         return [r for r in results if isinstance(r, dict)]

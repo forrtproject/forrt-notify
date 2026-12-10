@@ -43,8 +43,6 @@ _SELECT = ",".join(
     ]
 )
 
-logger = get_logger()
-
 
 def _first_year_from_date_parts(blob: dict[str, Any] | None) -> int | None:
     if not blob:
@@ -369,14 +367,14 @@ class CrossrefLookup:
             self._client, "GET", self._url, params=params, sleep=self._sleep
         )
         if response.status_code != 200:
-            logger.warning("crossref_search_failed", status=response.status_code)
+            get_logger().warning("crossref_search_failed", status=response.status_code)
             return []
         try:
             items = (response.json().get("message") or {}).get("items") or []
         except (ValueError, AttributeError):
-            logger.warning("crossref_unexpected_body")
+            get_logger().warning("crossref_unexpected_body")
             return []
         if not isinstance(items, list):
-            logger.warning("crossref_unexpected_body")
+            get_logger().warning("crossref_unexpected_body")
             return []
         return [i for i in items if isinstance(i, dict)]

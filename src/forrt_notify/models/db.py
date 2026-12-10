@@ -167,6 +167,15 @@ class SentFamily(Base):
 
 class PipelineRun(Base):
     __tablename__ = "pipeline_runs"
+    __table_args__ = (
+        sa.Index(
+            "uq_pipeline_runs_active_lease",
+            "stage",
+            unique=True,
+            sqlite_where=sa.text("stage = 'lease' AND finished_at IS NULL"),
+            postgresql_where=sa.text("stage = 'lease' AND finished_at IS NULL"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     stage: Mapped[str] = mapped_column(sa.String(64))

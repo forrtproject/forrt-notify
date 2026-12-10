@@ -21,6 +21,7 @@ from forrt_notify.models.db import (
     DocumentArtifact,
     PipelineRun,
     Reference,
+    make_engine,
     make_session_factory,
 )
 from forrt_notify.models.repositories import DocumentRepo
@@ -249,7 +250,9 @@ def test_cli_retry_unsupported_flag_passed_through(tmp_path, monkeypatch):
         return stage.ParseResult("r", 0, {}, 0, 0, 0, False)
 
     monkeypatch.setattr(stage, "run_parse", fake)
-    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'n.db'}")
+    url = f"sqlite:///{tmp_path / 'n.db'}"
+    monkeypatch.setenv("DATABASE_URL", url)
+    Base.metadata.create_all(make_engine(url))
     monkeypatch.setenv("GROBID_URL", GROBID)
     monkeypatch.setenv("PARSING__CACHE_DIR", str(tmp_path / "tei"))
     monkeypatch.chdir(REPO_ROOT)

@@ -40,10 +40,6 @@ osf_preprints = "forrt_notify.sources.osf_preprints:OsfPreprintsAdapter"
 flora_replications = "forrt_notify.checks.flora_replications:from_settings"
 retractions = "forrt_notify.checks.retractions:from_settings"
 
-[project.entry-points."forrt_notify.delivery"]
-dry_run = "forrt_notify.delivery.sinks:dry_run_from_settings"
-json_file = "forrt_notify.delivery.sinks:json_file_from_settings"
-
 [tool.hatch.build.targets.wheel]
 packages = ["src/forrt_notify"]
 
