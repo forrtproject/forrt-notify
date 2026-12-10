@@ -2,7 +2,7 @@ import re
 import xml.etree.ElementTree as ET
 from collections.abc import Iterator
 
-from forrt_notify.doi import normalize_doi
+from forrt_notify.doi import is_storable_doi, normalize_doi
 from forrt_notify.models.schemas import ExtractedReference
 from forrt_notify.parsing.doi_source import doi_source
 
@@ -35,15 +35,12 @@ def _raw_citation(bibl: ET.Element) -> str:
     return ""
 
 
-MAX_DOI_LENGTH = 255
-
-
 def _doi(bibl: ET.Element) -> str | None:
     for idno in _walk(bibl, "idno"):
         if idno.get("type") == "DOI":
             doi = normalize_doi(idno.text)
             # references.doi is String(255); GROBID can glue a trailing URL onto a DOI.
-            if doi and len(doi) <= MAX_DOI_LENGTH and not any(c.isspace() for c in doi):
+            if doi and is_storable_doi(doi):
                 return doi
     return None
 

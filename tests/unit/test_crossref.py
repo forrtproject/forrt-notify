@@ -1,0 +1,199 @@
+import json
+from pathlib import Path
+
+import httpx
+import pytest
+import respx
+
+from forrt_notify.http import TransientHTTPError
+from forrt_notify.parsing.crossref import CrossrefLookup, _build_raw_candidate_doc
+from forrt_notify.parsing.matching import ReferenceQuery
+
+FIXTURES = Path(__file__).parent.parent / "fixtures" / "enrich"
+API = "https://api.crossref.org"
+RAW_MORSE_NO_URL = (
+    "Morse, J. (2020). The changing face of qualitative inquiry. "
+    "International Journal of Qualitative Methods, 19."
+)
+MORSE_QUERY = ReferenceQuery(
+    raw_citation=RAW_MORSE_NO_URL,
+    title="The changing face of qualitative inquiry",
+    authors=("J Morse",),
+    year=2020,
+)
+PONCIN_QUERY = ReferenceQuery(
+    raw_citation="Poncin, E. Harnessing Human-AI Interpretive Difference.",
+    title=(
+        "Harnessing Human-AI Interpretive Difference: "
+        "Reflexive, Accountable Computational Interpretive Research"
+    ),
+    authors=("E Poncin",),
+)
+
+
+def _fixture(name: str) -> dict:
+    return json.loads((FIXTURES / name).read_text())
+
+
+def _lookup(sleeps: list[float] | None = None, mailto: str = "") -> CrossrefLookup:
+    sink = sleeps if sleeps is not None else []
+    return CrossrefLookup(
+        httpx.Client(),
+        api_base=API,
+        mailto=mailto,
+        delay_seconds=0.2,
+        sleep=sink.append,
+    )
+
+
+@respx.mock
+def test_structured_search_params():
+    route = respx.get(f"{API}/works").respond(json=_fixture("crossref_structured_morse2020.json"))
+    _lookup().find_doi(MORSE_QUERY)
+    params = route.calls[0].request.url.params
+    assert params["query.title"] == "The changing face of qualitative inquiry"
+    assert params["rows"] == "30"
+    assert params["filter"] == "from-pub-date:2020-01-01,until-pub-date:2020-12-31"
+    assert params["query.author"] == "J Morse"
+    assert "mailto" not in params
+    assert "score" in params["select"]
+
+
+@respx.mock
+def test_structured_low_crossref_score_is_no_match():
+    structured = respx.get(f"{API}/works", params={"query.title": MORSE_QUERY.title}).respond(
+        json=_fixture("crossref_structured_morse2020.json")
+    )
+    biblio = respx.get(f"{API}/works", params={"query": RAW_MORSE_NO_URL}).respond(
+        json=_fixture("crossref_biblio_morse2020.json")
+    )
+    assert _lookup().find_doi(MORSE_QUERY) is None
+    assert structured.call_count == 1
+    assert biblio.call_count == 0
+
+
+@respx.mock
+def test_structured_match_returns_normalised_doi():
+    respx.get(f"{API}/works").respond(json=_fixture("crossref_structured_poncin.json"))
+    assert _lookup().find_doi(PONCIN_QUERY) == "10.31235/osf.io/vbqmj_v1"
+
+
+@respx.mock
+def test_raw_only_uses_bibliographic_search():
+    route = respx.get(f"{API}/works").respond(json=_fixture("crossref_biblio_morse2020.json"))
+    query = ReferenceQuery(raw_citation=RAW_MORSE_NO_URL, year=2020)
+    assert _lookup().find_doi(query) == "10.1177/1609406920909938"
+    params = route.calls[0].request.url.params
+    assert params["query"] == RAW_MORSE_NO_URL
+    assert "query.title" not in params
+
+
+@respx.mock
+def test_empty_structured_falls_back_to_bibliographic():
+    empty = {"message": {"items": []}}
+    respx.get(f"{API}/works", params={"query.title": MORSE_QUERY.title}).respond(json=empty)
+    biblio = respx.get(f"{API}/works", params={"query": RAW_MORSE_NO_URL}).respond(
+        json=_fixture("crossref_biblio_morse2020.json")
+    )
+    assert _lookup().find_doi(MORSE_QUERY) == "10.1177/1609406920909938"
+    assert biblio.call_count == 1
+
+
+@respx.mock
+def test_nothing_to_search_makes_no_request():
+    route = respx.get(f"{API}/works").respond(json={})
+    assert _lookup().find_doi(ReferenceQuery(raw_citation="  ")) is None
+    assert route.call_count == 0
+
+
+@respx.mock
+def test_400_is_no_candidates():
+    route = respx.get(f"{API}/works").respond(400, text="bad")
+    assert _lookup().find_doi(PONCIN_QUERY) is None
+    assert route.call_count == 2
+
+
+@respx.mock
+def test_503_exhausted_raises_transient():
+    respx.get(f"{API}/works").respond(503)
+    with pytest.raises(TransientHTTPError):
+        _lookup().find_doi(PONCIN_QUERY)
+
+
+@respx.mock
+def test_mailto_sent_when_configured():
+    route = respx.get(f"{API}/works").respond(json=_fixture("crossref_structured_poncin.json"))
+    _lookup(mailto="me@example.org").find_doi(PONCIN_QUERY)
+    assert route.calls[0].request.url.params["mailto"] == "me@example.org"
+
+
+@respx.mock
+def test_sleeps_before_each_request():
+    respx.get(f"{API}/works").respond(json={"message": {"items": []}})
+    sleeps: list[float] = []
+    _lookup(sleeps).find_doi(MORSE_QUERY)
+    assert sleeps == [0.2, 0.2]
+
+
+def _structured_item(doi: str, score: float = 90.0) -> dict:
+    return {"DOI": doi, "title": ["Some Exact Title"], "score": score}
+
+
+def _only(item: dict) -> dict:
+    return {"message": {"items": [item]}}
+
+
+EXACT = ReferenceQuery(raw_citation="x", title="Some Exact Title")
+
+
+@respx.mock
+def test_journal_sent_as_container_title():
+    route = respx.get(f"{API}/works").respond(json={"message": {"items": []}})
+    _lookup().find_doi(ReferenceQuery(raw_citation="", title="T", journal="J Test"))
+    assert route.calls[0].request.url.params["query.container-title"] == "J Test"
+
+
+@respx.mock
+def test_filter_omitted_without_year():
+    route = respx.get(f"{API}/works").respond(json={"message": {"items": []}})
+    _lookup().find_doi(ReferenceQuery(raw_citation="", title="T"))
+    assert "filter" not in route.calls[0].request.url.params
+
+
+@pytest.mark.parametrize(("score", "expected"), [(39.0, "10.1234/a"), (38.9, None)])
+@respx.mock
+def test_raw_mode_threshold_boundary(score, expected):
+    item = {
+        "DOI": "10.1234/a",
+        "title": ["Exact raw title words"],
+        "score": score,
+    }
+    respx.get(f"{API}/works").respond(json=_only(item))
+    query = ReferenceQuery(raw_citation="Exact raw title words")
+    assert _lookup().find_doi(query) == expected
+
+
+@pytest.mark.parametrize("doi", ["10.1234/" + "a" * 300, "10.1234/ab cd"])
+@respx.mock
+def test_bad_doi_rejected(doi):
+    respx.get(f"{API}/works").respond(json=_only(_structured_item(doi)))
+    assert _lookup().find_doi(EXACT) is None
+
+
+@respx.mock
+def test_non_json_200_is_no_candidates():
+    respx.get(f"{API}/works").respond(200, text="<html>nope</html>")
+    assert _lookup().find_doi(PONCIN_QUERY) is None
+
+
+@pytest.mark.parametrize("body", [{"message": {"items": "x"}}, {"message": []}, []])
+@respx.mock
+def test_unexpected_shape_is_no_candidates(body):
+    respx.get(f"{API}/works").respond(json=body)
+    assert _lookup().find_doi(PONCIN_QUERY) is None
+
+
+def test_raw_candidate_doc_skips_non_dict_authors():
+    cand = {"title": ["A Title"], "author": ["Smith, J.", {"given": "Jane", "family": "Doe"}]}
+    doc = _build_raw_candidate_doc(cand, [])
+    assert "Jane Doe" in doc and "Smith" not in doc

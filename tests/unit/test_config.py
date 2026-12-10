@@ -1,6 +1,9 @@
 from datetime import date
+from pathlib import Path
 
 from forrt_notify.config import load_settings
+
+DEFAULT_TOML = Path(__file__).resolve().parents[2] / "config" / "default.toml"
 
 
 def test_defaults_match_spec(tmp_path):
@@ -98,3 +101,24 @@ def test_parsing_defaults(tmp_path):
 def test_parsing_env_override(tmp_path, monkeypatch):
     monkeypatch.setenv("PARSING__MAX_FILE_MB", "7")
     assert load_settings(tmp_path / "missing.toml").parsing.max_file_mb == 7
+
+
+def test_enrichment_defaults_and_env_override(tmp_path, monkeypatch):
+    monkeypatch.setenv("FORRT_NOTIFY_ENV_FILE", str(tmp_path / "none.env"))
+    monkeypatch.delenv("ENRICHMENT__MAILTO", raising=False)
+    monkeypatch.delenv("ENRICHMENT__OPENALEX_API_KEY", raising=False)
+    s = load_settings(tmp_path / "missing.toml").enrichment
+    assert s.mailto == ""
+    assert s.openalex_api_key == ""
+    assert s.crossref_threshold == 78
+    assert s.citation_style == "apa"
+    monkeypatch.setenv("ENRICHMENT__MAILTO", "a@b.org")
+    assert load_settings(tmp_path / "missing.toml").enrichment.mailto == "a@b.org"
+
+
+def test_default_toml_has_enrichment_without_secrets(monkeypatch, tmp_path):
+    monkeypatch.setenv("FORRT_NOTIFY_ENV_FILE", str(tmp_path / "none.env"))
+    s = load_settings(DEFAULT_TOML).enrichment
+    assert s.request_delay_seconds == 0.2
+    assert s.mailto == ""
+    assert s.openalex_api_key == ""

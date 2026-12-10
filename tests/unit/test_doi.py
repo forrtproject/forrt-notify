@@ -1,6 +1,6 @@
 import pytest
 
-from forrt_notify.doi import normalize_doi
+from forrt_notify.doi import MAX_DOI_LENGTH, is_storable_doi, normalize_doi
 
 CASES = [
     pytest.param("10.1234/Example.Article", "10.1234/example.article", id="bare-lowercased"),
@@ -75,3 +75,17 @@ CASES = [
 @pytest.mark.parametrize(("raw", "expected"), CASES)
 def test_normalize_doi(raw: str | None, expected: str | None) -> None:
     assert normalize_doi(raw) == expected
+
+
+@pytest.mark.parametrize(
+    ("doi", "expected"),
+    [
+        ("10.1234/abc", True),
+        ("10.1234/" + "a" * (MAX_DOI_LENGTH - 8), True),
+        ("10.1234/" + "a" * (MAX_DOI_LENGTH - 7), False),
+        ("10.1234/a b", False),
+        ("10.1234/a\tb", False),
+    ],
+)
+def test_is_storable_doi(doi, expected):
+    assert is_storable_doi(doi) is expected

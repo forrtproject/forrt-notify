@@ -49,6 +49,9 @@ def run(
     if stage == "parse":
         _run_parse_stage(limit, max_seconds, retry_unsupported)
         return
+    if stage == "enrich":
+        _run_enrich_stage(limit, max_seconds)
+        return
     if stage != "ingest":
         typer.echo("stage not implemented yet", err=True)
         raise typer.Exit(2)
@@ -147,6 +150,64 @@ def _run_parse_stage(limit: int, max_seconds: float | None, retry_unsupported: b
             )
         except Exception as exc:
             typer.echo(f"parse failed: {exc}", err=True)
+            raise typer.Exit(1) from exc
+    typer.echo(json.dumps(dataclasses.asdict(result)))
+    raise typer.Exit(1 if result.errors else 0)
+
+
+def _run_enrich_stage(limit: int, max_seconds: float | None) -> None:
+    import dataclasses
+    import json
+    from pathlib import Path
+
+    from forrt_notify.config import load_settings
+    from forrt_notify.http import build_client
+    from forrt_notify.logging import configure_logging, new_run_id
+    from forrt_notify.models.db import make_engine, make_session_factory
+    from forrt_notify.parsing import CitationFetcher, CrossrefLookup, OpenAlexLookup, TeiCache
+    from forrt_notify.pipeline.enrich import run_enrich
+
+    settings = load_settings()
+    configure_logging(json=settings.log_json)
+    cfg = settings.enrichment
+    session_factory = make_session_factory(make_engine(settings.database_url))
+
+    with build_client(timeout=cfg.timeout_seconds, mailto=cfg.mailto or None) as client:
+        try:
+            result = run_enrich(
+                session_factory,
+                lookups=[
+                    CrossrefLookup(
+                        client,
+                        api_base=cfg.crossref_api,
+                        mailto=cfg.mailto,
+                        rows=cfg.crossref_rows,
+                        threshold=cfg.crossref_threshold,
+                        delay_seconds=cfg.request_delay_seconds,
+                    ),
+                    OpenAlexLookup(
+                        client,
+                        api_base=cfg.openalex_api,
+                        mailto=cfg.mailto,
+                        api_key=cfg.openalex_api_key,
+                        per_page=cfg.openalex_per_page,
+                        threshold=cfg.openalex_threshold,
+                        delay_seconds=cfg.request_delay_seconds,
+                    ),
+                ],
+                citations=CitationFetcher(
+                    client,
+                    url_template=cfg.citation_url_template,
+                    style=cfg.citation_style,
+                    delay_seconds=cfg.request_delay_seconds,
+                ),
+                cache=TeiCache(Path(settings.parsing.cache_dir)),
+                limit=limit,
+                max_seconds=max_seconds,
+                run_id=new_run_id(),
+            )
+        except Exception as exc:
+            typer.echo(f"enrich failed: {exc}", err=True)
             raise typer.Exit(1) from exc
     typer.echo(json.dumps(dataclasses.asdict(result)))
     raise typer.Exit(1 if result.errors else 0)

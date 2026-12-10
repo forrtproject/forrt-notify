@@ -38,6 +38,21 @@ class ParsingSettings(BaseModel):
     grobid_timeout_seconds: float = 120
 
 
+class EnrichmentSettings(BaseModel):
+    crossref_api: str = "https://api.crossref.org"
+    openalex_api: str = "https://api.openalex.org"
+    mailto: str = ""
+    openalex_api_key: str = ""
+    citation_url_template: str = "https://api.crossref.org/works/{doi}/transform"
+    citation_style: str = "apa"
+    crossref_rows: int = 30
+    crossref_threshold: int = 78
+    openalex_per_page: int = 5
+    openalex_threshold: int = 78
+    request_delay_seconds: float = 0.2
+    timeout_seconds: float = 30.0
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_nested_delimiter="__",
@@ -53,6 +68,7 @@ class Settings(BaseSettings):
     ingest: IngestSettings = Field(default_factory=IngestSettings)
     osf: OsfSettings = Field(default_factory=OsfSettings)
     parsing: ParsingSettings = Field(default_factory=ParsingSettings)
+    enrichment: EnrichmentSettings = Field(default_factory=EnrichmentSettings)
 
     @classmethod
     def settings_customise_sources(

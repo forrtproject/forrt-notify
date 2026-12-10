@@ -8,6 +8,8 @@ _LEADING_WRAPPERS = "([{"
 _TRAILING_PUNCTUATION = ".,;:"
 _PAIRS = {")": "(", "]": "[", "}": "{"}
 
+MAX_DOI_LENGTH = 255
+
 _DOI_PREFIXES = (
     "https://doi.org/",
     "http://doi.org/",
@@ -46,6 +48,10 @@ def normalize_doi(value: str | None) -> str | None:
         return None
 
     return doi.lower()
+
+
+def is_storable_doi(doi: str) -> bool:
+    return len(doi) <= MAX_DOI_LENGTH and not any(c.isspace() for c in doi)
 
 
 def _strip_wrapping(doi: str) -> str:

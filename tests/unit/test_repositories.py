@@ -363,3 +363,38 @@ def test_duplicate_reference_index_is_rejected(session: Session):
     )
     with pytest.raises(IntegrityError):
         session.flush()
+
+
+def test_pending_for_enrich_only_parsed(session: Session):
+    repo = DocumentRepo(session)
+    a, _ = repo.upsert(_doc(source_id="a", work_family_id="a"))
+    b, _ = repo.upsert(_doc(source_id="b", work_family_id="b"))
+    c, _ = repo.upsert(_doc(source_id="c", work_family_id="c"))
+    repo.set_status(a, "parsed")
+    repo.set_status(b, "enriched")
+    assert [i for i, _ in repo.pending_for_enrich(10)] == [a]
+    repo.set_status(c, "parsed")
+    assert [i for i, _ in repo.pending_for_enrich(1)] == [a]
+
+
+def test_latest_for_document(session: Session):
+    doc_id, _ = DocumentRepo(session).upsert(_doc())
+    repo = ArtifactRepo(session)
+    assert repo.latest_for_document(doc_id) is None
+    repo.record(doc_id, "a" * 64, "1/old.tei.xml", datetime(2026, 10, 1, tzinfo=UTC))
+    repo.record(doc_id, "b" * 64, "1/new.jats.xml", datetime(2026, 10, 2, tzinfo=UTC))
+    assert repo.latest_for_document(doc_id) == ("b" * 64, "1/new.jats.xml")
+
+
+def test_update_enrichment_updates_by_ref_index(session: Session):
+    doc_id, _ = DocumentRepo(session).upsert(_doc())
+    repo = ReferenceRepo(session)
+    repo.replace(doc_id, [_ref(0), _ref(1)])
+    repo.update_enrichment(
+        doc_id,
+        [_ref(1, doi="10.1/z", doi_source="crossref", match_distance=0.5), _ref(7, doi="10.1/n")],
+    )
+    got = repo.list_for_document(doc_id)
+    assert [r.doi for r in got] == [None, "10.1/z"]
+    assert got[1].doi_source == "crossref" and got[1].match_distance == 0.5
+    assert len(got) == 2

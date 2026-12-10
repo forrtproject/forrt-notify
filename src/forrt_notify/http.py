@@ -14,8 +14,13 @@ class TransientHTTPError(Exception):
     pass
 
 
-def build_client(*, token: str | None = None, timeout: float = 120.0) -> httpx.Client:
-    headers = {"User-Agent": USER_AGENT}
+def build_client(
+    *, token: str | None = None, timeout: float = 120.0, mailto: str | None = None
+) -> httpx.Client:
+    user_agent = USER_AGENT
+    if mailto:
+        user_agent = f"{USER_AGENT[:-1]}; mailto:{mailto})"
+    headers = {"User-Agent": user_agent}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     return httpx.Client(headers=headers, timeout=timeout, follow_redirects=True)
