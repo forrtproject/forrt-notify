@@ -52,6 +52,9 @@ def run(
     if stage == "enrich":
         _run_enrich_stage(limit, max_seconds)
         return
+    if stage == "check":
+        _run_check_stage(limit, max_seconds)
+        return
     if stage != "ingest":
         typer.echo("stage not implemented yet", err=True)
         raise typer.Exit(2)
@@ -208,6 +211,37 @@ def _run_enrich_stage(limit: int, max_seconds: float | None) -> None:
             )
         except Exception as exc:
             typer.echo(f"enrich failed: {exc}", err=True)
+            raise typer.Exit(1) from exc
+    typer.echo(json.dumps(dataclasses.asdict(result)))
+    raise typer.Exit(1 if result.errors else 0)
+
+
+def _run_check_stage(limit: int, max_seconds: float | None) -> None:
+    import dataclasses
+    import json
+
+    from forrt_notify.checks import enabled_checks
+    from forrt_notify.config import load_settings
+    from forrt_notify.http import build_client
+    from forrt_notify.logging import configure_logging, new_run_id
+    from forrt_notify.models.db import make_engine, make_session_factory
+    from forrt_notify.pipeline.check import run_checks
+
+    settings = load_settings()
+    configure_logging(json=settings.log_json)
+    session_factory = make_session_factory(make_engine(settings.database_url))
+
+    with build_client(timeout=settings.flora.download_timeout_seconds) as client:
+        try:
+            result = run_checks(
+                session_factory,
+                modules=enabled_checks(settings, client=client),
+                limit=limit,
+                max_seconds=max_seconds,
+                run_id=new_run_id(),
+            )
+        except Exception as exc:
+            typer.echo(f"check failed: {exc}", err=True)
             raise typer.Exit(1) from exc
     typer.echo(json.dumps(dataclasses.asdict(result)))
     raise typer.Exit(1 if result.errors else 0)

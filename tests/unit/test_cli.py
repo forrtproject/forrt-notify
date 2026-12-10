@@ -26,3 +26,11 @@ def test_run_stage_enrich_is_dispatched(monkeypatch):
     result = CliRunner().invoke(app, ["run", "--stage", "enrich", "--limit", "3"])
     assert result.exit_code == 0
     assert calls == [(3, None)]
+
+
+def test_run_stage_check_is_dispatched(monkeypatch):
+    calls = []
+    monkeypatch.setattr("forrt_notify.cli._run_check_stage", lambda *a: calls.append(a))
+    result = CliRunner().invoke(app, ["run", "--stage", "check", "--limit", "4"])
+    assert result.exit_code == 0
+    assert calls == [(4, None)]

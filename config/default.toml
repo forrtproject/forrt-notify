@@ -29,3 +29,15 @@ openalex_per_page = 5
 openalex_threshold = 78
 request_delay_seconds = 0.2
 timeout_seconds = 30.0
+
+[checks]
+enabled = ["flora_replications"]
+
+[flora]
+csv_url = "https://github.com/forrtproject/FReD-data/raw/refs/heads/main/output/flora_filtered.csv"
+csv_path = "data/flora/flora_filtered.csv"
+csv_ttl_hours = 48
+atlas_url = "https://forrt.org/flora-replication-atlas/"
+replications_only = false
+title_guard_ratio = 90
+download_timeout_seconds = 180

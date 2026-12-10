@@ -5,15 +5,23 @@ from typing import Any
 from sqlalchemy import ColumnElement, and_, delete, func, or_, select, true
 from sqlalchemy.orm import Session
 
+from forrt_notify.doi import normalize_doi
 from forrt_notify.models.db import (
     Document,
     DocumentArtifact,
     DocumentRelatedDoi,
+    FindingRow,
     PipelineRun,
     Reference,
     SyncState,
 )
-from forrt_notify.models.schemas import ExtractedReference, SourceDocument, WorkType
+from forrt_notify.models.schemas import (
+    ExtractedReference,
+    Finding,
+    FindingCategory,
+    SourceDocument,
+    WorkType,
+)
 
 
 class DocumentRepo:
@@ -100,6 +108,9 @@ class DocumentRepo:
 
     def pending_for_enrich(self, limit: int) -> list[tuple[int, SourceDocument]]:
         return self._with_status(("parsed",), true(), limit)
+
+    def pending_for_check(self, limit: int) -> list[tuple[int, SourceDocument]]:
+        return self._with_status(("enriched",), true(), limit)
 
     def without_file(self, limit: int) -> list[tuple[int, SourceDocument]]:
         return self._ingested(Document.file_url.is_(None), limit)
@@ -226,6 +237,110 @@ class ReferenceRepo:
             )
             for r in rows
         ]
+
+    def reference_ids_by_doi(self, document_id: int) -> dict[str, int]:
+        rows = self._session.execute(
+            select(Reference.doi, Reference.id)
+            .where(Reference.document_id == document_id, Reference.doi.is_not(None))
+            .order_by(Reference.ref_index.desc())
+        ).all()
+        ids: dict[str, int] = {}
+        for doi, reference_id in rows:
+            normalised = normalize_doi(doi)
+            if normalised:
+                ids[normalised] = reference_id
+        return ids
+
+
+# Reserved payload key holding Finding fields that have no column of their own.
+_STORED = "_stored"
+
+
+class FindingRepo:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def add(
+        self,
+        document_id: int,
+        check_module: str,
+        findings: list[Finding],
+        reference_ids: dict[str, int],
+    ) -> int:
+        raw_citations = dict(
+            self._session.execute(
+                select(Reference.id, Reference.raw_citation).where(
+                    Reference.id.in_(set(reference_ids.values()))
+                )
+            ).all()
+        )
+        linked = select(Reference.id).where(Reference.document_id == document_id)
+        self._session.execute(
+            delete(FindingRow).where(
+                FindingRow.check_module == check_module,
+                FindingRow.gate_status == "ungated",
+                or_(FindingRow.document_id == document_id, FindingRow.reference_id.in_(linked)),
+            )
+        )
+        for f in findings:
+            reference_id = reference_ids.get(f.original_doi)
+            stored: dict[str, Any] = {"evidence_url": f.evidence_url, "summary": f.summary}
+            row = FindingRow(
+                check_module=f.check_module,
+                category=f.category.value,
+                evidence_doi=f.evidence_doi,
+                confidence=f.confidence,
+                gate_status="ungated",
+                payload_json={**f.payload, _STORED: stored},
+            )
+            reference_raw = raw_citations.get(reference_id) if reference_id is not None else None
+            if f.original_citation != reference_raw:
+                stored["original_citation"] = f.original_citation
+            if reference_id is not None:
+                row.reference_id = reference_id
+            else:
+                row.document_id = document_id
+                row.original_doi = f.original_doi
+                stored["match_distance"] = f.match_distance
+            self._session.add(row)
+        self._session.flush()
+        return len(findings)
+
+    def list_for_document(self, document_id: int) -> list[Finding]:
+        direct = select(FindingRow, Reference).outerjoin(
+            Reference, FindingRow.reference_id == Reference.id
+        )
+        rows = self._session.execute(
+            direct.where(
+                or_(FindingRow.document_id == document_id, Reference.document_id == document_id)
+            ).order_by(FindingRow.id)
+        ).all()
+        findings = []
+        for row, ref in rows:
+            payload = dict(row.payload_json)
+            stored = payload.pop(_STORED, {})
+            if ref is not None and ref.doi_source is not None:
+                payload["doi_source"] = ref.doi_source
+            original_doi = ref.doi if ref is not None else row.original_doi
+            match_distance = ref.match_distance if ref is not None else stored.get("match_distance")
+            citation = stored.get("original_citation")
+            if citation is None and ref is not None:
+                citation = ref.raw_citation
+            findings.append(
+                Finding(
+                    check_module=row.check_module,
+                    category=FindingCategory(row.category),
+                    original_doi=original_doi or "",
+                    original_citation=citation or "",
+                    evidence_doi=row.evidence_doi,
+                    evidence_url=stored.get("evidence_url"),
+                    summary=stored.get("summary") or "",
+                    confidence=row.confidence,
+                    match_distance=match_distance,
+                    payload=payload,
+                )
+            )
+        return findings
 
 
 class SyncStateRepo:

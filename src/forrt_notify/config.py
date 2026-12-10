@@ -53,6 +53,23 @@ class EnrichmentSettings(BaseModel):
     timeout_seconds: float = 30.0
 
 
+class ChecksSettings(BaseModel):
+    enabled: list[str] = Field(default_factory=lambda: ["flora_replications"])
+
+
+class FloraSettings(BaseModel):
+    csv_url: str = (
+        "https://github.com/forrtproject/FReD-data/raw/refs/heads/main/output/flora_filtered.csv"
+    )
+    csv_path: str = "data/flora/flora_filtered.csv"
+    csv_ttl_hours: float = 48
+    atlas_url: str = "https://forrt.org/flora-replication-atlas/"
+    replications_only: bool = False
+    title_guard_ratio: int = 90
+    download_timeout_seconds: float = 180
+    max_csv_mb: int = 100
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_nested_delimiter="__",
@@ -69,6 +86,8 @@ class Settings(BaseSettings):
     osf: OsfSettings = Field(default_factory=OsfSettings)
     parsing: ParsingSettings = Field(default_factory=ParsingSettings)
     enrichment: EnrichmentSettings = Field(default_factory=EnrichmentSettings)
+    checks: ChecksSettings = Field(default_factory=ChecksSettings)
+    flora: FloraSettings = Field(default_factory=FloraSettings)
 
     @classmethod
     def settings_customise_sources(
