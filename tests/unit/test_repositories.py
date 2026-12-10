@@ -514,7 +514,7 @@ def test_add_keeps_other_modules_and_gated_findings(session: Session):
     )
     FindingRepo(session).add(doc_id, "flora_replications", [_flora_finding("10.1000/a")], {})
     gated = session.scalars(select(FindingRow).where(FindingRow.check_module != "other")).one()
-    gated.gate_status = "passed"
+    gated.gate_status = "auto_pass"
     FindingRepo(session).add(doc_id, "flora_replications", [_flora_finding("10.1000/a")], {})
     assert len(session.scalars(select(FindingRow)).all()) == 3
 

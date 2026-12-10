@@ -1,11 +1,13 @@
 from collections.abc import Collection
-from datetime import UTC, datetime
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import ColumnElement, and_, delete, func, or_, select, true
 from sqlalchemy.orm import Session
 
 from forrt_notify.doi import normalize_doi
+from forrt_notify.gating.validator import GateDecision, GateStatus
 from forrt_notify.models.db import (
     Document,
     DocumentArtifact,
@@ -111,6 +113,9 @@ class DocumentRepo:
 
     def pending_for_check(self, limit: int) -> list[tuple[int, SourceDocument]]:
         return self._with_status(("enriched",), true(), limit)
+
+    def pending_for_gate(self, limit: int) -> list[tuple[int, SourceDocument]]:
+        return self._with_status(("checked",), true(), limit)
 
     def without_file(self, limit: int) -> list[tuple[int, SourceDocument]]:
         return self._ingested(Document.file_url.is_(None), limit)
@@ -253,7 +258,20 @@ class ReferenceRepo:
 
 
 # Reserved payload key holding Finding fields that have no column of their own.
-_STORED = "_stored"
+STORED_KEY = "_stored"
+
+
+def finding_match_distance(row: FindingRow, ref: Reference | None) -> float | None:
+    if ref is not None:
+        return ref.match_distance
+    return row.payload_json.get(STORED_KEY, {}).get("match_distance")  # type: ignore[no-any-return]
+
+
+@dataclass(frozen=True)
+class GateInput:
+    finding_id: int
+    doi_source: str | None
+    match_distance: float | None
 
 
 class FindingRepo:
@@ -291,7 +309,7 @@ class FindingRepo:
                 evidence_doi=f.evidence_doi,
                 confidence=f.confidence,
                 gate_status="ungated",
-                payload_json={**f.payload, _STORED: stored},
+                payload_json={**f.payload, STORED_KEY: stored},
             )
             reference_raw = raw_citations.get(reference_id) if reference_id is not None else None
             if f.original_citation != reference_raw:
@@ -318,11 +336,11 @@ class FindingRepo:
         findings = []
         for row, ref in rows:
             payload = dict(row.payload_json)
-            stored = payload.pop(_STORED, {})
+            stored = payload.pop(STORED_KEY, {})
             if ref is not None and ref.doi_source is not None:
                 payload["doi_source"] = ref.doi_source
             original_doi = ref.doi if ref is not None else row.original_doi
-            match_distance = ref.match_distance if ref is not None else stored.get("match_distance")
+            match_distance = finding_match_distance(row, ref)
             citation = stored.get("original_citation")
             if citation is None and ref is not None:
                 citation = ref.raw_citation
@@ -341,6 +359,39 @@ class FindingRepo:
                 )
             )
         return findings
+
+    def ungated_for_document(self, document_id: int) -> list[GateInput]:
+        rows = self._session.execute(
+            select(FindingRow, Reference)
+            .outerjoin(Reference, FindingRow.reference_id == Reference.id)
+            .where(
+                FindingRow.gate_status == GateStatus.UNGATED,
+                or_(FindingRow.document_id == document_id, Reference.document_id == document_id),
+            )
+            .order_by(FindingRow.id)
+        ).all()
+        return [
+            GateInput(
+                row.id,
+                ref.doi_source if ref is not None else None,
+                finding_match_distance(row, ref),
+            )
+            for row, ref in rows
+        ]
+
+    def apply_gate(
+        self, finding_id: int, decision: GateDecision, *, now: datetime, review_ttl: timedelta
+    ) -> None:
+        row = self._session.get(FindingRow, finding_id)
+        if row is None:
+            raise LookupError(f"finding {finding_id} not found")
+        if row.gate_status != GateStatus.UNGATED:
+            raise ValueError(f"finding {finding_id} is {row.gate_status}, not ungated")
+        row.gate_status = decision.status.value
+        row.confidence = decision.confidence
+        row.gated_at = now
+        row.expires_at = now + review_ttl if decision.status is GateStatus.PENDING_REVIEW else None
+        self._session.flush()
 
 
 class SyncStateRepo:

@@ -105,6 +105,11 @@ class FindingRow(Base):
             "(reference_id IS NULL AND document_id IS NOT NULL AND original_doi IS NOT NULL)",
             name="ck_findings_reference_xor_document",
         ),
+        sa.CheckConstraint(
+            "gate_status IN ('ungated','auto_pass','pending_review',"
+            "'approved','rejected','expired')",
+            name="ck_findings_gate_status",
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -119,9 +124,12 @@ class FindingRow(Base):
     original_doi: Mapped[str | None] = mapped_column(sa.String(255), default=None)
     evidence_doi: Mapped[str | None] = mapped_column(sa.String(255), default=None)
     confidence: Mapped[str] = mapped_column(sa.String(16))
-    gate_status: Mapped[str] = mapped_column(sa.String(32), default="pending_review")
+    gate_status: Mapped[str] = mapped_column(sa.String(32), index=True, default="ungated")
     payload_json: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
     expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+    gated_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+    reviewed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+    review_note: Mapped[str | None] = mapped_column(sa.Text, default=None)
 
 
 class Notification(Base):
