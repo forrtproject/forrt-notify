@@ -133,7 +133,7 @@ class OsfPreprintsAdapter:
             if exc.response.status_code == 404:
                 return None
             raise
-        return self._to_document(record)
+        return self._to_document(record, strict=True)
 
     @staticmethod
     def _resolve_id(identifier: str) -> str | None:
@@ -147,7 +147,9 @@ class OsfPreprintsAdapter:
         m = _OSF_DOI_RE.match(doi) if doi else None
         return m.group(1) if m else None
 
-    def _to_document(self, record: dict[str, Any]) -> SourceDocument | None:
+    def _to_document(
+        self, record: dict[str, Any], *, strict: bool = False
+    ) -> SourceDocument | None:
         osf_id: str = record["id"]
         attrs: dict[str, Any] = record.get("attributes") or {}
         links: dict[str, Any] = record.get("links") or {}
@@ -159,7 +161,7 @@ class OsfPreprintsAdapter:
         if modified_at is None:
             self._log.warning("osf_record_skipped_bad_date_modified", source_id=osf_id)
             return None
-        file_url, file_mime = self._primary_file(record)
+        file_url, file_mime = self._primary_file(record, strict=strict)
         return SourceDocument(
             source=self.name,
             source_id=osf_id,
@@ -180,7 +182,9 @@ class OsfPreprintsAdapter:
             },
         )
 
-    def _primary_file(self, record: dict[str, Any]) -> tuple[str | None, str | None]:
+    def _primary_file(
+        self, record: dict[str, Any], *, strict: bool = False
+    ) -> tuple[str | None, str | None]:
         rel = (record.get("relationships") or {}).get("primary_file") or {}
         href = ((rel.get("links") or {}).get("related") or {}).get("href")
         if not href:
@@ -195,6 +199,8 @@ class OsfPreprintsAdapter:
                 return None, None
             raise
         except TransientHTTPError as exc:
+            if strict:
+                raise
             self._log.warning("osf_primary_file_failed", source_id=osf_id, error=str(exc))
             return None, None
         attrs = data.get("attributes") or {}

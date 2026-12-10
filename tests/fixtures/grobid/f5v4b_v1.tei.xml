@@ -1,0 +1,1507 @@
+<TEI xmlns="http://www.tei-c.org/ns/1.0" xmlns:xlink="http://www.w3.org/1999/xlink" 
+ xmlns:mml="http://www.w3.org/1998/Math/MathML">
+	<teiHeader/>
+	<text>
+		<front/>
+		<body/>
+		<back>
+			<div>
+				<listBibl>
+<biblStruct xml:id="b0">
+	<analytic>
+		<title level="a" type="main">Bugs in Our Pockets: The Risks of Client-Side Scanning</title>
+		<author>
+			<persName><forename type="first">Harold</forename><surname>Abelson</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Ross</forename><surname>Anderson</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Steven</forename><forename type="middle">M</forename><surname>Bellovin</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Josh</forename><surname>Benaloh</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Matt</forename><surname>Blaze</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jon</forename><surname>Callas</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Whitfield</forename><surname>Diffie</surname></persName>
+		</author>
+		<idno type="DOI">10.1093/cybsec/tyad020</idno>
+		<ptr target="https://doi.org/10.1093/cybsec/tyad020" />
+	</analytic>
+	<monogr>
+		<title level="j">Journal of Cybersecurity</title>
+		<imprint>
+			<biblScope unit="volume">10</biblScope>
+			<biblScope unit="issue">1</biblScope>
+			<biblScope unit="page">20</biblScope>
+			<date type="published" when="2024">2024</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Abelson, Harold, Ross Anderson, Steven M. Bellovin, Josh Benaloh, Matt Blaze, Jon Callas, Whitfield Diffie, et al. 2024. &quot;Bugs in Our Pockets: The Risks of Client-Side Scanning.&quot; Journal of Cybersecurity 10 (1): tyad020. https://doi.org/10.1093/cybsec/tyad020.</note>
+</biblStruct>
+
+<biblStruct xml:id="b1">
+	<analytic>
+		<title level="a" type="main">Age Check Certification Scheme and KJR</title>
+		<ptr target="https://www.infrastructure.gov.au/department/media/publications/age-assurance-technology-trial-final-report" />
+	</analytic>
+	<monogr>
+		<title level="m">Age Assurance Technology Trial: Final Report</title>
+		<imprint>
+			<date type="published" when="2025-09-10">2025. September 10, 2026</date>
+		</imprint>
+		<respStmt>
+			<orgName>Canberra: Department of Infrastructure, Transport, Regional Development, Communications and the Arts</orgName>
+		</respStmt>
+	</monogr>
+	<note type="raw_reference">Age Check Certification Scheme and KJR. 2025. Age Assurance Technology Trial: Fi- nal Report. Canberra: Department of Infrastructure, Transport, Regional Devel- opment, Communications and the Arts. Accessed September 10, 2026. https : //www.infrastructure.gov.au/department/media/publications/age-assurance-tech nology-trial-final-report.</note>
+</biblStruct>
+
+<biblStruct xml:id="b2">
+	<monogr>
+		<title level="m" type="main">Chat Control or Child Protection?</title>
+		<author>
+			<persName><forename type="first">Ross</forename><surname>Anderson</surname></persName>
+		</author>
+		<idno type="DOI">10.48550/arXiv.2210.08958</idno>
+		<ptr target="https://doi.org/10.48550/arXiv.2210.08958" />
+		<imprint>
+			<date type="published" when="2022">2022</date>
+		</imprint>
+	</monogr>
+	<note type="report_type">arXiv</note>
+	<note type="raw_reference">Anderson, Ross. 2022. &quot;Chat Control or Child Protection?&quot; arXiv, https://doi.org/10.485 50/arXiv.2210.08958.</note>
+</biblStruct>
+
+<biblStruct xml:id="b3">
+	<analytic>
+		<title level="a" type="main">Combining Machine Learning and Homomorphic Encryption in the Apple Ecosystem</title>
+		<ptr target="https://support.apple.com/en-us/105069" />
+	</analytic>
+	<monogr>
+		<title level="m">CSAM Detection: Technical Summary</title>
+		<imprint>
+			<date type="published" when="2021-09-10">2021. September 10, 2026. 2024. October 16, 2024. September 10, 2026. September 10, 2026</date>
+		</imprint>
+		<respStmt>
+			<orgName>Apple</orgName>
+		</respStmt>
+	</monogr>
+	<note>Apple About Communication Safety Support document 105069</note>
+	<note type="raw_reference">Apple. 2021. CSAM Detection: Technical Summary. Apple. Accessed September 10, 2026. https://www.apple.com/child-safety/pdf/CSAM_Detection_Technical_Summary.p df. . 2024. &quot;Combining Machine Learning and Homomorphic Encryption in the Ap- ple Ecosystem.&quot; Apple Machine Learning Research, October 16, 2024. Accessed September 10, 2026. https://machinelearning.apple.com/research/homomorphic -encryption. . n.d. &quot;About Communication Safety.&quot; Support document 105069. Accessed September 10, 2026. https://support.apple.com/en-us/105069.</note>
+</biblStruct>
+
+<biblStruct xml:id="b4">
+	<analytic>
+		<title level="a" type="main">Chat Control: The EU&apos;s CSEA Regulation Plans</title>
+		<author>
+			<persName><forename type="first">Patrick</forename><forename type="middle">N</forename><surname>Breyer</surname></persName>
+		</author>
+		<ptr target="https://www.protectchildren.ca/en/press-and-media/news-releases/2025/project-arachnid-anniversary" />
+	</analytic>
+	<monogr>
+		<title level="m">Disrupting the Worldwide Spread of Child Sexual Abuse Material: Project Arachnid Marks Eight Years</title>
+		<title level="s">Accessed September</title>
+		<imprint>
+			<publisher>Canadian Centre for Child Protection</publisher>
+			<date type="published" when="2025-09-10">10, 2026. 2025. September 10, 2026</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Breyer, Patrick. n.d. &quot;Chat Control: The EU&apos;s CSEA Regulation Plans.&quot; Accessed Septem- ber 10, 2026. https://www.patrick-breyer.de/en/posts/messaging-and-chat-contr ol/. Canadian Centre for Child Protection. 2025. &quot;Disrupting the Worldwide Spread of Child Sexual Abuse Material: Project Arachnid Marks Eight Years.&quot; Accessed September 10, 2026. https://www.protectchildren.ca/en/press-and-media/news-releases/2025 /project-arachnid-anniversary.</note>
+</biblStruct>
+
+<biblStruct xml:id="b5">
+	<analytic>
+		<title level="a" type="main">Fast Private Set Intersection from Homomorphic Encryption</title>
+		<author>
+			<persName><forename type="first">Hao</forename><surname>Chen</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Kim</forename><surname>Laine</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Peter</forename><surname>Rindal</surname></persName>
+		</author>
+		<idno type="DOI">10.1145/3133956.3134061</idno>
+		<ptr target="https://doi.org/10.1145/3133956.3134061" />
+	</analytic>
+	<monogr>
+		<title level="m">Proceedings of the 2017 ACM SIGSAC Conference on Computer and Communications Security</title>
+		<meeting>the 2017 ACM SIGSAC Conference on Computer and Communications Security</meeting>
+		<imprint>
+			<publisher>Association for Computing Machinery</publisher>
+			<date type="published" when="2017">2017</date>
+			<biblScope unit="page" from="1243" to="1255" />
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Chen, Hao, Kim Laine, and Peter Rindal. 2017. &quot;Fast Private Set Intersection from Homomorphic Encryption.&quot; In Proceedings of the 2017 ACM SIGSAC Conference on Computer and Communications Security, 1243-55. Association for Computing Machinery. https://doi.org/10.1145/3133956.3134061.</note>
+</biblStruct>
+
+<biblStruct xml:id="b6">
+	<monogr>
+		<ptr target="https://blog.cloudflare.com/the-csam-scanning-tool/" />
+		<title level="m">Into the Light Index: Over 300 Million Children a Year Are Victims of Online Sexual Exploitation and Abuse</title>
+		<imprint>
+			<publisher>Childlight -Global Child Safety Institute</publisher>
+			<date type="published" when="2019-09-10">2024. September 10, 2026. 2019. September 10, 2026</date>
+		</imprint>
+		<respStmt>
+			<orgName>University of Edinburgh</orgName>
+		</respStmt>
+	</monogr>
+	<note>Announcing the CSAM Scanning Tool, Free for All Cloudflare Customers The Cloudflare Blog</note>
+	<note type="raw_reference">Childlight -Global Child Safety Institute. 2024. Into the Light Index: Over 300 Million Children a Year Are Victims of Online Sexual Exploitation and Abuse. University of Edin- burgh. Accessed September 10, 2026. https://www.childlight.org/newsroom/over-3 00-million-children-a-year-are-victims-of-online-sexual-exploitation-and-abuse. Cloudflare. 2019. &quot;Announcing the CSAM Scanning Tool, Free for All Cloudflare Cus- tomers.&quot; The Cloudflare Blog. Accessed September 10, 2026. https://blog.cloudflar e.com/the-csam-scanning-tool/.</note>
+</biblStruct>
+
+<biblStruct xml:id="b7">
+	<analytic>
+		<title level="a" type="main">Information and Efficiency: Another Viewpoint</title>
+		<author>
+			<persName><forename type="first">Harold</forename><surname>Demsetz</surname></persName>
+		</author>
+		<idno type="DOI">10.1086/466657</idno>
+		<ptr target="https://doi.org/10.1086/466657" />
+	</analytic>
+	<monogr>
+		<title level="j">The Journal of Law and Economics</title>
+		<imprint>
+			<biblScope unit="volume">12</biblScope>
+			<biblScope unit="issue">1</biblScope>
+			<biblScope unit="page" from="1" to="22" />
+			<date type="published" when="1969">1969</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Demsetz, Harold. 1969. &quot;Information and Efficiency: Another Viewpoint.&quot; The Journal of Law and Economics 12 (1): 1-22. https://doi.org/10.1086/466657.</note>
+</biblStruct>
+
+<biblStruct xml:id="b8">
+	<analytic>
+		<title level="a" type="main">Early Exposure to Child Sexual Abuse Material: Prevalence, Circumstances and Psychosocial Functioning</title>
+		<author>
+			<persName><forename type="first">Tuva</forename><surname>Dieseth</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Tegan</forename><surname>Insoll</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Lauren</forename><surname>Smith</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Nina</forename><surname>Vaaranen-Valkonen</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Samantha</forename><surname>Lundrigan</surname></persName>
+		</author>
+		<idno type="DOI">10.1016/j.chiabu.2026.108070</idno>
+		<ptr target="https://doi.org/10.1016/j.chiabu.2026.108070" />
+	</analytic>
+	<monogr>
+		<title level="j">Child Abuse &amp; Neglect</title>
+		<imprint>
+			<biblScope unit="volume">176</biblScope>
+			<biblScope unit="page">108070</biblScope>
+			<date type="published" when="2026">2026</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Dieseth, Tuva, Tegan Insoll, Lauren Smith, Nina Vaaranen-Valkonen, and Samantha Lundrigan. 2026. &quot;Early Exposure to Child Sexual Abuse Material: Prevalence, Cir- cumstances and Psychosocial Functioning.&quot; Child Abuse &amp; Neglect 176: 108070. https://doi.org/10.1016/j.chiabu.2026.108070.</note>
+</biblStruct>
+
+<biblStruct xml:id="b9">
+	<analytic>
+		<title level="a" type="main">Open Letter on the UK Online Safety Bill and Endto-End Encryption</title>
+		<ptr target="https://www.forbes.com/sites/emmawoollacott/2023/04/18/platforms-issue-urgent-warning-against-uk-online-safety-bill/" />
+	</analytic>
+	<monogr>
+		<title level="m">Signed by Element, Session, Signal, Threema, Viber, WhatsApp and Wire</title>
+		<editor>
+			<persName><forename type="first">E</forename><surname>Woollacott</surname></persName>
+		</editor>
+		<meeting><address><addrLine>Forbes</addrLine></address></meeting>
+		<imprint>
+			<date type="published" when="2023-04-18">2023. April 18, 2023. September 10, 2026</date>
+		</imprint>
+	</monogr>
+	<note>Encrypted messaging providers</note>
+	<note type="raw_reference">Encrypted messaging providers. 2023. &quot;Open Letter on the UK Online Safety Bill and End- to-End Encryption.&quot; Signed by Element, Session, Signal, Threema, Viber, WhatsApp and Wire; reported in E. Woollacott, Forbes, April 18, 2023. Accessed September 10, 2026. https://www.forbes.com/sites/emmawoollacott/2023/04/18/platforms-issu e-urgent-warning-against-uk-online-safety-bill/.</note>
+</biblStruct>
+
+<biblStruct xml:id="b10">
+	<monogr>
+		<ptr target="https://www.esafety.gov.au/industry/basic-online-safety-expectations/child-sexual-exploitation-and-abuse-material-and-activity/periodic-notice-report-3-snapshot" />
+		<title level="m">Second Set of Tech Giants Falling Short in Tackling Child Sexual Exploitation Material, Sexual Extortion and Livestreaming of Abuse</title>
+		<imprint>
+			<publisher>Australian Government</publisher>
+			<date type="published" when="2023-09-10">2023. September 10, 2026. 2026. September 10, 2026. 2026b. September 10, 2026</date>
+		</imprint>
+	</monogr>
+	<note>Media release Early Days, Early Insights: Understanding Experiences of Social Media Age Restrictions at the Three-Month Follow-Up Periodic Notice Report 3: A Snapshot of eSafety&apos;s Findings -Child Sexual Exploitation and Abuse Material and Activity</note>
+	<note type="raw_reference">eSafety Commissioner. 2023. &quot;Second Set of Tech Giants Falling Short in Tackling Child Sexual Exploitation Material, Sexual Extortion and Livestreaming of Abuse.&quot; Australian Government. Media release. Accessed September 10, 2026. https : //www.esafety.gov.au/newsroom/media-releases/second-set-of-tech-giants-fallin g-short-in-tackling-child-sexual-exploitation-material-sexual-extortion-livestrea ming-of-abuse. . 2026a. Early Days, Early Insights: Understanding Experiences of Social Media Age Restrictions at the Three-Month Follow-Up. Australian Government. Accessed September 10, 2026. https://www.esafety.gov.au/research/social-media-age-restr ictions-evaluation/early-days-early-insights-three-months-report. . 2026b. Periodic Notice Report 3: A Snapshot of eSafety&apos;s Findings -Child Sexual Exploitation and Abuse Material and Activity. Australian Government. Accessed September 10, 2026. https://www.esafety.gov.au/industry/basic-online-safety-ex pectations/child-sexual-exploitation-and-abuse-material-and-activity/periodic-no tice-report-3-snapshot.</note>
+</biblStruct>
+
+<biblStruct xml:id="b11">
+	<monogr>
+		<title level="m" type="main">EU Temporarily Extends Controversial Chat Scanning Regime until 2028</title>
+		<ptr target="https://www.euronews.com/my-europe/2026/07/23/eu-temporarily-extends-controversial-chat-scanning-regime-until-2028" />
+		<imprint>
+			<date type="published" when="2026-07-23">2026. July 23, 2026. September 10, 2026</date>
+			<publisher>Euronews</publisher>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Euronews. 2026. &quot;EU Temporarily Extends Controversial Chat Scanning Regime until 2028,&quot; July 23, 2026. Accessed September 10, 2026. https://www.euronews.com /my-europe/2026/07/23/eu-temporarily-extends-controversial-chat-scanning-re gime-until-2028.</note>
+</biblStruct>
+
+<biblStruct xml:id="b12">
+	<analytic>
+		<title level="a" type="main">Fighting Terror with Tech: The Evolution of the Global Internet Forum to Counter Terrorism</title>
+		<ptr target="https://blog.google/around-the-globe/google-europe/using-ai-help-organizations-detect-and-report-child-sexual-abuse-material-online/" />
+	</analytic>
+	<monogr>
+		<title level="m">Using AI to Help Organizations Detect and Report Child Sexual Abuse Material Online</title>
+		<imprint>
+			<publisher>Global Internet Forum to Counter Terrorism</publisher>
+			<date type="published" when="2018-09-10">2025. September 11, 2025. September 10, 2026. 2018. September 10, 2026</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Global Internet Forum to Counter Terrorism. 2025. &quot;Fighting Terror with Tech: The Evolution of the Global Internet Forum to Counter Terrorism,&quot; September 11, 2025. Accessed September 10, 2026. https://gifct.org/2025/09/11/insight-fighting-terro r-with-tech-the-evolution-of-the-global-internet-forum-to-counter-terrorism/. Google. 2018. &quot;Using AI to Help Organizations Detect and Report Child Sexual Abuse Material Online.&quot; Google Blog. Accessed September 10, 2026. https : //blog.google/around-the-globe/google-europe/using-ai-help-organizations-d etect-and-report-child-sexual-abuse-material-online/.</note>
+</biblStruct>
+
+<biblStruct xml:id="b13">
+	<analytic>
+		<title level="a" type="main">It&apos;s Not What It Looks Like: Manipulating Perceptual Hashing Based Applications</title>
+		<author>
+			<persName><forename type="first">Qingying</forename><surname>Hao</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Licheng</forename><surname>Luo</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">T</forename><forename type="middle">K</forename><surname>Steve</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Gang</forename><surname>Jan</surname></persName>
+		</author>
+		<author>
+			<persName><surname>Wang</surname></persName>
+		</author>
+		<idno type="DOI">10.1145/3460120.3484559</idno>
+		<ptr target="https://doi.org/10.1145/3460120.3484559" />
+	</analytic>
+	<monogr>
+		<title level="m">Proceedings of the 2021 ACM SIGSAC Conference on Computer and Communications Security</title>
+		<meeting>the 2021 ACM SIGSAC Conference on Computer and Communications Security</meeting>
+		<imprint>
+			<publisher>Association for Computing Machinery</publisher>
+			<date type="published" when="2021">2021</date>
+			<biblScope unit="page" from="69" to="85" />
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Hao, Qingying, Licheng Luo, Steve T. K. Jan, and Gang Wang. 2021. &quot;It&apos;s Not What It Looks Like: Manipulating Perceptual Hashing Based Applications.&quot; In Proceedings of the 2021 ACM SIGSAC Conference on Computer and Communications Security, 69-85. Association for Computing Machinery. https://doi.org/10.1145/3460120.3484559.</note>
+</biblStruct>
+
+<biblStruct xml:id="b14">
+	<monogr>
+		<title level="m" type="main">What Is Harm Reduction?</title>
+		<ptr target="https://hri.global/what-is-harm-reduction/" />
+		<imprint>
+			<date type="published" when="2026-09-10">September 10, 2026</date>
+			<publisher>Harm Reduction International</publisher>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Harm Reduction International. n.d. &quot;What Is Harm Reduction?&quot; Accessed September 10, 2026. https://hri.global/what-is-harm-reduction/.</note>
+</biblStruct>
+
+<biblStruct xml:id="b15">
+	<monogr>
+		<title level="m" type="main">Apple Accused of Underreporting Suspected CSAM on Its Platforms</title>
+		<author>
+			<persName><forename type="first">Alex</forename><surname>Hern</surname></persName>
+		</author>
+		<ptr target="https://www.theguardian.com/technology/article/2024/jul/22/apple-security-child-sexual-images-accusation" />
+		<imprint>
+			<date type="published" when="2024-07-22">2024. July 22, 2024. September 13, 2026</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Hern, Alex. 2024. &quot;Apple Accused of Underreporting Suspected CSAM on Its Platforms,&quot; July 22, 2024. Accessed September 13, 2026. https://www.theguardian.com/tech nology/article/2024/jul/22/apple-security-child-sexual-images-accusation.</note>
+</biblStruct>
+
+<biblStruct xml:id="b16">
+	<analytic>
+		<title level="a" type="main">Web-Based Initiatives to Prevent Sexual Offense Perpetration: A Systematic Review</title>
+		<author>
+			<persName><forename type="first">Johanna</forename><surname>Hillert</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Lena</forename><forename type="middle">S</forename><surname>Haubrock</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Arne</forename><surname>Dekker</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Peer</forename><surname>Briken</surname></persName>
+		</author>
+		<idno type="DOI">10.1007/s11920-024-01489-3</idno>
+		<ptr target="https://doi.org/10.1007/s11920-024-01489-3" />
+	</analytic>
+	<monogr>
+		<title level="j">Current Psychiatry Reports</title>
+		<imprint>
+			<biblScope unit="volume">26</biblScope>
+			<biblScope unit="issue">4</biblScope>
+			<biblScope unit="page" from="121" to="133" />
+			<date type="published" when="2024">2024</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Hillert, Johanna, Lena S. Haubrock, Arne Dekker, and Peer Briken. 2024. &quot;Web-Based Initiatives to Prevent Sexual Offense Perpetration: A Systematic Review.&quot; Current Psychiatry Reports 26 (4): 121-33. https://doi.org/10.1007/s11920-024-01489-3.</note>
+</biblStruct>
+
+<biblStruct xml:id="b17">
+	<monogr>
+		<title level="m" type="main">World-First New Smartphone Designed for Children Blocks Nude Images: HMD Fuse Protected with HarmBlock+</title>
+		<author>
+			<persName><surname>Hmd</surname></persName>
+		</author>
+		<ptr target="https://www.hmd.com/en_gb/press/hmd-fuse-press-release-august-2025" />
+		<imprint>
+			<date type="published" when="2025-08">2025. August. September 10, 2026</date>
+		</imprint>
+	</monogr>
+	<note>Press release</note>
+	<note type="raw_reference">HMD. 2025. &quot;World-First New Smartphone Designed for Children Blocks Nude Images: HMD Fuse Protected with HarmBlock+.&quot; Press release, August. Accessed Septem- ber 10, 2026. https://www.hmd.com/en_gb/press/hmd-fuse-press-release-augus t-2025.</note>
+</biblStruct>
+
+<biblStruct xml:id="b18">
+	<analytic>
+		<title level="a" type="main">How to Implement Online Warnings to Prevent the Use of Child Sexual Abuse Material</title>
+		<author>
+			<persName><forename type="first">Charlotte</forename><surname>Hunn</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Paul</forename><surname>Watters</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jeremy</forename><surname>Prichard</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Richard</forename><surname>Wortley</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Joel</forename><surname>Scanlan</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Caroline</forename><surname>Spiranovic</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Tony</forename><surname>Krone</surname></persName>
+		</author>
+		<idno type="DOI">10.52922/ti78894</idno>
+		<ptr target="https://doi.org/10.52922/ti78894" />
+	</analytic>
+	<monogr>
+		<title level="j">Trends &amp; Issues in Crime and Criminal Justice</title>
+		<imprint>
+			<biblScope unit="volume">669</biblScope>
+			<date type="published" when="2023">2023</date>
+		</imprint>
+	</monogr>
+	<note>Australian Institute of Criminology</note>
+	<note type="raw_reference">Hunn, Charlotte, Paul Watters, Jeremy Prichard, Richard Wortley, Joel Scanlan, Caroline Spiranovic, and Tony Krone. 2023. How to Implement Online Warnings to Prevent the Use of Child Sexual Abuse Material, Trends &amp; Issues in Crime and Criminal Justice 669. Australian Institute of Criminology. https://doi.org/10.52922/ti78894.</note>
+</biblStruct>
+
+<biblStruct xml:id="b19">
+	<monogr>
+		<title level="m" type="main">It&apos;s Time We Set New Standards for How Tech Companies Tackle Online Child Abuse</title>
+		<author>
+			<persName><forename type="first">Inman</forename><surname>Grant</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Julie</forename></persName>
+		</author>
+		<ptr target="https://www.techpolicy.press/its-time-we-set-new-standards-for-how-tech-companies-tackle-online-child-abuse/" />
+		<imprint>
+			<date type="published" when="2023-09-10">2023. September 10, 2026</date>
+			<publisher>Tech Policy Press</publisher>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Inman Grant, Julie. 2023. &quot;It&apos;s Time We Set New Standards for How Tech Companies Tackle Online Child Abuse.&quot; Tech Policy Press. Accessed September 10, 2026. https://www.techpolicy.press/its-time-we-set-new-standards-for-how-tech-com panies-tackle-online-child-abuse/.</note>
+</biblStruct>
+
+<biblStruct xml:id="b20">
+	<analytic>
+		<title level="a" type="main">Scale of Harm: Estimating the Prevalence of Trafficking to Produce Child Sexual Exploitation Material in the Philippines</title>
+		<ptr target="https://assets.ijm.app/IJM_Scale_of_Harm_2023_Full_Report_5f292593a9.pdf" />
+	</analytic>
+	<monogr>
+		<title level="j">International Justice Mission</title>
+		<imprint>
+			<date type="published" when="2023-09">2023. September. September 12, 2026</date>
+		</imprint>
+		<respStmt>
+			<orgName>International Justice Mission and University of Nottingham Rights Lab</orgName>
+		</respStmt>
+	</monogr>
+	<note type="raw_reference">International Justice Mission and University of Nottingham Rights Lab. 2023. Scale of Harm: Estimating the Prevalence of Trafficking to Produce Child Sexual Exploitation Material in the Philippines. International Justice Mission, September. Accessed September 12, 2026. https://assets.ijm.app/IJM_Scale_of_Harm_2023_Full_Rep ort_5f292593a9.pdf.</note>
+</biblStruct>
+
+<biblStruct xml:id="b21">
+	<monogr>
+		<ptr target="https://www.iwf.org.uk/policy-work/eu/eu-failure-on-child-safety-why-csam-detection-laws-must-be-restored/" />
+		<title level="m">EU Failure on Child Safety: Why CSAM Detection Laws Must Be Restored</title>
+		<imprint>
+			<publisher>Internet Watch Foundation</publisher>
+			<date type="published" when="2026-09-10">2026. September 10, 2026. 2026. September 10, 2026</date>
+		</imprint>
+	</monogr>
+	<note>Annual Data &amp; Insights Report 2025</note>
+	<note type="raw_reference">Internet Watch Foundation. 2026a. Annual Data &amp; Insights Report 2025. Internet Watch Foundation. Accessed September 10, 2026. https://www.iwf.org.uk/annual-data-in sights-report-2025/executive-summary/. . 2026b. &quot;EU Failure on Child Safety: Why CSAM Detection Laws Must Be Restored.&quot; Accessed September 10, 2026. https://www.iwf.org.uk/policy-work/eu/eu-failure -on-child-safety-why-csam-detection-laws-must-be-restored/.</note>
+</biblStruct>
+
+<biblStruct xml:id="b22">
+	<analytic>
+		<title level="a" type="main">Outside Looking In: Approaches to Content Moderation in Endto-End Encrypted Systems</title>
+		<author>
+			<persName><forename type="first">Seny</forename><surname>Kamara</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Mallory</forename><surname>Knodel</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Emma</forename><surname>Llansó</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Greg</forename><surname>Nojeim</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Lucy</forename><surname>Qin</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Dhanaraj</forename><surname>Thakur</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Caitlin</forename><surname>Vogus</surname></persName>
+		</author>
+		<ptr target="https://cdt.org/wp-content/uploads/2021/08/CDT-Outside-Looking-In-Approaches-to-Content-Moderation-in-End-to-End-Encrypted-Systems.pdf" />
+	</analytic>
+	<monogr>
+		<title level="j">Center for Democracy &amp; Technology</title>
+		<imprint>
+			<date type="published" when="2021-09-10">2021. September 10, 2026</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Kamara, Seny, Mallory Knodel, Emma Llansó, Greg Nojeim, Lucy Qin, Dhanaraj Thakur, and Caitlin Vogus. 2021. Outside Looking In: Approaches to Content Moderation in End- to-End Encrypted Systems. Center for Democracy &amp; Technology. Accessed Septem- ber 10, 2026. https://cdt.org/wp-content/uploads/2021/08/CDT-Outside-Looking -In-Approaches-to-Content-Moderation-in-End-to-End-Encrypted-Systems.pdf.</note>
+</biblStruct>
+
+<biblStruct xml:id="b23">
+	<analytic>
+		<title level="a" type="main">Effects of Internet-Delivered Cognitive Behavioral Therapy on Use of Child Sexual Abuse Material: A Randomized Placebo-Controlled Trial on the Darknet</title>
+		<author>
+			<persName><forename type="first">Johannes</forename><surname>Lätth</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Valdemar</forename><surname>Landgren</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Andrew</forename><surname>Mcmahan</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Christoffer</forename><surname>Sparre</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jonas</forename><surname>Eriksson</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Kinda</forename><surname>Malki</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Elfrida</forename><surname>Söderquist</surname></persName>
+		</author>
+		<idno type="DOI">10.1016/j.invent.2022.100590</idno>
+		<ptr target="https://doi.org/10.1016/j.invent.2022.100590" />
+	</analytic>
+	<monogr>
+		<title level="j">Internet Interventions</title>
+		<imprint>
+			<biblScope unit="volume">30</biblScope>
+			<biblScope unit="page">100590</biblScope>
+			<date type="published" when="2022">2022</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Lätth, Johannes, Valdemar Landgren, Andrew McMahan, Christoffer Sparre, Jonas Eriks- son, Kinda Malki, Elfrida Söderquist, et al. 2022. &quot;Effects of Internet-Delivered Cognitive Behavioral Therapy on Use of Child Sexual Abuse Material: A Random- ized Placebo-Controlled Trial on the Darknet.&quot; Internet Interventions 30: 100590. https://doi.org/10.1016/j.invent.2022.100590.</note>
+</biblStruct>
+
+<biblStruct xml:id="b24">
+	<analytic>
+		<title level="a" type="main">Effectiveness of Machine Learning Methods in Detecting Grooming: A Systematic Meta-Analytic Review</title>
+		<author>
+			<persName><forename type="first">Marcelo</forename><surname>Leiva-Bianchi</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Nicolás</forename><surname>Castillo</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">César</forename><forename type="middle">A</forename><surname>Astudillo</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Felipe</forename><surname>Ahumada-Méndez</surname></persName>
+		</author>
+		<idno type="DOI">10.1038/s41598-024-83003-4</idno>
+		<ptr target="https://doi.org/10.1038/s41598-024-83003-4" />
+	</analytic>
+	<monogr>
+		<title level="j">Scientific Reports</title>
+		<imprint>
+			<biblScope unit="volume">15</biblScope>
+			<date type="published" when="2025">2025. 9008</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Leiva-Bianchi, Marcelo, Nicolás Castillo, César A. Astudillo, and Felipe Ahumada-Méndez. 2025. &quot;Effectiveness of Machine Learning Methods in Detecting Grooming: A System- atic Meta-Analytic Review.&quot; Scientific Reports 15: 9008. https://doi.org/10.1038/s 41598-024-83003-4.</note>
+</biblStruct>
+
+<biblStruct xml:id="b25">
+	<monogr>
+		<title level="m" type="main">Thoughts on Child Safety on Commodity Platforms</title>
+		<author>
+			<persName><forename type="first">Ian</forename><surname>Levy</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Crispin</forename><surname>Robinson</surname></persName>
+		</author>
+		<idno type="DOI">10.48550/arXiv.2207.09506</idno>
+		<ptr target="https://doi.org/10.48550/arXiv.2207.09506" />
+		<imprint>
+			<date type="published" when="2022">2022</date>
+		</imprint>
+	</monogr>
+	<note type="report_type">arXiv</note>
+	<note type="raw_reference">Levy, Ian, and Crispin Robinson. 2022. &quot;Thoughts on Child Safety on Commodity Plat- forms.&quot; arXiv, https://doi.org/10.48550/arXiv.2207.09506.</note>
+</biblStruct>
+
+<biblStruct xml:id="b26">
+	<monogr>
+		<title level="m" type="main">Trigger for Change: The Power of Warnings to Prevent Online Child Sexual Abuse. Project Intercept impact report</title>
+		<ptr target="https://www.lucyfaithfull.org.uk/project-intercept/" />
+		<imprint>
+			<date type="published" when="2026-09-10">2026. September 10, 2026</date>
+			<publisher>Lucy Faithfull Foundation</publisher>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Lucy Faithfull Foundation. 2026. Trigger for Change: The Power of Warnings to Prevent Online Child Sexual Abuse. Project Intercept impact report. Lucy Faithfull Foundation. Accessed September 10, 2026. https://www.lucyfaithfull.org.uk/project-intercept/.</note>
+</biblStruct>
+
+<biblStruct xml:id="b27">
+	<analytic>
+		<title level="a" type="main">We Built a System like Apple&apos;s to Flag Child Sexual Abuse Material, and Concluded the Technology Was Dangerous</title>
+		<author>
+			<persName><forename type="first">Jonathan</forename><surname>Mayer</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Anunay</forename><surname>Kulshrestha</surname></persName>
+		</author>
+		<ptr target="ttps://www.washingtonpost.com/opinions/2021/08/19/apple-csam-abuse-encryption-security-privacy-dangerous/" />
+	</analytic>
+	<monogr>
+		<title level="j">The Washington Post</title>
+		<imprint>
+			<date type="published" when="2021-08-19">2021. August 19, 2021. September 10, 2026</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Mayer, Jonathan, and Anunay Kulshrestha. 2021. &quot;We Built a System like Apple&apos;s to Flag Child Sexual Abuse Material, and Concluded the Technology Was Danger- ous.&quot; The Washington Post, August 19, 2021. Accessed September 10, 2026. h ttps://www.washingtonpost.com/opinions/2021/08/19/apple-csam-abuse-encryp tion-security-privacy-dangerous/.</note>
+</biblStruct>
+
+<biblStruct xml:id="b28">
+	<analytic>
+		<title level="a" type="main">Apple&apos;s Plan to &quot;Think Different&quot; about Encryption Opens a Backdoor to Your Private Life</title>
+		<author>
+			<persName><forename type="first">India</forename><surname>Mckinney</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Erica</forename><surname>Portnoy</surname></persName>
+		</author>
+		<ptr target="https://about.fb.com/news/2021/02/preventing-child-exploitation-on-our-apps/" />
+	</analytic>
+	<monogr>
+		<title level="m">Preventing Child Exploitation on Our Apps</title>
+		<imprint>
+			<date type="published" when="2021-08-05">2021. August 5, 2021. September 10, 2026. 2021. September 10, 2026</date>
+		</imprint>
+	</monogr>
+	<note>Meta Newsroom</note>
+	<note type="raw_reference">McKinney, India, and Erica Portnoy. 2021. &quot;Apple&apos;s Plan to &quot;Think Different&quot; about Encryp- tion Opens a Backdoor to Your Private Life.&quot; Electronic Frontier Foundation, August 5, 2021. Accessed September 10, 2026. https://www.eff.org/deeplinks/2021/08/app les-plan-think-different-about-encryption-opens-backdoor-your-private-life. Meta. 2021. &quot;Preventing Child Exploitation on Our Apps.&quot; Meta Newsroom. Accessed September 10, 2026. https://about.fb.com/news/2021/02/preventing-child-exploi tation-on-our-apps/.</note>
+</biblStruct>
+
+<biblStruct xml:id="b29">
+	<analytic>
+		<title level="a" type="main">Viewing Child Sexual Abuse Material for the First Time: Findings from an Anonymous Survey of Internet Users</title>
+		<author>
+			<persName><forename type="first">Sarah</forename><surname>Napier</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Michael</forename><forename type="middle">C</forename><surname>Seto</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Rita</forename><surname>Shackel</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Judy</forename><surname>Cashmore</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Kevin</forename><surname>Mcgeechan</surname></persName>
+		</author>
+		<idno type="DOI">10.1177/10790632251326550</idno>
+		<ptr target="https://doi.org/10.1177/10790632251326550" />
+	</analytic>
+	<monogr>
+		<title level="j">Sexual Abuse</title>
+		<imprint>
+			<biblScope unit="volume">37</biblScope>
+			<biblScope unit="issue">7</biblScope>
+			<biblScope unit="page" from="853" to="880" />
+			<date type="published" when="2025">2025</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Napier, Sarah, Michael C. Seto, Rita Shackel, Judy Cashmore, and Kevin McGeechan. 2025. &quot;Viewing Child Sexual Abuse Material for the First Time: Findings from an Anonymous Survey of Internet Users.&quot; Sexual Abuse 37 (7): 853-80. https://doi.org /10.1177/10790632251326550.</note>
+</biblStruct>
+
+<biblStruct xml:id="b30">
+	<analytic>
+		<title level="a" type="main">CyberTipline Data</title>
+		<ptr target="https://www.nhtsa.gov/vehicle-safety/seat-belts" />
+	</analytic>
+	<monogr>
+		<title level="m">2023-2025 annual figures</title>
+		<imprint>
+			<publisher>National Center for Missing &amp; Exploited Children</publisher>
+			<date type="published" when="2026-09-10">2026. September 10, 2026. September 10, 2026</date>
+		</imprint>
+		<respStmt>
+			<orgName>National Highway Traffic Safety Administration ; U.S. Department of Transportation</orgName>
+		</respStmt>
+	</monogr>
+	<note type="raw_reference">National Center for Missing &amp; Exploited Children. 2026. &quot;CyberTipline Data.&quot; 2023-2025 annual figures. Accessed September 10, 2026. https://www.missingkids.org/gethel pnow/cybertipline/cybertiplinedata. Currently under peer review National Highway Traffic Safety Administration. n.d. &quot;Seat Belts.&quot; U.S. Department of Transportation. Accessed September 10, 2026. https://www.nhtsa.gov/vehicle-saf ety/seat-belts.</note>
+</biblStruct>
+
+<biblStruct xml:id="b31">
+	<analytic>
+		<title level="a" type="main">Child Exploitation Watchdog Says Meta Encryption Led to Sharp Decrease in Tips</title>
+		<ptr target="https://www.nbcnews.com/tech/security/child-exploitation-watchdog-says-meta-encryption-led-sharp-decrease-ti-rcna205548" />
+	</analytic>
+	<monogr>
+		<title level="m">Defense in Depth: A Practical Strategy for Achieving Information Assurance in Today&apos;s Highly Networked Environments</title>
+		<imprint>
+			<publisher>U.S. Department of Defense. NBC News</publisher>
+			<date type="published" when="2002">2002. 2025. September 10, 2026</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">National Security Agency. 2002. Defense in Depth: A Practical Strategy for Achieving Information Assurance in Today&apos;s Highly Networked Environments. U.S. Department of Defense. NBC News. 2025. &quot;Child Exploitation Watchdog Says Meta Encryption Led to Sharp Decrease in Tips.&quot; Accessed September 10, 2026. https://www.nbcnews.com/tech /security/child-exploitation-watchdog-says-meta-encryption-led-sharp-decrease -ti-rcna205548.</note>
+</biblStruct>
+
+<biblStruct xml:id="b32">
+	<analytic>
+		<title level="a" type="main">Letter to the Heat Initiative on Apple&apos;s Decision Not to Proceed with iCloud CSAM Detection</title>
+		<author>
+			<persName><forename type="first">Erik</forename><surname>Neuenschwander</surname></persName>
+		</author>
+		<ptr target="https://www.wired.com/story/apple-csam-scanning-heat-initiative-letter/" />
+	</analytic>
+	<monogr>
+		<title level="m">Reported in Wired</title>
+		<imprint>
+			<date type="published" when="2023-08-31">2023. August 31, 2023. September 10, 2026</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Neuenschwander, Erik. 2023. &quot;Letter to the Heat Initiative on Apple&apos;s Decision Not to Proceed with iCloud CSAM Detection.&quot; Reported in Wired, August 31, 2023. Accessed September 10, 2026. https://www.wired.com/story/apple-csam-scanning-heat-ini tiative-letter/.</note>
+</biblStruct>
+
+<biblStruct xml:id="b33">
+	<monogr>
+		<title level="m" type="main">Illicit Search Behavior and Responses to Filtering and Deterrence on Tor: Evidence from Ahmia</title>
+		<author>
+			<persName><forename type="first">Juha</forename><surname>Nurmi</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Arttu</forename><surname>Paju</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">David</forename><surname>Arroyo</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Joel</forename><surname>Scanlan</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Constantinos</forename><surname>Patsakis</surname></persName>
+		</author>
+		<idno type="DOI">10.2139/ssrn.6329359</idno>
+		<ptr target="https://doi.org/10.2139/ssrn.6329359" />
+		<imprint>
+			<date type="published" when="2026">2026</date>
+		</imprint>
+	</monogr>
+	<note>Manuscript submitted for publication</note>
+	<note type="raw_reference">Nurmi, Juha, Arttu Paju, David Arroyo, Joel Scanlan, and Constantinos Patsakis. 2026. &quot;Illicit Search Behavior and Responses to Filtering and Deterrence on Tor: Evidence from Ahmia.&quot; Manuscript submitted for publication, SSRN, https://doi.org/10.2139/s srn.6329359.</note>
+</biblStruct>
+
+<biblStruct xml:id="b34">
+	<monogr>
+		<title level="m" type="main">Warning Message Content Increases Help Seeking in a Large-Scale Dark Web CSAM Intervention</title>
+		<author>
+			<persName><surname>Ciardha</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Joel</forename><surname>Caoilte</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Tegan</forename><surname>Scanlan</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Juha</forename><surname>Insoll</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Nina</forename><surname>Nurmi</surname></persName>
+		</author>
+		<author>
+			<persName><surname>Vaaranen-Valkonen</surname></persName>
+		</author>
+		<idno type="DOI">10.48550/arXiv.2606.06417</idno>
+		<ptr target="https://doi.org/10.48550/arXiv.2606.06417" />
+		<imprint>
+			<date type="published" when="2026">2026</date>
+		</imprint>
+	</monogr>
+	<note type="report_type">Preprint</note>
+	<note type="raw_reference">Ó Ciardha, Caoilte, Joel Scanlan, Tegan Insoll, Juha Nurmi, and Nina Vaaranen-Valkonen. 2026. &quot;Warning Message Content Increases Help Seeking in a Large-Scale Dark Web CSAM Intervention.&quot; Preprint, arXiv, https://doi.org/10.48550/arXiv.2606.06417.</note>
+</biblStruct>
+
+<biblStruct xml:id="b35">
+	<analytic>
+		<title level="a" type="main">Age Checks to Protect Children Online</title>
+		<ptr target="https://www.ofcom.org.uk/online-safety/illegal-and-harmful-content/online-safety-industry-bulletins/online-safety-industry-bulletin-december-2025" />
+	</analytic>
+	<monogr>
+		<title level="j">Safety Industry Bulletin</title>
+		<imprint>
+			<date type="published" when="2025-09-10">2025. September 10, 2026. 2025. December 2025. December. September 10, 2026</date>
+			<publisher>Ofcom</publisher>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Ofcom. 2025a. &quot;Age Checks to Protect Children Online.&quot; Accessed September 10, 2026. https://www.ofcom.org.uk/online-safety/protecting-children/age-checks-to-prote ct-children-online. . 2025b. &quot;Online Safety Industry Bulletin, December 2025,&quot; December. Accessed September 10, 2026. https://www.ofcom.org.uk/online-safety/illegal-and-harmful -content/online-safety-industry-bulletins/online-safety-industry-bulletin-decembe r-2025.</note>
+</biblStruct>
+
+<biblStruct xml:id="b36">
+	<analytic>
+		<title level="a" type="main">Towards a Framework for Evaluating CSAM Prevention and Detection Tools in the Context of End-to-end Encryption Environments: A Case Study</title>
+		<author>
+			<persName><forename type="first">Claudia</forename><surname>Peersman</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jose</forename><surname>Tomas Llanos</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Corinne</forename><surname>May-Chahal</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Ryan</forename><surname>Mcconville</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Partha</forename><surname>Das Chowdhury</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Emiliano</forename><surname>De</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Cristofaro</forename></persName>
+		</author>
+		<ptr target="https://bpb-eu-w2.wpmucdn.com/blogs.bristol.ac.uk/dist/1/670/files/2023/02/Safety-Tech-Challenge-Fund-evaluation-framework-report.pdf" />
+	</analytic>
+	<monogr>
+		<title level="j">REPHRAIN</title>
+		<imprint>
+			<date type="published" when="2023-09-11">2023. September 11, 2026</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Peersman, Claudia, Jose Tomas Llanos, Corinne May-Chahal, Ryan McConville, Partha Das Chowdhury, and Emiliano De Cristofaro. 2023. Towards a Framework for Eval- uating CSAM Prevention and Detection Tools in the Context of End-to-end Encryp- tion Environments: A Case Study. REPHRAIN. Accessed September 11, 2026. https ://bpb-eu-w2.wpmucdn.com/blogs.bristol.ac.uk/dist/1/670/files/2023/02/Safety -Tech-Challenge-Fund-evaluation-framework-report.pdf.</note>
+</biblStruct>
+
+<biblStruct xml:id="b37">
+	<analytic>
+		<title level="a" type="main">Client-Side Scanning in Private Communication: Security and Privacy Risks</title>
+		<author>
+			<persName><forename type="first">Claudia</forename><surname>Peersman</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Corinne</forename><surname>May-Chahal</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Partha</forename><forename type="middle">Das</forename><surname>Chowdhury</surname></persName>
+		</author>
+		<ptr target="https://bpb-eu-w2.wpmucdn.com/blogs.bristol.ac.uk/dist/1/670/files/2025/01/REPHRAIN-CSS-Policy-Brief" />
+	</analytic>
+	<monogr>
+		<title level="j">Policy brief</title>
+		<imprint>
+			<date type="published" when="2025-09-10">2025. September 10, 2026. January</date>
+		</imprint>
+		<respStmt>
+			<orgName>REPHRAIN</orgName>
+		</respStmt>
+	</monogr>
+	<note type="raw_reference">Peersman, Claudia, Corinne May-Chahal, and Partha Das Chowdhury. 2025. Client- Side Scanning in Private Communication: Security and Privacy Risks. Policy brief. REPHRAIN. Accessed September 10, 2026. https://bpb-eu-w2.wpmucdn.com/blo gs.bristol.ac.uk/dist/1/670/files/2025/01/REPHRAIN-CSS-Policy-Brief-January</note>
+</biblStruct>
+
+<biblStruct xml:id="b38">
+	<analytic>
+		<title level="a" type="main">Content-Oblivious Trust and Safety Techniques: Results from a Survey of Online Service Providers</title>
+		<author>
+			<persName><forename type="first">Riana</forename><surname>Pfefferkorn</surname></persName>
+		</author>
+		<ptr target="https://cyberlaw.stanford.edu/letter-to-ncmec-about-ai-csam-report-statistics" />
+	</analytic>
+	<monogr>
+		<title level="m">NCMEC about AI CSAM Report Statistics</title>
+		<imprint>
+			<date type="published" when="2022-09-10">2022. September 10, 2026. September 10, 2026</date>
+			<biblScope unit="volume">1</biblScope>
+		</imprint>
+		<respStmt>
+			<orgName>Stanford Center for Internet and Society</orgName>
+		</respStmt>
+	</monogr>
+	<note type="raw_reference">Pfefferkorn, Riana. 2022. &quot;Content-Oblivious Trust and Safety Techniques: Results from a Survey of Online Service Providers.&quot; Journal of Online Trust and Safety 1 (2). Accessed September 10, 2026. https://tsjournal.org/index.php/jots/article/view /14. . 2026. &quot;Letter to NCMEC about AI CSAM Report Statistics.&quot; Stanford Center for Internet and Society. Accessed September 10, 2026. https://cyberlaw.stanford.edu /letter-to-ncmec-about-ai-csam-report-statistics.</note>
+</biblStruct>
+
+<biblStruct xml:id="b39">
+	<analytic>
+		<title level="a" type="main">Warning Messages to Prevent Illegal Sharing of Sexual Images: Results of a Randomised Controlled Experiment</title>
+		<author>
+			<persName><forename type="first">Jeremy</forename><surname>Prichard</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Joel</forename><surname>Scanlan</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Tony</forename><surname>Krone</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Caroline</forename><surname>Spiranovic</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Paul</forename><surname>Watters</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Richard</forename><surname>Wortley</surname></persName>
+		</author>
+		<idno type="DOI">10.52922/ti78559</idno>
+		<ptr target="https://doi.org/10.52922/t" />
+	</analytic>
+	<monogr>
+		<title level="j">Trends &amp; Issues in Crime and Criminal Justice</title>
+		<imprint>
+			<biblScope unit="volume">647</biblScope>
+			<date type="published" when="2022">2022</date>
+		</imprint>
+	</monogr>
+	<note>Australian Institute of Criminology</note>
+	<note type="raw_reference">Prichard, Jeremy, Joel Scanlan, Tony Krone, Caroline Spiranovic, Paul Watters, and Richard Wortley. 2022. Warning Messages to Prevent Illegal Sharing of Sexual Images: Results of a Randomised Controlled Experiment, Trends &amp; Issues in Crime and Criminal Justice 647. Australian Institute of Criminology. https://doi.org/10.52922/t</note>
+</biblStruct>
+
+<biblStruct xml:id="b40">
+	<monogr>
+		<title/>
+		<idno type="DOI">10.52922/ti78559</idno>
+		<idno>i78559</idno>
+		<imprint/>
+	</monogr>
+	<note type="raw_reference">i78559.</note>
+</biblStruct>
+
+<biblStruct xml:id="b41">
+	<analytic>
+		<title level="a" type="main">The Effect of Therapeutic and Deterrent Messages on Internet Users Attempting to Access &quot;Barely Legal&quot; Pornography</title>
+		<author>
+			<persName><forename type="first">Jeremy</forename><surname>Prichard</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Richard</forename><surname>Wortley</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Paul</forename><forename type="middle">A</forename><surname>Watters</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Caroline</forename><surname>Spiranovic</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Joel</forename><surname>Scanlan</surname></persName>
+		</author>
+		<idno type="DOI">10.1016/j.chiabu.2024.106955</idno>
+		<ptr target="https://doi.org/10.1016/j.chiabu.2024.106955" />
+	</analytic>
+	<monogr>
+		<title level="j">Child Abuse &amp; Neglect</title>
+		<imprint>
+			<biblScope unit="volume">155</biblScope>
+			<biblScope unit="page">106955</biblScope>
+			<date type="published" when="2024">2024</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Prichard, Jeremy, Richard Wortley, Paul A. Watters, Caroline Spiranovic, and Joel Scan- lan. 2024. &quot;The Effect of Therapeutic and Deterrent Messages on Internet Users Attempting to Access &quot;Barely Legal&quot; Pornography.&quot; Child Abuse &amp; Neglect 155: 106955. https://doi.org/10.1016/j.chiabu.2024.106955.</note>
+</biblStruct>
+
+<biblStruct xml:id="b42">
+	<analytic>
+		<title level="a" type="main">Squint Hard Enough: Attacking Perceptual Hashing with Adversarial Machine Learning</title>
+		<author>
+			<persName><forename type="first">Jonathan</forename><surname>Prokos</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Neil</forename><surname>Fendley</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Matthew</forename><surname>Green</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Roei</forename><surname>Schuster</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Eran</forename><surname>Tromer</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Tushar</forename><surname>Jois</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Yinzhi</forename><surname>Cao</surname></persName>
+		</author>
+		<ptr target="https://www.usenix.org/conference/usenixsecurity23/presentation/prokos" />
+	</analytic>
+	<monogr>
+		<title level="m">Proceedings of the 32nd USENIX Security Symposium</title>
+		<meeting>the 32nd USENIX Security Symposium</meeting>
+		<imprint>
+			<publisher>USENIX Association</publisher>
+			<date type="published" when="2023-09-10">2023. September 10, 2026</date>
+			<biblScope unit="page" from="211" to="228" />
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Prokos, Jonathan, Neil Fendley, Matthew Green, Roei Schuster, Eran Tromer, Tushar Jois, and Yinzhi Cao. 2023. &quot;Squint Hard Enough: Attacking Perceptual Hashing with Adversarial Machine Learning.&quot; In Proceedings of the 32nd USENIX Security Symposium, 211-28. USENIX Association. Accessed September 10, 2026. https: //www.usenix.org/conference/usenixsecurity23/presentation/prokos.</note>
+</biblStruct>
+
+<biblStruct xml:id="b43">
+	<monogr>
+		<ptr target="https://www.protectchildren.fi/en/post/preventive-pathways-csam-warnings-research-report" />
+		<title level="m">Preventive Pathways: How Warning Messages Interrupt and Prevent Online Child Sexual Abuse at Scale. Protect Children</title>
+		<imprint>
+			<publisher>Protect Children</publisher>
+			<date type="published" when="2026-09-10">2026. September 10, 2026. 2026. September 10, 2026</date>
+		</imprint>
+		<respStmt>
+			<orgName>Tell Me About Tech. Protect Children</orgName>
+		</respStmt>
+	</monogr>
+	<note>CSAM Perpetrator Research Report: Findings from a Survey of CSAM Perpetrators on Digital Platform Use and Design</note>
+	<note type="raw_reference">Protect Children. 2026a. CSAM Perpetrator Research Report: Findings from a Survey of CSAM Perpetrators on Digital Platform Use and Design. Tell Me About Tech. Protect Children. Accessed September 10, 2026. https://www.protectchildren.fi/en/post/t mat-csam-perpetrator-research-report. . 2026b. Preventive Pathways: How Warning Messages Interrupt and Prevent Online Child Sexual Abuse at Scale. Protect Children. Accessed September 10, 2026. https://www.protectchildren.fi/en/post/preventive-pathways-csam-warnings-rese arch-report.</note>
+</biblStruct>
+
+<biblStruct xml:id="b44">
+	<analytic>
+		<title level="a" type="main">The Economics of Spam</title>
+		<author>
+			<persName><forename type="first">Justin</forename><forename type="middle">M</forename><surname>Rao</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">David</forename><forename type="middle">H</forename><surname>Reiley</surname></persName>
+		</author>
+		<idno type="DOI">10.1257/jep.26.3.87</idno>
+		<ptr target="https://doi.org/10.1257/jep.26.3.87" />
+	</analytic>
+	<monogr>
+		<title level="j">Journal of Economic Perspectives</title>
+		<imprint>
+			<biblScope unit="volume">26</biblScope>
+			<biblScope unit="issue">3</biblScope>
+			<biblScope unit="page" from="87" to="110" />
+			<date type="published" when="2012">2012</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Rao, Justin M., and David H. Reiley. 2012. &quot;The Economics of Spam.&quot; Journal of Economic Perspectives 26 (3): 87-110. https://doi.org/10.1257/jep.26.3.87</note>
+</biblStruct>
+
+<biblStruct xml:id="b45">
+	<monogr>
+		<title level="m" type="main">NCMEC Message to Apple Staff on iCloud Photo Scanning</title>
+		<author>
+			<persName><forename type="first">Marita</forename><surname>Rodriguez</surname></persName>
+		</author>
+		<idno type="DOI">10.1257/jep.26.3.87</idno>
+		<ptr target="https://harmblock.com/" />
+		<imprint>
+			<date type="published" when="2021-08-06">2021. August 6, 2021. September 10, 2026. September 10, 2026</date>
+		</imprint>
+	</monogr>
+	<note>Reported in 9to5Mac</note>
+	<note type="raw_reference">Rodriguez, Marita. 2021. &quot;NCMEC Message to Apple Staff on iCloud Photo Scanning.&quot; Reported in 9to5Mac, August 6, 2021. Accessed September 10, 2026. https://9to 5mac.com/2021/08/06/apple-internal-memo-icloud-photo-scanning-concerns/. SafeToNet. n.d. &quot;HarmBlock.&quot; Accessed September 10, 2026. https://harmblock.com/.</note>
+</biblStruct>
+
+<biblStruct xml:id="b46">
+	<analytic>
+		<title level="a" type="main">The Relationship between a CSAM Warning Messaging Chatbot and User Behavior on Pornhub</title>
+		<author>
+			<persName><forename type="first">Joel</forename><surname>Scanlan</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Lisa</forename><forename type="middle">C</forename><surname>Hall</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Paul</forename><forename type="middle">A</forename><surname>Watters</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Richard</forename><surname>Wortley</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jeremy</forename><surname>Prichard</surname></persName>
+		</author>
+		<idno type="DOI">10.1080/15564886.2025.2606857</idno>
+		<ptr target="https://doi.org/10.1080/15564886.2025.2606857" />
+	</analytic>
+	<monogr>
+		<title level="j">Victims &amp; Offenders</title>
+		<imprint>
+			<biblScope unit="volume">21</biblScope>
+			<biblScope unit="issue">3</biblScope>
+			<biblScope unit="page" from="574" to="602" />
+			<date type="published" when="2026">2026</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Scanlan, Joel, Lisa C. Hall, Paul A. Watters, Richard Wortley, and Jeremy Prichard. 2026. &quot;The Relationship between a CSAM Warning Messaging Chatbot and User Behavior on Pornhub.&quot; Victims &amp; Offenders 21 (3): 574-602. https://doi.org/10.1080/15564 886.2025.2606857.</note>
+</biblStruct>
+
+<biblStruct xml:id="b47">
+	<analytic>
+		<title level="a" type="main">Creating Honeypots to Prevent Online Child Exploitation</title>
+		<author>
+			<persName><forename type="first">Joel</forename><surname>Scanlan</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Paul</forename><forename type="middle">A</forename><surname>Watters</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jeremy</forename><surname>Prichard</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Charlotte</forename><surname>Hunn</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Caroline</forename><surname>Spiranovic</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Richard</forename><surname>Wortley</surname></persName>
+		</author>
+		<idno type="DOI">10.3390/fi14040121</idno>
+		<ptr target="https://doi.org/10.3390/fi14040121" />
+	</analytic>
+	<monogr>
+		<title level="j">Future Internet</title>
+		<imprint>
+			<biblScope unit="volume">14</biblScope>
+			<biblScope unit="issue">4</biblScope>
+			<biblScope unit="page">121</biblScope>
+			<date type="published" when="2022">2022</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Scanlan, Joel, Paul A. Watters, Jeremy Prichard, Charlotte Hunn, Caroline Spiranovic, and Richard Wortley. 2022. &quot;Creating Honeypots to Prevent Online Child Exploitation.&quot; Future Internet 14 (4): 121. https://doi.org/10.3390/fi14040121.</note>
+</biblStruct>
+
+<biblStruct xml:id="b48">
+	<monogr>
+		<ptr target="https://csa-scientist-open-letter.org/Sep2025" />
+		<title level="m">Joint Statement of Scientists and Researchers on the EU&apos;s Proposed Child Sexual Abuse Regulation</title>
+		<imprint>
+			<date type="published" when="2023-07">2023. July. September 10, 2026. 2025. September. September 10, 2026</date>
+		</imprint>
+	</monogr>
+	<note>Scientists&apos; open letter Danish Presidency Compromise Text of the EU CSA Regulation</note>
+	<note type="raw_reference">Scientists&apos; open letter. 2023. &quot;Joint Statement of Scientists and Researchers on the EU&apos;s Proposed Child Sexual Abuse Regulation,&quot; July. Accessed September 10, 2026. https://csa-scientist-open-letter.org/Jul2023. . 2025. &quot;Open Letter on the Danish Presidency Compromise Text of the EU CSA Regulation,&quot; September. Accessed September 10, 2026. https://csa-scientist-open -letter.org/Sep2025.</note>
+</biblStruct>
+
+<biblStruct xml:id="b49">
+	<monogr>
+		<title level="m" type="main">Statement on the EU &quot;Upload Moderation</title>
+		<ptr target="https://signal.org/blog/pdfs/upload-moderation.pdf" />
+		<imprint>
+			<date type="published" when="2024-09-10">2024. September 10, 2026</date>
+			<publisher>Signal Foundation</publisher>
+		</imprint>
+	</monogr>
+	<note>Proposal</note>
+	<note type="raw_reference">Signal Foundation. 2024. &quot;Statement on the EU &quot;Upload Moderation&quot; Proposal.&quot; Ac- cessed September 10, 2026. https://signal.org/blog/pdfs/upload-moderation.pdf.</note>
+</biblStruct>
+
+<biblStruct xml:id="b50">
+	<analytic>
+		<title level="a" type="main">Web-Based Child Pornography: The Global Impact of Deterrence Efforts and Its Consumption on Mobile Platforms</title>
+		<author>
+			<persName><forename type="first">Chad</forename><forename type="middle">M S</forename><surname>Steel</surname></persName>
+		</author>
+		<idno type="DOI">10.1016/j.chipro.2024.100043</idno>
+		<ptr target="https://doi.org/10.1016/j.chipro.2024.100043" />
+	</analytic>
+	<monogr>
+		<title level="j">Child Protection and Practice</title>
+		<imprint>
+			<biblScope unit="volume">44</biblScope>
+			<biblScope unit="page">100043</biblScope>
+			<date type="published" when="2015">2015. 2024</date>
+		</imprint>
+	</monogr>
+	<note>Artificial Intelligence and CSEM: A Research Agenda Child Abuse &amp; Neglect</note>
+	<note type="raw_reference">Steel, Chad M. S. 2015. &quot;Web-Based Child Pornography: The Global Impact of Deterrence Efforts and Its Consumption on Mobile Platforms.&quot; Child Abuse &amp; Neglect 44:150-58. https://doi.org/10.1016/j.chiabu.2014.12.009. . 2024. &quot;Artificial Intelligence and CSEM: A Research Agenda.&quot; Child Protection and Practice 2: 100043. https://doi.org/10.1016/j.chipro.2024.100043.</note>
+</biblStruct>
+
+<biblStruct xml:id="b51">
+	<analytic>
+		<title level="a" type="main">An Integrative Review of Historical Technology and Countermeasure Usage Trends in Online Child Sexual Exploitation Material Offenders</title>
+		<author>
+			<persName><forename type="first">Chad</forename><forename type="middle">M S</forename><surname>Steel</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Emily</forename><surname>Newman</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Suzanne</forename><forename type="middle">O</forename><surname>'rourke</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Ethel</forename><surname>Quayle</surname></persName>
+		</author>
+		<idno type="DOI">10.1016/j.avb.2022.101809</idno>
+		<ptr target="https://doi.org/10.1016/j.avb.2022.101809" />
+	</analytic>
+	<monogr>
+		<title level="j">Forensic Science International: Digital Investigation</title>
+		<imprint>
+			<biblScope unit="volume">33</biblScope>
+			<biblScope unit="issue">1</biblScope>
+			<biblScope unit="page">101809</biblScope>
+			<date type="published" when="2020">2020. 2022</date>
+		</imprint>
+	</monogr>
+	<note>Technical Behaviours of Child Sexual Exploitation Material Offenders Journal of Digital Forensics, Security and Law Lawless Space Theory for Online Child Sexual Exploitation Material Offending Aggression and Violent Behavior</note>
+	<note type="raw_reference">Steel, Chad M. S., Emily Newman, Suzanne O&apos;Rourke, and Ethel Quayle. 2020. &quot;An Integrative Review of Historical Technology and Countermeasure Usage Trends in Online Child Sexual Exploitation Material Offenders.&quot; Forensic Science International: Digital Investigation 33: 300971. https://doi.org/10.1016/j.fsidi.2020.300971. . 2022. &quot;Technical Behaviours of Child Sexual Exploitation Material Offenders.&quot; Journal of Digital Forensics, Security and Law 17 (1): 2. https://doi.org/10.15394/jd fsl.2022.1794. . 2023. &quot;Lawless Space Theory for Online Child Sexual Exploitation Material Offending.&quot; Aggression and Violent Behavior 68: 101809. https://doi.org/10.1016/j .avb.2022.101809.</note>
+</biblStruct>
+
+<biblStruct xml:id="b52">
+	<analytic>
+		<title level="a" type="main">Learning to Break Deep Perceptual Hashing: The Use Case NeuralHash</title>
+		<author>
+			<persName><forename type="first">Lukas</forename><surname>Struppek</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Dominik</forename><surname>Hintersdorf</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Daniel</forename><surname>Neider</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Kristian</forename><surname>Kersting</surname></persName>
+		</author>
+		<idno type="DOI">10.1145/3531146.3533073</idno>
+		<ptr target="https://doi.org/10.1145/3531146.3533073" />
+	</analytic>
+	<monogr>
+		<title level="m">Proceedings of the 2022 ACM Conference on Fairness, Accountability, and Transparency</title>
+		<meeting>the 2022 ACM Conference on Fairness, Accountability, and Transparency</meeting>
+		<imprint>
+			<publisher>Association for Computing Machinery</publisher>
+			<date type="published" when="2022">2022</date>
+			<biblScope unit="page" from="58" to="69" />
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Struppek, Lukas, Dominik Hintersdorf, Daniel Neider, and Kristian Kersting. 2022. &quot;Learn- ing to Break Deep Perceptual Hashing: The Use Case NeuralHash.&quot; In Proceedings of the 2022 ACM Conference on Fairness, Accountability, and Transparency, 58-69. Association for Computing Machinery. https://doi.org/10.1145/3531146.3533073.</note>
+</biblStruct>
+
+<biblStruct xml:id="b53">
+	<analytic>
+		<title level="a" type="main">Identifying and Eliminating CSAM in Generative ML Training Data and Models</title>
+		<author>
+			<persName><forename type="first">David</forename><surname>Thiel</surname></persName>
+		</author>
+		<idno type="DOI">10.25740/kh752sm9123</idno>
+		<ptr target="https://doi.org/10.25740/kh752sm9123" />
+	</analytic>
+	<monogr>
+		<title level="j">Stanford Internet Observatory</title>
+		<imprint>
+			<date type="published" when="2023">2023</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Thiel, David. 2023. Identifying and Eliminating CSAM in Generative ML Training Data and Models. Stanford Internet Observatory. https://doi.org/10.25740/kh752sm9123.</note>
+</biblStruct>
+
+<biblStruct xml:id="b54">
+	<monogr>
+		<title level="m" type="main">Safer Impact Report</title>
+		<author>
+			<persName><surname>Thorn</surname></persName>
+		</author>
+		<ptr target="https://www.thorn.org/blog/safer-impact-report-2026/" />
+		<imprint>
+			<date type="published" when="2025-09-10">2026. 2025. September 10, 2026</date>
+			<publisher>Thorn</publisher>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Thorn. 2026. Safer Impact Report 2025. Thorn. Accessed September 10, 2026. https: //www.thorn.org/blog/safer-impact-report-2026/.</note>
+</biblStruct>
+
+<biblStruct xml:id="b55">
+	<monogr>
+		<ptr target="https://www.thorn.org/blog/thorns-safety-by-design-for-generative-ai-progress-reports/" />
+		<title level="m">Safety by Design for Generative AI: Preventing Child Sexual Abuse</title>
+		<imprint>
+			<publisher>Thorn</publisher>
+			<date type="published" when="2024-09-10">2024. September 10, 2026</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Thorn and All Tech Is Human. 2024. Safety by Design for Generative AI: Preventing Child Sexual Abuse. Thorn. Accessed September 10, 2026. https://www.thorn.org/blog/t horns-safety-by-design-for-generative-ai-progress-reports/.</note>
+</biblStruct>
+
+<biblStruct xml:id="b56">
+	<monogr>
+		<title level="m" type="main">Deterring Searches for Child Sexual Abuse Material on Google Search and Promoting Help-Seeking</title>
+		<author>
+			<persName><forename type="first">Rebecca</forename><surname>Umbach</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Georgia</forename><surname>Hunt</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jessica</forename><surname>Buckley</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Joel</forename><surname>Scanlan</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Caoilte</forename><forename type="middle">Ó</forename><surname>Ciardha</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Ethel</forename><surname>Quayle</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Alexander</forename><surname>Heasman</surname></persName>
+		</author>
+		<idno type="DOI">10.48550/arXiv.2606.06126</idno>
+		<ptr target="https://doi.org/10.48550/arXiv.2606.06126" />
+		<imprint>
+			<date type="published" when="2026">2026</date>
+		</imprint>
+	</monogr>
+	<note type="report_type">Preprint</note>
+	<note type="raw_reference">Umbach, Rebecca, Georgia Hunt, Jessica Buckley, Joel Scanlan, Caoilte Ó Ciardha, Ethel Quayle, Alexander Heasman, et al. 2026. &quot;Deterring Searches for Child Sexual Abuse Material on Google Search and Promoting Help-Seeking.&quot; Preprint, arXiv, https : //doi.org/10.48550/arXiv.2606.06126.</note>
+</biblStruct>
+
+<biblStruct xml:id="b57">
+	<analytic>
+		<title level="a" type="main">Early Detection of Sexual Predators in Chats</title>
+		<author>
+			<persName><forename type="first">Matthias</forename><surname>Vogt</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Ulf</forename><surname>Leser</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Alan</forename><surname>Akbik</surname></persName>
+		</author>
+		<idno type="DOI">10.18653/v1/2021.acl-long.386</idno>
+		<ptr target="https://doi.org/10.18653/v1/2021.acl-long.386" />
+	</analytic>
+	<monogr>
+		<title level="m">Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing</title>
+		<title level="s">Association for Computational Linguistics</title>
+		<meeting>the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing</meeting>
+		<imprint>
+			<date type="published" when="2021">2021</date>
+			<biblScope unit="volume">1</biblScope>
+			<biblScope unit="page" from="4985" to="4999" />
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Vogt, Matthias, Ulf Leser, and Alan Akbik. 2021. &quot;Early Detection of Sexual Predators in Chats.&quot; In Proceedings of the 59th Annual Meeting of the Association for Com- putational Linguistics and the 11th International Joint Conference on Natural Lan- guage Processing, 1:4985-99. Association for Computational Linguistics. https : //doi.org/10.18653/v1/2021.acl-long.386.</note>
+</biblStruct>
+
+<biblStruct xml:id="b58">
+	<analytic>
+		<title level="a" type="main">CSAM Desistance via AI, Chatbots and Automated Warnings</title>
+		<author>
+			<persName><forename type="first">Paul</forename><forename type="middle">A</forename><surname>Watters</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Joel</forename><surname>Scanlan</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jeremy</forename><surname>Prichard</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Richard</forename><surname>Wortley</surname></persName>
+		</author>
+		<idno type="DOI">10.3390/electronics15112281</idno>
+		<ptr target="https://doi.org/10.3390/electronics15112281" />
+	</analytic>
+	<monogr>
+		<title level="j">Electronics</title>
+		<imprint>
+			<biblScope unit="volume">15</biblScope>
+			<biblScope unit="issue">11</biblScope>
+			<biblScope unit="page">2281</biblScope>
+			<date type="published" when="2026">2026</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Watters, Paul A., Joel Scanlan, Jeremy Prichard, and Richard Wortley. 2026. &quot;CSAM Desistance via AI, Chatbots and Automated Warnings.&quot; Electronics 15 (11): 2281. https://doi.org/10.3390/electronics15112281.</note>
+</biblStruct>
+
+<biblStruct xml:id="b59">
+	<monogr>
+		<title level="m" type="main">Global Threat Assessment 2023</title>
+		<ptr target="https://www.weprotect.org/global-threat-assessment-25/" />
+		<imprint>
+			<date type="published" when="2023-09-10">2023. September 10, 2026. September 10, 2026</date>
+			<publisher>WeProtect Global Alliance</publisher>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">WeProtect Global Alliance. 2023. Global Threat Assessment 2023. WeProtect Global Alliance. Accessed September 10, 2026. https://www.weprotect.org/global-threat -assessment-23/. . 2025. Global Threat Assessment 2025. WeProtect Global Alliance. Accessed September 10, 2026. https://www.weprotect.org/global-threat-assessment-25/.</note>
+</biblStruct>
+
+<biblStruct xml:id="b60">
+	<monogr>
+		<title level="m" type="main">Breaking Encryption While Preserving Privacy Is &quot;Magical Thinking</title>
+		<author>
+			<persName><forename type="first">Meredith</forename><surname>Whittaker</surname></persName>
+		</author>
+		<ptr target="https://cyberscoop.com/signals-meredith-whittaker-breaking-encryption-while-preserving-privacy-is-magical-thinking/" />
+		<imprint>
+			<date type="published" when="2023-09-10">2023. September 10, 2026</date>
+		</imprint>
+	</monogr>
+	<note>CyberScoop. Interview</note>
+	<note type="raw_reference">Whittaker, Meredith. 2023. &quot;Breaking Encryption While Preserving Privacy Is &quot;Mag- ical Thinking&quot;.&quot; CyberScoop. Interview. Accessed September 10, 2026. https : //cyberscoop.com/signals-meredith-whittaker-breaking-encryption-while-preservi ng-privacy-is-magical-thinking/.</note>
+</biblStruct>
+
+<biblStruct xml:id="b61">
+	<analytic>
+		<title level="a" type="main">Speed Cameras for the Prevention of Road Traffic Injuries and Deaths</title>
+		<author>
+			<persName><forename type="first">Cecilia</forename><surname>Wilson</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Charlene</forename><surname>Willis</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Joan</forename><forename type="middle">K</forename><surname>Hendrikz</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Robyne</forename><surname>Le Brocque</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Nicholas</forename><surname>Bellamy</surname></persName>
+		</author>
+		<idno type="DOI">10.1002/14651858.CD004607.pub4</idno>
+		<ptr target="https://doi.org/10.1002/14651858.CD004607.pub4" />
+	</analytic>
+	<monogr>
+		<title level="j">Cochrane Database of Systematic Reviews</title>
+		<imprint>
+			<biblScope unit="volume">11</biblScope>
+			<biblScope unit="page">4607</biblScope>
+			<date type="published" when="2010">2010</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Wilson, Cecilia, Charlene Willis, Joan K. Hendrikz, Robyne Le Brocque, and Nicholas Bellamy. 2010. &quot;Speed Cameras for the Prevention of Road Traffic Injuries and Deaths.&quot; Cochrane Database of Systematic Reviews, no. 11, CD004607. https : //doi.org/10.1002/14651858.CD004607.pub4.</note>
+</biblStruct>
+
+<biblStruct xml:id="b62">
+	<analytic>
+		<title level="a" type="main">Sexual Extortion of Australian Adolescents: Results from a National Survey</title>
+		<author>
+			<persName><forename type="first">Hayley</forename><surname>Wolbers</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Timothy</forename><surname>Cubitt</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Sarah</forename><surname>Napier</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Madeleine</forename><surname>Cahill</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Matthew</forename><surname>Nicholas</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Matthew</forename><surname>Burton</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Kathryn</forename><surname>Giunta</surname></persName>
+		</author>
+		<idno type="DOI">10.52922/ti77819</idno>
+		<ptr target="https://doi.org/10.52922/ti77819" />
+	</analytic>
+	<monogr>
+		<title level="j">Trends &amp; Issues in Crime and Criminal Justice</title>
+		<imprint>
+			<biblScope unit="volume">712</biblScope>
+			<date type="published" when="2025">2025</date>
+		</imprint>
+	</monogr>
+	<note>Australian Institute of Criminology</note>
+	<note type="raw_reference">Wolbers, Hayley, Timothy Cubitt, Sarah Napier, Madeleine Cahill, Matthew Nicholas, Matthew Burton, and Kathryn Giunta. 2025. Sexual Extortion of Australian Ado- lescents: Results from a National Survey, Trends &amp; Issues in Crime and Criminal Justice 712. Australian Institute of Criminology. https://doi.org/10.52922/ti77819.</note>
+</biblStruct>
+
+<biblStruct xml:id="b63">
+	<analytic>
+		<title level="a" type="main">Online Messaging as a Cybercrime Prevention Tool in the Post-Pandemic Age</title>
+		<author>
+			<persName><forename type="first">Richard</forename><surname>Wortley</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Jeremy</forename><surname>Prichard</surname></persName>
+		</author>
+		<idno type="DOI">10.1007/978-3-031-29107-4_11</idno>
+		<ptr target="https://doi.org/10.1007/978-3-031-29107-4_11" />
+	</analytic>
+	<monogr>
+		<title level="m">Cybercrime in the Pandemic Digital Age and Beyond</title>
+		<editor>
+			<persName><forename type="first">Rutger</forename><surname>Leukfeldt</surname></persName>
+		</editor>
+		<editor>
+			<persName><forename type="first">Robert</forename><surname>Roks</surname></persName>
+		</editor>
+		<editor>
+			<persName><forename type="first">Edward</forename><forename type="middle">R</forename><surname>Kleemans</surname></persName>
+		</editor>
+		<imprint>
+			<publisher>Palgrave Macmillan</publisher>
+			<date type="published" when="2023">2023</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Wortley, Richard, and Jeremy Prichard. 2023. &quot;Online Messaging as a Cybercrime Preven- tion Tool in the Post-Pandemic Age.&quot; In Cybercrime in the Pandemic Digital Age and Beyond, edited by Rutger Leukfeldt, Robert Roks, and Edward R. Kleemans. Palgrave Macmillan. https://doi.org/10.1007/978-3-031-29107-4_11.</note>
+</biblStruct>
+
+<biblStruct xml:id="b64">
+	<monogr>
+		<title level="m" type="main">Yoti Facial Age Estimation Reaches New Accuracy for Teenagers, Ready for Online Safety Act Enforcement</title>
+		<author>
+			<persName><surname>Yoti</surname></persName>
+		</author>
+		<ptr target="https://www.yoti.com/blog/yoti-facial-age-estimation-reaches-new-accuracy-for-teenagers-ready-for-online-safety-act-enforcement/" />
+		<imprint>
+			<date type="published" when="2025-09-10">2025. September 10, 2026</date>
+		</imprint>
+	</monogr>
+	<note>White paper summary</note>
+	<note type="raw_reference">Yoti. 2025. &quot;Yoti Facial Age Estimation Reaches New Accuracy for Teenagers, Ready for Online Safety Act Enforcement.&quot; White paper summary. Accessed September 10, 2026. https://www.yoti.com/blog/yoti-facial-age-estimation-reaches-new-accura cy-for-teenagers-ready-for-online-safety-act-enforcement/.</note>
+</biblStruct>
+
+				</listBibl>
+			</div>
+		</back>
+	</text>
+</TEI>

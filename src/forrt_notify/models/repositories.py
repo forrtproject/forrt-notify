@@ -1,11 +1,19 @@
+from collections.abc import Collection
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import ColumnElement, and_, delete, func, or_, select
 from sqlalchemy.orm import Session
 
-from forrt_notify.models.db import Document, DocumentRelatedDoi, PipelineRun, SyncState
-from forrt_notify.models.schemas import SourceDocument, WorkType
+from forrt_notify.models.db import (
+    Document,
+    DocumentArtifact,
+    DocumentRelatedDoi,
+    PipelineRun,
+    Reference,
+    SyncState,
+)
+from forrt_notify.models.schemas import ExtractedReference, SourceDocument, WorkType
 
 
 class DocumentRepo:
@@ -57,8 +65,64 @@ class DocumentRepo:
 
     def get_by_source_id(self, source_id: str) -> SourceDocument | None:
         row = self._session.scalar(select(Document).where(Document.source_id == source_id))
+        return None if row is None else self._to_source_document(row)
+
+    def pending_for_parse(
+        self,
+        limit: int,
+        exclude_mime_types: Collection[str] = (),
+        *,
+        include_unsupported: bool = False,
+    ) -> list[tuple[int, SourceDocument]]:
+        condition: ColumnElement[bool] = Document.file_url.is_not(None)
+        if exclude_mime_types:
+            condition = and_(condition, self._mime_not_in(exclude_mime_types))
+        statuses = ("ingested", "unsupported") if include_unsupported else ("ingested",)
+        return self._with_status(statuses, condition, limit)
+
+    def count_pending_with_mime(self, mime_types: Collection[str]) -> int:
+        return (
+            self._session.scalar(
+                select(func.count())
+                .select_from(Document)
+                .where(
+                    Document.status == "ingested",
+                    Document.file_url.is_not(None),
+                    Document.file_mime.in_(mime_types),
+                )
+            )
+            or 0
+        )
+
+    @staticmethod
+    def _mime_not_in(mime_types: Collection[str]) -> Any:
+        return or_(Document.file_mime.is_(None), Document.file_mime.not_in(mime_types))
+
+    def without_file(self, limit: int) -> list[tuple[int, SourceDocument]]:
+        return self._ingested(Document.file_url.is_(None), limit)
+
+    def set_status(self, document_id: int, status: str) -> None:
+        row = self._session.get(Document, document_id)
         if row is None:
-            return None
+            raise LookupError(f"document {document_id} not found")
+        row.status = status
+        self._session.flush()
+
+    def _ingested(self, condition: Any, limit: int) -> list[tuple[int, SourceDocument]]:
+        return self._with_status(("ingested",), condition, limit)
+
+    def _with_status(
+        self, statuses: Collection[str], condition: Any, limit: int
+    ) -> list[tuple[int, SourceDocument]]:
+        rows = self._session.scalars(
+            select(Document)
+            .where(Document.status.in_(statuses), condition)
+            .order_by(Document.id)
+            .limit(limit)
+        ).all()
+        return [(row.id, self._to_source_document(row)) for row in rows]
+
+    def _to_source_document(self, row: Document) -> SourceDocument:
         related = self._session.scalars(
             select(DocumentRelatedDoi.doi)
             .where(DocumentRelatedDoi.document_id == row.id)
@@ -80,6 +144,62 @@ class DocumentRepo:
             published_at=row.published_at,
             metadata=dict(row.metadata_json),
         )
+
+
+class ArtifactRepo:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def record(self, document_id: int, file_sha256: str, tei_ref: str, parsed_at: datetime) -> None:
+        row = self._session.scalar(
+            select(DocumentArtifact).where(
+                DocumentArtifact.document_id == document_id,
+                DocumentArtifact.file_sha256 == file_sha256,
+            )
+        )
+        if row is None:
+            row = DocumentArtifact(document_id=document_id, file_sha256=file_sha256)
+            self._session.add(row)
+        row.tei_ref = tei_ref
+        row.parsed_at = parsed_at
+        self._session.flush()
+
+
+class ReferenceRepo:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def replace(self, document_id: int, refs: list[ExtractedReference]) -> None:
+        self._session.execute(delete(Reference).where(Reference.document_id == document_id))
+        self._session.add_all(
+            Reference(
+                document_id=document_id,
+                ref_index=r.ref_index,
+                raw_citation=r.raw_citation,
+                doi=r.doi,
+                doi_source=r.doi_source,
+                match_distance=r.match_distance,
+            )
+            for r in refs
+        )
+        self._session.flush()
+
+    def list_for_document(self, document_id: int) -> list[ExtractedReference]:
+        rows = self._session.scalars(
+            select(Reference)
+            .where(Reference.document_id == document_id)
+            .order_by(Reference.ref_index)
+        ).all()
+        return [
+            ExtractedReference(
+                ref_index=r.ref_index,
+                raw_citation=r.raw_citation,
+                doi=r.doi,
+                doi_source=r.doi_source,
+                match_distance=r.match_distance,
+            )
+            for r in rows
+        ]
 
 
 class SyncStateRepo:

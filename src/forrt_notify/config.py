@@ -26,6 +26,18 @@ class OsfSettings(BaseModel):
     request_delay_seconds: float = 0.3
 
 
+class ParsingSettings(BaseModel):
+    cache_dir: str = "data/tei"
+    max_file_mb: int = 50
+    download_timeout_seconds: float = 300
+    request_delay_seconds: float = 0.3
+    min_pdf_pages: int = 5
+    min_pdf_words: int = 1000
+    soffice_bin: str = ""
+    soffice_timeout_seconds: float = 180
+    grobid_timeout_seconds: float = 120
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_nested_delimiter="__",
@@ -40,6 +52,7 @@ class Settings(BaseSettings):
     log_json: bool = False
     ingest: IngestSettings = Field(default_factory=IngestSettings)
     osf: OsfSettings = Field(default_factory=OsfSettings)
+    parsing: ParsingSettings = Field(default_factory=ParsingSettings)
 
     @classmethod
     def settings_customise_sources(

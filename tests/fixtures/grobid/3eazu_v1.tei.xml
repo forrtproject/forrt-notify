@@ -1,0 +1,638 @@
+<TEI xmlns="http://www.tei-c.org/ns/1.0" xmlns:xlink="http://www.w3.org/1999/xlink" 
+ xmlns:mml="http://www.w3.org/1998/Math/MathML">
+	<teiHeader/>
+	<text>
+		<front/>
+		<body/>
+		<back>
+			<div>
+				<listBibl>
+<biblStruct xml:id="b0">
+	<monogr>
+		<title level="m" type="main">Thematic analysis: A practical guide</title>
+		<author>
+			<persName><forename type="first">V</forename><surname>Braun</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">V</forename><surname>Clarke</surname></persName>
+		</author>
+		<imprint>
+			<date type="published" when="2021">2021</date>
+			<publisher>SAGE</publisher>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Braun, V., &amp; Clarke, V. (2021). Thematic analysis: A practical guide. SAGE.</note>
+</biblStruct>
+
+<biblStruct xml:id="b1">
+	<analytic>
+		<title level="a" type="main">Epistemological Oppression and the Road to Awakening</title>
+		<author>
+			<persName><forename type="first">V</forename><forename type="middle">F</forename><surname>Burns</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">M</forename><surname>Macdonald</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">F</forename><surname>Carnevale</surname></persName>
+		</author>
+		<idno type="DOI">10.1177/1609406918763413</idno>
+		<ptr target="https://doi.org/10.1177/1609406918763413" />
+	</analytic>
+	<monogr>
+		<title level="j">International Journal of Qualitative Methods</title>
+		<imprint>
+			<biblScope unit="volume">17</biblScope>
+			<date type="published" when="2018">2018</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Burns, V. F., Macdonald, M., &amp; Carnevale, F. (2018). Epistemological Oppression and the Road to Awakening. International Journal of Qualitative Methods, 17. https://doi.org/10.1177/1609406918763413</note>
+</biblStruct>
+
+<biblStruct xml:id="b2">
+	<analytic>
+		<title level="a" type="main">AI as a Co-researcher in the Qualitative Research Workflow: Transforming Human-AI Collaboration</title>
+		<author>
+			<persName><forename type="first">A</forename><forename type="middle">P</forename><surname>Costa</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">G</forename><surname>Bryda</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">P</forename><forename type="middle">A</forename><surname>Christou</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">J</forename><surname>Kasperiuniene</surname></persName>
+		</author>
+		<idno type="DOI">10.1177/16094069251383739</idno>
+		<ptr target="https://doi.org/10.1177/16094069251383739" />
+	</analytic>
+	<monogr>
+		<title level="j">International Journal of Qualitative Methods</title>
+		<imprint>
+			<biblScope unit="volume">24</biblScope>
+			<date type="published" when="2025">2025</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Costa, A. P., Bryda, G., Christou, P. A., &amp; Kasperiuniene, J. (2025). AI as a Co-researcher in the Qualitative Research Workflow: Transforming Human-AI Collaboration. International Journal of Qualitative Methods, 24. https://doi.org/10.1177/16094069251383739</note>
+</biblStruct>
+
+<biblStruct xml:id="b3">
+	<analytic>
+		<title level="a" type="main">Educating Critical Qualitative Health Researchers in the Land of the Randomized Controlled Trial</title>
+		<author>
+			<persName><forename type="first">J</forename><surname>Eakin</surname></persName>
+		</author>
+		<idno type="DOI">10.1177/1077800415617207</idno>
+		<ptr target="https://doi.org/10.1177/1077800415617207" />
+	</analytic>
+	<monogr>
+		<title level="j">Qualitative Inquiry</title>
+		<imprint>
+			<biblScope unit="volume">22</biblScope>
+			<biblScope unit="page" from="107" to="118" />
+			<date type="published" when="2016">2016</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Eakin, J. (2016). Educating Critical Qualitative Health Researchers in the Land of the Randomized Controlled Trial. Qualitative Inquiry, 22, 107-118. https://doi.org/10.1177/1077800415617207</note>
+</biblStruct>
+
+<biblStruct xml:id="b4">
+	<analytic>
+		<title level="a" type="main">The Methodological Concept of Adequacy from a Historical Perspective</title>
+		<author>
+			<persName><forename type="first">T</forename><surname>Eberle</surname></persName>
+		</author>
+		<idno type="DOI">10.1007/s10746-025-09804-2</idno>
+		<ptr target="https://doi.org/10.1007/s10746-025-09804-2" />
+	</analytic>
+	<monogr>
+		<title level="j">Human Studies</title>
+		<imprint>
+			<biblScope unit="volume">48</biblScope>
+			<biblScope unit="page" from="715" to="741" />
+			<date type="published" when="2025">2025</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Eberle, T. (2025) The Methodological Concept of Adequacy from a Historical Perspective. Human Studies, 48, 715-741. https://doi.org/10.1007/s10746-025-09804-2</note>
+</biblStruct>
+
+<biblStruct xml:id="b5">
+	<analytic>
+		<title level="a" type="main">Reflexive Qualitative Research and Generative AI: A Call to go Beyond the Binary</title>
+		<author>
+			<persName><forename type="first">T</forename><surname>Greenhalgh</surname></persName>
+		</author>
+		<idno type="DOI">10.1177/10778004261429383</idno>
+		<ptr target="https://doi.org/10.1177/10778004261429383" />
+	</analytic>
+	<monogr>
+		<title level="j">Qualitative Inquiry</title>
+		<imprint>
+			<date type="published" when="2026">2026</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Greenhalgh, T. (2026). Reflexive Qualitative Research and Generative AI: A Call to go Beyond the Binary. Qualitative Inquiry. https://doi.org/10.1177/10778004261429383</note>
+</biblStruct>
+
+<biblStruct xml:id="b6">
+	<analytic>
+		<title level="a" type="main">Resisting the Objectification of Qualitative Research: The Unsilencing of Context, Researchers, and Noninterview Data</title>
+		<author>
+			<persName><forename type="first">H</forename><surname>Hansen</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">S</forename><surname>Elias</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">A</forename><surname>Stevenson</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">A</forename><forename type="middle">D</forename><surname>Smith</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">B</forename><forename type="middle">N</forename><surname>Alexander</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">M</forename><surname>Barros</surname></persName>
+		</author>
+		<idno type="DOI">10.1177/10944281231215119</idno>
+		<ptr target="https://doi.org/10.1177/10944281231215119" />
+	</analytic>
+	<monogr>
+		<title level="j">Organizational Research Methods</title>
+		<imprint>
+			<biblScope unit="volume">28</biblScope>
+			<biblScope unit="page" from="3" to="31" />
+			<date type="published" when="2023">2023</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Hansen, H., Elias, S., Stevenson, A., Smith, A. D., Alexander, B. N., &amp; Barros, M. (2023). Resisting the Objectification of Qualitative Research: The Unsilencing of Context, Researchers, and Noninterview Data. Organizational Research Methods, 28, 3- 31. https://doi.org/10.1177/10944281231215119</note>
+</biblStruct>
+
+<biblStruct xml:id="b7">
+	<analytic>
+		<title level="a" type="main">We Reject the Use of Generative Artificial Intelligence for Reflexive Qualitative Research</title>
+		<author>
+			<persName><forename type="first">T</forename><surname>Jowsey</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">V</forename><surname>Braun</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">V</forename><surname>Clarke</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">D</forename><surname>Lupton</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">M</forename><surname>Fine</surname></persName>
+		</author>
+		<idno type="DOI">10.1177/10778004251401851</idno>
+		<ptr target="https://doi.org/10.1177/10778004251401851" />
+	</analytic>
+	<monogr>
+		<title level="j">Qualitative Inquiry</title>
+		<imprint>
+			<date type="published" when="2025">2025</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Jowsey, T., Braun, V., Clarke, V., Lupton, D., &amp; Fine, M. (2025). We Reject the Use of Generative Artificial Intelligence for Reflexive Qualitative Research. Qualitative Inquiry. https://doi.org/10.1177/10778004251401851</note>
+</biblStruct>
+
+<biblStruct xml:id="b8">
+	<analytic>
+		<title level="a" type="main">In relation, not replacement: a reflexive case for generative AI in qualitative research</title>
+		<author>
+			<persName><forename type="first">K</forename><forename type="middle">P R</forename><surname>Mendoza</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">R</forename><forename type="middle">F</forename><surname>Quilantang</surname></persName>
+		</author>
+		<idno type="DOI">10.1108/QRJ-11-2025-0428</idno>
+		<ptr target="https://doi.org/10.1108/QRJ-11-2025-0428" />
+	</analytic>
+	<monogr>
+		<title level="j">Qualitative Research Journal</title>
+		<imprint>
+			<biblScope unit="page" from="1" to="12" />
+			<date type="published" when="2026">2026</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Mendoza, K. P. R., &amp; Quilantang, R. F. (2026). In relation, not replacement: a reflexive case for generative AI in qualitative research. Qualitative Research Journal, 1-12. https://doi.org/10.1108/QRJ-11-2025-0428</note>
+</biblStruct>
+
+<biblStruct xml:id="b9">
+	<analytic>
+		<title level="a" type="main">The changing face of qualitative inquiry</title>
+		<author>
+			<persName><forename type="first">J</forename><surname>Morse</surname></persName>
+		</author>
+		<idno type="DOI">10.1177/1609406920909938</idno>
+		<ptr target="https://doi.org/10.1177/1609406920909938" />
+	</analytic>
+	<monogr>
+		<title level="j">International Journal of Qualitative Methods</title>
+		<imprint>
+			<biblScope unit="volume">19</biblScope>
+			<date type="published" when="2020">2020</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Morse, J. (2020). The changing face of qualitative inquiry. International Journal of Qualitative Methods, 19. https://doi.org/10.1177/1609406920909938</note>
+</biblStruct>
+
+<biblStruct xml:id="b10">
+	<analytic>
+		<title level="a" type="main">Computational Grounded Theory: A Methodological Framework</title>
+		<author>
+			<persName><forename type="first">L</forename><forename type="middle">K</forename><surname>Nelson</surname></persName>
+		</author>
+		<idno type="DOI">10.1177/0049124117729703</idno>
+		<ptr target="https://doi.org/10.1177/0049124117729703" />
+	</analytic>
+	<monogr>
+		<title level="j">Sociological Methods &amp; Research</title>
+		<imprint>
+			<biblScope unit="volume">49</biblScope>
+			<biblScope unit="page" from="3" to="42" />
+			<date type="published" when="2020">2020</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Nelson, L. K. (2020). Computational Grounded Theory: A Methodological Framework. Sociological Methods &amp; Research, 49, 3-42. https://doi.org/10.1177/0049124117729703</note>
+</biblStruct>
+
+<biblStruct xml:id="b11">
+	<analytic>
+		<title level="a" type="main">Towards a methodologically congruent framework for GenAI use in nonpositivist qualitative research</title>
+		<author>
+			<persName><forename type="first">K</forename><surname>Nguyen-Trung</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">S</forename><surname>Friese</surname></persName>
+		</author>
+		<idno type="DOI">10.1080/13645579.2026.2703248</idno>
+		<ptr target="https://doi.org/10.1080/13645579.2026.2703248" />
+	</analytic>
+	<monogr>
+		<title level="j">International Journal of Social Research Methodology</title>
+		<imprint>
+			<biblScope unit="page" from="1" to="22" />
+			<date type="published" when="2026">2026</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Nguyen-Trung, K., &amp; Friese, S. (2026). Towards a methodologically congruent framework for GenAI use in nonpositivist qualitative research. International Journal of Social Research Methodology, 1-22. https://doi.org/10.1080/13645579.2026.2703248</note>
+</biblStruct>
+
+<biblStruct xml:id="b12">
+	<analytic>
+		<title level="a" type="main">In Minutes Instead of Weeks&quot;: Discursive Constructions of Generative AI and Qualitative Data Analysis</title>
+		<author>
+			<persName><forename type="first">T</forename><forename type="middle">M</forename><surname>Paulus</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">V</forename><surname>Marone</surname></persName>
+		</author>
+		<idno type="DOI">10.1177/10778004241250065</idno>
+		<ptr target="https://doi.org/10.1177/10778004241250065" />
+	</analytic>
+	<monogr>
+		<title level="j">Qualitative Inquiry</title>
+		<imprint>
+			<biblScope unit="volume">31</biblScope>
+			<biblScope unit="page" from="395" to="402" />
+			<date type="published" when="2024">2024</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Paulus, T. M., &amp; Marone, V. (2024). &quot;In Minutes Instead of Weeks&quot;: Discursive Constructions of Generative AI and Qualitative Data Analysis. Qualitative Inquiry, 31, 395-402. https://doi.org/10.1177/10778004241250065</note>
+</biblStruct>
+
+<biblStruct xml:id="b13">
+	<analytic>
+		<title level="a" type="main">Qualitative inquiry in nursing and health research: Introducing RRITA, a rapid, reflexive, integrated approach to thematic analysis</title>
+		<author>
+			<persName><forename type="first">E</forename><surname>Poncin</surname></persName>
+		</author>
+		<idno type="DOI">10.1016/j.ijnurstu.2026.105647</idno>
+		<ptr target="https://doi.org/10.1016/j.ijnurstu.2026.105647" />
+	</analytic>
+	<monogr>
+		<title level="j">International Journal of Nursing Studies</title>
+		<imprint>
+			<biblScope unit="volume">183</biblScope>
+			<date type="published" when="2026">2026</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Poncin, E. (2026). Qualitative inquiry in nursing and health research: Introducing RRITA, a rapid, reflexive, integrated approach to thematic analysis. International Journal of Nursing Studies, 183. https://doi.org/10.1016/j.ijnurstu.2026.105647</note>
+</biblStruct>
+
+<biblStruct xml:id="b14">
+	<monogr>
+		<title level="m" type="main">Harnessing Human-AI Interpretive Difference: Reflexive, Accountable Computational Interpretivism</title>
+		<author>
+			<persName><forename type="first">E</forename><surname>Poncin</surname></persName>
+		</author>
+		<imprint/>
+	</monogr>
+	<note type="raw_reference">Poncin, E. (under review). Harnessing Human-AI Interpretive Difference: Reflexive, Accountable Computational Interpretivism.</note>
+</biblStruct>
+
+<biblStruct xml:id="b15">
+	<analytic>
+		<title level="a" type="main">EcoLogits: Evaluating the Environmental Impacts of Generative AI</title>
+		<author>
+			<persName><forename type="first">S</forename><surname>Rincé</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">A</forename><surname>Banse</surname></persName>
+		</author>
+		<idno type="DOI">10.21105/joss.07471</idno>
+		<ptr target="https://doi.org/10.21105/joss.07471" />
+	</analytic>
+	<monogr>
+		<title level="j">Journal of Open Source Software</title>
+		<imprint>
+			<biblScope unit="volume">10</biblScope>
+			<biblScope unit="page">7471</biblScope>
+			<date type="published" when="2025">2025</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Rincé, S., &amp; Banse, A. (2025). EcoLogits: Evaluating the Environmental Impacts of Generative AI. Journal of Open Source Software, 10, 7471. https://doi.org/10.21105/joss.07471</note>
+</biblStruct>
+
+<biblStruct xml:id="b16">
+	<monogr>
+		<title level="m" type="main">Evaluating the Social Impact of Generative AI Systems in Systems and Society</title>
+		<author>
+			<persName><forename type="first">I</forename><surname>Solaiman</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Z</forename><surname>Talat</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">W</forename><surname>Agnew</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">L</forename><surname>Ahmad</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">D</forename><surname>Baker</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">S</forename><forename type="middle">L</forename><surname>Blodgett</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">C</forename><surname>Chen</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">H</forename><surname>Daum'e</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">J</forename><surname>Dodge</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">E</forename><surname>Evans</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">F</forename><surname>Friedrich</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">U</forename><surname>Gohar</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">S</forename><surname>Hooker</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Y</forename><surname>Jernite</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">A</forename><surname>Luccioni</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">A</forename><surname>Lusoli</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">J</forename><surname>Mickel</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">M</forename><surname>Mitchell</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">J</forename><surname>Newman</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">.</forename><forename type="middle">.</forename><surname>Subramonian</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">A</forename></persName>
+		</author>
+		<idno type="DOI">10.48550/arxiv.2306.05949</idno>
+		<idno>ArXiv, abs/2306.05949</idno>
+		<ptr target="https://doi.org/10.48550/arxiv.2306.05949" />
+		<imprint>
+			<date type="published" when="2023">2023</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Solaiman, I., Talat, Z., Agnew, W., Ahmad, L., Baker, D., Blodgett, S. L., Chen, C., Daum&apos;e, H., Dodge, J., Evans, E., Friedrich, F., Gohar, U., Hooker, S., Jernite, Y., Luccioni, A., Lusoli, A., Mickel, J., Mitchell, M., Newman, J., . . . Subramonian, A. (2023). Evaluating the Social Impact of Generative AI Systems in Systems and Society. ArXiv, abs/2306.05949. https://doi.org/10.48550/arxiv.2306.05949</note>
+</biblStruct>
+
+<biblStruct xml:id="b17">
+	<analytic>
+		<title level="a" type="main">Developing typologies in qualitative research: The use of ideal-type analysis</title>
+		<author>
+			<persName><forename type="first">E</forename><surname>Stapley</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">S</forename><surname>O'keeffe</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">N</forename><surname>Midgley</surname></persName>
+		</author>
+		<idno type="DOI">10.1177/16094069221100633</idno>
+		<ptr target="https://doi.org/10.1177/16094069221100633" />
+	</analytic>
+	<monogr>
+		<title level="j">International Journal of Qualitative Methods</title>
+		<imprint>
+			<biblScope unit="volume">21</biblScope>
+			<date type="published" when="2022">2022</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Stapley, E., O&apos;Keeffe, S., &amp; Midgley, N. (2022). Developing typologies in qualitative research: The use of ideal-type analysis. International Journal of Qualitative Methods, 21. https://doi.org/10.1177/16094069221100633</note>
+</biblStruct>
+
+<biblStruct xml:id="b18">
+	<analytic>
+		<title level="a" type="main">AI and qualitative data analysis: On the vulnerability of thematic analysis and the importance of theorizing</title>
+		<author>
+			<persName><forename type="first">S</forename><surname>Timmermans</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">I</forename><surname>Tavory</surname></persName>
+		</author>
+		<idno type="DOI">10.1177/10778004261470128</idno>
+		<ptr target="https://doi.org/10.1177/10778004261470128" />
+	</analytic>
+	<monogr>
+		<title level="j">Qualitative Inquiry</title>
+		<imprint>
+			<date type="published" when="2026">2026</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Timmermans, S., &amp; Tavory, I. (2026). AI and qualitative data analysis: On the vulnerability of thematic analysis and the importance of theorizing. Qualitative Inquiry. https://doi.org/10.1177/10778004261470128</note>
+</biblStruct>
+
+<biblStruct xml:id="b19">
+	<monogr>
+		<title level="m" type="main">Language Models Don&apos;t Always Say What They Think: Unfaithful Explanations in Chain-of-Thought Prompting</title>
+		<author>
+			<persName><forename type="first">M</forename><surname>Turpin</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">J</forename><surname>Michael</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">E</forename><surname>Perez</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">S</forename><surname>Bowman</surname></persName>
+		</author>
+		<idno type="DOI">10.48550/arxiv.2305.04388</idno>
+		<ptr target="https://doi.org/10.48550/arxiv.2305.04388" />
+		<imprint>
+			<date type="published" when="2023">2023</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Turpin, M., Michael, J., Perez, E., &amp; Bowman, S. (2023). Language Models Don&apos;t Always Say What They Think: Unfaithful Explanations in Chain-of-Thought Prompting. ArXiv. https://doi.org/10.48550/arxiv.2305.04388</note>
+</biblStruct>
+
+<biblStruct xml:id="b20">
+	<analytic>
+		<title level="a" type="main">Struggling With the Black Box: Mapping Bias and Agency in Using Generative Artificial Intelligence in Qualitative Method Development</title>
+		<author>
+			<persName><forename type="first">M</forename><surname>Vigren</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">L</forename><surname>Lozano Paredes</surname></persName>
+		</author>
+		<idno type="DOI">10.1177/10778004261434487</idno>
+		<ptr target="https://doi.org/10.1177/10778004261434487" />
+	</analytic>
+	<monogr>
+		<title level="j">Qualitative Inquiry</title>
+		<imprint>
+			<date type="published" when="2026">2026</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Vigren, M., &amp; Lozano Paredes, L. (2026). Struggling With the Black Box: Mapping Bias and Agency in Using Generative Artificial Intelligence in Qualitative Method Development. Qualitative Inquiry. https://doi.org/10.1177/10778004261434487</note>
+</biblStruct>
+
+<biblStruct xml:id="b21">
+	<analytic>
+		<title level="a" type="main">Rapid techniques in qualitative research: A critical review of the literature</title>
+		<author>
+			<persName><forename type="first">C</forename><surname>Vindrola-Padros</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">G</forename><forename type="middle">A</forename><surname>Johnson</surname></persName>
+		</author>
+		<idno type="DOI">10.1177/1049732320921835</idno>
+		<ptr target="https://doi.org/10.1177/1049732320921835" />
+	</analytic>
+	<monogr>
+		<title level="j">Qualitative Health Research</title>
+		<imprint>
+			<biblScope unit="volume">30</biblScope>
+			<biblScope unit="issue">11</biblScope>
+			<biblScope unit="page" from="1596" to="1604" />
+			<date type="published" when="2020">2020</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Vindrola-Padros, C., &amp; Johnson, G. A. (2020). Rapid techniques in qualitative research: A critical review of the literature. Qualitative Health Research, 30(11), 1596-1604. https://doi.org/10.1177/1049732320921835</note>
+</biblStruct>
+
+<biblStruct xml:id="b22">
+	<analytic>
+		<title level="a" type="main">The Application and Ethical Implication of Generative AI in Mental Health: Systematic Review</title>
+		<author>
+			<persName><forename type="first">X</forename><surname>Wang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">Y</forename><surname>Zhou</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">G</forename><surname>Zhou</surname></persName>
+		</author>
+		<idno type="DOI">10.2196/70610</idno>
+		<ptr target="https://doi.org/10.2196/70610" />
+	</analytic>
+	<monogr>
+		<title level="j">JMIR Mental Health</title>
+		<imprint>
+			<biblScope unit="volume">12</biblScope>
+			<date type="published" when="2024">2024</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Wang, X., Zhou, Y., &amp; Zhou, G. (2024). The Application and Ethical Implication of Generative AI in Mental Health: Systematic Review. JMIR Mental Health, 12. https://doi.org/10.2196/70610</note>
+</biblStruct>
+
+<biblStruct xml:id="b23">
+	<analytic>
+		<title level="a" type="main">Rapid and rigorous qualitative data analysis: The &apos;RADaR&apos; technique for applied research</title>
+		<author>
+			<persName><forename type="first">D</forename><forename type="middle">C</forename><surname>Watkins</surname></persName>
+		</author>
+		<idno type="DOI">10.1177/1609406917712131</idno>
+		<ptr target="https://doi.org/10.1177/1609406917712131" />
+	</analytic>
+	<monogr>
+		<title level="j">International Journal of Qualitative Methods</title>
+		<imprint>
+			<biblScope unit="volume">16</biblScope>
+			<biblScope unit="issue">1</biblScope>
+			<date type="published" when="2017">2017</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Watkins, D. C. (2017). Rapid and rigorous qualitative data analysis: The &apos;RADaR&apos; technique for applied research. International Journal of Qualitative Methods, 16(1). https://doi.org/10.1177/1609406917712131</note>
+</biblStruct>
+
+<biblStruct xml:id="b24">
+	<analytic>
+		<title level="a" type="main">Reflexis: Supporting reflexivity and rigor in collaborative qualitative analysis through design for deliberation</title>
+		<author>
+			<persName><forename type="first">R</forename><surname>Ye</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">O</forename><surname>Huang</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">P</forename><forename type="middle">Y K</forename><surname>Lee</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">M</forename><surname>Liut</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">C</forename><surname>Nobre</surname></persName>
+		</author>
+		<author>
+			<persName><forename type="first">H.-K</forename><surname>Kong</surname></persName>
+		</author>
+		<idno type="DOI">10.1145/3772318.3791275</idno>
+		<ptr target="https://doi.org/10.1145/3772318.3791275" />
+	</analytic>
+	<monogr>
+		<title level="m">Proceedings of the 2026 CHI Conference on Human Factors in Computing Systems (CHI &apos;26)</title>
+		<meeting>the 2026 CHI Conference on Human Factors in Computing Systems (CHI &apos;26)</meeting>
+		<imprint>
+			<publisher>ACM</publisher>
+			<date type="published" when="2026">2026</date>
+			<biblScope unit="page" from="1" to="31" />
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Ye, R., Huang, O., Lee, P. Y. K., Liut, M., Nobre, C., &amp; Kong, H.-K. (2026). Reflexis: Supporting reflexivity and rigor in collaborative qualitative analysis through design for deliberation. In Proceedings of the 2026 CHI Conference on Human Factors in Computing Systems (CHI &apos;26), 1-31. ACM. https://doi.org/10.1145/3772318.3791275</note>
+</biblStruct>
+
+				</listBibl>
+			</div>
+		</back>
+	</text>
+</TEI>

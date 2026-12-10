@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from forrt_notify.models.db import (
     Base,
     Document,
+    DocumentArtifact,
     DocumentRelatedDoi,
     FindingRow,
     Notification,
@@ -17,8 +18,14 @@ from forrt_notify.models.db import (
     make_engine,
     make_session_factory,
 )
-from forrt_notify.models.repositories import DocumentRepo, PipelineRunRepo, SyncStateRepo
-from forrt_notify.models.schemas import SourceDocument, WorkType
+from forrt_notify.models.repositories import (
+    ArtifactRepo,
+    DocumentRepo,
+    PipelineRunRepo,
+    ReferenceRepo,
+    SyncStateRepo,
+)
+from forrt_notify.models.schemas import ExtractedReference, SourceDocument, WorkType
 
 
 @pytest.fixture
@@ -251,5 +258,108 @@ def test_deleting_notification_cascades_findings(session: Session):
 
 def test_sent_family_requires_existing_notification(session: Session):
     session.add(SentFamily(work_family_id="abc12", notification_id=999))
+    with pytest.raises(IntegrityError):
+        session.flush()
+
+
+def test_pending_for_parse_filters_and_orders_by_id(session: Session):
+    repo = DocumentRepo(session)
+    a, _ = repo.upsert(_doc(source_id="a", work_family_id="a"))
+    no_file, _ = repo.upsert(_doc(source_id="b", work_family_id="b", file_url=None))
+    parsed, _ = repo.upsert(_doc(source_id="c", work_family_id="c"))
+    d, _ = repo.upsert(_doc(source_id="d", work_family_id="d"))
+    repo.set_status(parsed, "parsed")
+
+    assert [i for i, _ in repo.pending_for_parse(10)] == [a, d]
+    assert [i for i, _ in repo.pending_for_parse(1)] == [a]
+    assert repo.pending_for_parse(10)[0][1].source_id == "a"
+    assert [i for i, _ in repo.without_file(10)] == [no_file]
+
+
+def test_pending_for_parse_excludes_mime_types_but_keeps_unknown_mime(session: Session):
+    repo = DocumentRepo(session)
+    docx, _ = repo.upsert(_doc(source_id="a", work_family_id="a", file_mime="application/msword"))
+    pdf, _ = repo.upsert(_doc(source_id="b", work_family_id="b", file_mime="application/pdf"))
+    unknown, _ = repo.upsert(_doc(source_id="c", work_family_id="c", file_mime=None))
+    excluded = {"application/msword"}
+
+    assert [i for i, _ in repo.pending_for_parse(10, excluded)] == [pdf, unknown]
+    assert [i for i, _ in repo.pending_for_parse(1, excluded)] == [pdf]
+    assert [i for i, _ in repo.pending_for_parse(10)] == [docx, pdf, unknown]
+    assert repo.count_pending_with_mime(excluded) == 1
+
+
+def test_pending_for_parse_include_unsupported(session: Session):
+    repo = DocumentRepo(session)
+    a, _ = repo.upsert(_doc(source_id="a", work_family_id="a"))
+    u, _ = repo.upsert(_doc(source_id="b", work_family_id="b"))
+    c, _ = repo.upsert(_doc(source_id="c", work_family_id="c"))
+    repo.set_status(u, "unsupported")
+    repo.set_status(c, "skipped")
+
+    assert [i for i, _ in repo.pending_for_parse(10)] == [a]
+    assert [i for i, _ in repo.pending_for_parse(10, include_unsupported=True)] == [a, u]
+
+
+def test_set_status_round_trip(session: Session):
+    repo = DocumentRepo(session)
+    doc_id, _ = repo.upsert(_doc())
+    repo.set_status(doc_id, "parsed")
+    assert session.get(Document, doc_id).status == "parsed"
+
+
+def test_set_status_unknown_document_raises(session: Session):
+    with pytest.raises(LookupError):
+        DocumentRepo(session).set_status(999, "parsed")
+
+
+def test_artifact_record_upserts_on_document_and_sha(session: Session):
+    doc_id, _ = DocumentRepo(session).upsert(_doc())
+    repo = ArtifactRepo(session)
+    repo.record(doc_id, "a" * 64, "tei/one.xml", datetime(2026, 10, 1, tzinfo=UTC))
+    repo.record(doc_id, "a" * 64, "tei/two.xml", datetime(2026, 10, 2, tzinfo=UTC))
+    repo.record(doc_id, "b" * 64, "tei/three.xml", datetime(2026, 10, 3, tzinfo=UTC))
+    rows = session.scalars(select(DocumentArtifact).order_by(DocumentArtifact.id)).all()
+    assert [(r.file_sha256, r.tei_ref) for r in rows] == [
+        ("a" * 64, "tei/two.xml"),
+        ("b" * 64, "tei/three.xml"),
+    ]
+    assert rows[0].parsed_at == datetime(2026, 10, 2, tzinfo=UTC)
+
+
+def _ref(i: int, **kw) -> ExtractedReference:
+    return ExtractedReference(ref_index=i, raw_citation=f"cite {i}", **kw)
+
+
+def test_reference_replace_keeps_only_latest_set(session: Session):
+    doc_id, _ = DocumentRepo(session).upsert(_doc())
+    repo = ReferenceRepo(session)
+    repo.replace(doc_id, [_ref(0), _ref(1)])
+    repo.replace(doc_id, [_ref(1, doi="10.1/z", doi_source="grobid", match_distance=0.25)])
+    assert repo.list_for_document(doc_id) == [
+        _ref(1, doi="10.1/z", doi_source="grobid", match_distance=0.25)
+    ]
+
+
+def test_reference_list_orders_by_ref_index_and_scopes_to_document(session: Session):
+    docs = DocumentRepo(session)
+    one, _ = docs.upsert(_doc(source_id="a", work_family_id="a"))
+    two, _ = docs.upsert(_doc(source_id="b", work_family_id="b"))
+    repo = ReferenceRepo(session)
+    repo.replace(one, [_ref(2), _ref(0), _ref(1)])
+    repo.replace(two, [_ref(0)])
+    repo.replace(two, [])
+    assert [r.ref_index for r in repo.list_for_document(one)] == [0, 1, 2]
+    assert repo.list_for_document(two) == []
+
+
+def test_duplicate_reference_index_is_rejected(session: Session):
+    doc_id, _ = DocumentRepo(session).upsert(_doc())
+    session.add_all(
+        [
+            Reference(document_id=doc_id, ref_index=0, raw_citation="x"),
+            Reference(document_id=doc_id, ref_index=0, raw_citation="y"),
+        ]
+    )
     with pytest.raises(IntegrityError):
         session.flush()

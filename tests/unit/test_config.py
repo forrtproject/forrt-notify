@@ -89,3 +89,12 @@ def test_env_file_path_from_env(tmp_path, monkeypatch):
     other.write_text("OSF__PAGE_SIZE=9\n")
     monkeypatch.setenv("FORRT_NOTIFY_ENV_FILE", str(other))
     assert load_settings(tmp_path / "missing.toml").osf.page_size == 9
+
+
+def test_parsing_defaults(tmp_path):
+    assert load_settings(tmp_path / "missing.toml").parsing.min_pdf_words == 1000
+
+
+def test_parsing_env_override(tmp_path, monkeypatch):
+    monkeypatch.setenv("PARSING__MAX_FILE_MB", "7")
+    assert load_settings(tmp_path / "missing.toml").parsing.max_file_mb == 7

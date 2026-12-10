@@ -3,7 +3,13 @@ import pytest
 import respx
 
 from forrt_notify import __version__
-from forrt_notify.http import MAX_BACKOFF_SECONDS, TransientHTTPError, build_client, get_json
+from forrt_notify.http import (
+    MAX_BACKOFF_SECONDS,
+    TransientHTTPError,
+    build_client,
+    get_json,
+    request_with_retry,
+)
 
 URL = "https://api.example.org/x"
 
@@ -98,3 +104,37 @@ def test_retry_after_is_capped_at_max_backoff():
     with httpx.Client() as client:
         get_json(client, URL, sleep=sleeps.append)
     assert sleeps == [MAX_BACKOFF_SECONDS]
+
+
+@respx.mock
+def test_request_with_retry_retries_503_then_ok():
+    respx.get(URL).mock(side_effect=[httpx.Response(503), httpx.Response(200, text="hi")])
+    sleeps: list[float] = []
+    with httpx.Client() as client:
+        r = request_with_retry(client, "GET", URL, sleep=sleeps.append)
+    assert r.status_code == 200
+    assert len(sleeps) == 1
+
+
+@respx.mock
+def test_request_with_retry_returns_404_without_raising():
+    route = respx.get(URL).mock(return_value=httpx.Response(404))
+    with httpx.Client() as client:
+        assert request_with_retry(client, "GET", URL, sleep=lambda s: None).status_code == 404
+    assert route.call_count == 1
+
+
+@respx.mock
+def test_request_with_retry_custom_retry_statuses():
+    route = respx.get(URL).mock(return_value=httpx.Response(500))
+    with httpx.Client() as client:
+        r = request_with_retry(client, "GET", URL, retry_statuses={503}, sleep=lambda s: None)
+    assert r.status_code == 500
+    assert route.call_count == 1
+
+
+@respx.mock
+def test_request_with_retry_raises_when_exhausted():
+    respx.get(URL).mock(return_value=httpx.Response(503))
+    with httpx.Client() as client, pytest.raises(TransientHTTPError):
+        request_with_retry(client, "GET", URL, max_attempts=2, sleep=lambda s: None)
