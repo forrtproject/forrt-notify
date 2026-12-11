@@ -5,11 +5,18 @@ from pathlib import Path
 import httpx
 import pytest
 import respx
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, func, select
 from sqlalchemy.pool import StaticPool
 
-from forrt_notify.http import build_client
-from forrt_notify.models.db import Base, Document, PipelineRun, Reference, make_session_factory
+from forrt_notify.http import TransientHTTPError, build_client
+from forrt_notify.models.db import (
+    Base,
+    Document,
+    PipelineRun,
+    Reference,
+    RunActivity,
+    make_session_factory,
+)
 from forrt_notify.models.repositories import (
     ArtifactRepo,
     DocumentRepo,
@@ -348,3 +355,120 @@ def test_enrich_only_runs_named_documents(session_factory, cache):
     with session_factory() as s:
         assert s.get(Document, first).status == "parsed"
         assert s.get(Document, second).status == "enriched"
+
+
+def test_enrich_reports_each_reference_and_clears_row_on_finish(session_factory, cache, reports):
+    doc_id = seed_parsed(session_factory, cache)
+    with respx.mock(assert_all_called=False) as router, build_client() as client:
+        empty_searches(router)
+        transform_route(router)
+        enrich(session_factory, cache, client)
+    assert {step for step, _ in reports} == {"looking_up"}
+    first = reports[0][1]
+    assert first["document_id"] == doc_id
+    assert first["detail"].startswith("Reference 1 of 25: ")
+    assert (first["position"], first["total"]) == (1, 1)
+    assert len(reports) == 25
+    with session_factory() as s:
+        assert s.scalar(select(func.count()).select_from(RunActivity)) == 0
+
+
+def test_failure_message_is_redacted_before_storage(session_factory, cache):
+    doc_id = seed_parsed(session_factory, cache)
+
+    class Leaky:
+        name = "leaky"
+
+        def find_doi(self, query):
+            raise RuntimeError("GET https://x.org/w?api_key=SECRET failed for me@lab.org")
+
+    with respx.mock(assert_all_called=False), build_client() as client:
+        fetcher = CitationFetcher(
+            client, url_template=TRANSFORM, style="apa", delay_seconds=0, **NO_SLEEP
+        )
+        run_enrich(
+            session_factory,
+            lookups=[Leaky()],
+            citations=fetcher,
+            cache=cache,
+            limit=10,
+            max_seconds=None,
+            run_id="r3",
+        )
+    with session_factory() as s:
+        message = ErrorRepo(s).get(doc_id).message
+    assert message == "GET https://x.org/w?api_key=*** failed for ***"
+
+
+def test_lookup_stop_keeps_a_redacted_detail_in_run_meta(session_factory, cache):
+    seed_parsed(session_factory, cache)
+
+    class Quota:
+        name = "quota"
+
+        def find_doi(self, query):
+            raise TransientHTTPError("https://x.org/w?api_key=SECRET asked to retry after 3600s")
+
+    with respx.mock(assert_all_called=False), build_client() as client:
+        fetcher = CitationFetcher(
+            client, url_template=TRANSFORM, style="apa", delay_seconds=0, **NO_SLEEP
+        )
+        run_enrich(
+            session_factory,
+            lookups=[Quota()],
+            citations=fetcher,
+            cache=cache,
+            limit=10,
+            max_seconds=None,
+            run_id="r4",
+        )
+    with session_factory() as s:
+        meta = s.scalar(select(PipelineRun).where(PipelineRun.stage == "enrich")).meta_json
+    assert meta["stop_reason"] == "lookup_unavailable"
+    assert meta["stop_detail"] == "https://x.org/w?api_key=*** asked to retry after 3600s"
+
+
+def test_unexpected_error_logs_one_traceback_and_transient_none(session_factory, cache, capsys):
+    from forrt_notify.logging import configure_logging
+
+    configure_logging(json=True)
+    seed_parsed(session_factory, cache, i=1)
+
+    class Boom:
+        name = "boom"
+
+        def find_doi(self, query):
+            raise RuntimeError("boom")
+
+    with respx.mock(assert_all_called=False), build_client() as client:
+        fetcher = CitationFetcher(
+            client, url_template=TRANSFORM, style="apa", delay_seconds=0, **NO_SLEEP
+        )
+        run_enrich(
+            session_factory,
+            lookups=[Boom()],
+            citations=fetcher,
+            cache=cache,
+            limit=10,
+            max_seconds=None,
+            run_id="r3",
+        )
+    lines = [json.loads(line) for line in capsys.readouterr().err.splitlines() if line]
+    failures = [r for r in lines if r["event"] == "enrich_failed"]
+    assert len(failures) == 1
+    assert "Traceback" in failures[0]["exception"]
+
+
+def test_transient_error_logs_no_traceback(session_factory, cache, capsys):
+    from forrt_notify.logging import configure_logging
+
+    configure_logging(json=True)
+    seed_parsed(session_factory, cache)
+    with respx.mock(assert_all_called=False) as router, build_client() as client:
+        router.get(CROSSREF).mock(return_value=httpx.Response(503))
+        router.get(OPENALEX).mock(return_value=httpx.Response(503))
+        transform_route(router)
+        enrich(session_factory, cache, client)
+    err = capsys.readouterr().err
+    assert "enrich_transient_error" in err
+    assert "Traceback" not in err

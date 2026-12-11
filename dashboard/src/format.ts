@@ -40,3 +40,14 @@ export function formatExpiry(iso: string | null, now: Date = new Date()): string
   if (days <= 0) return "Expires today";
   return `Expires in ${days} ${days === 1 ? "day" : "days"}`;
 }
+
+export function formatAge(iso: string | null, now: Date = new Date()): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  const seconds = Math.max(0, Math.floor((now.getTime() - d.getTime()) / 1000));
+  if (seconds < 60) return `${seconds} s ago`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)} h ago`;
+  return `${Math.floor(seconds / 86400)} d ago`;
+}

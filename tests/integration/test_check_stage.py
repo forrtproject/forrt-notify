@@ -4,7 +4,7 @@ from pathlib import Path
 import httpx
 import pytest
 import respx
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, func, select
 from sqlalchemy.pool import StaticPool
 
 from forrt_notify.checks.flora_data import FloraCsvCache, FloraDataUnavailable, load_flora_csv
@@ -19,6 +19,7 @@ from forrt_notify.models.db import (
     FindingRow,
     PipelineRun,
     Reference,
+    RunActivity,
     make_session_factory,
 )
 from forrt_notify.models.repositories import DocumentRepo, ErrorRepo, FindingRepo, ReferenceRepo
@@ -323,3 +324,21 @@ def test_check_only_runs_named_documents(session_factory):
     assert result.checked == 1
     assert status(session_factory, first) == "enriched"
     assert status(session_factory, second) == "checked"
+
+
+def test_check_reports_module_names_and_clears_row_on_finish(session_factory, reports):
+    doc_id = seed(session_factory, 1, [None, KIDD])
+    run(session_factory)
+    assert reports == [
+        (
+            "checking",
+            {
+                "document_id": doc_id,
+                "detail": "flora_replications",
+                "position": 1,
+                "total": 1,
+            },
+        )
+    ]
+    with session_factory() as s:
+        assert s.scalar(select(func.count()).select_from(RunActivity)) == 0

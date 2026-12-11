@@ -326,3 +326,21 @@ test("progress shows how many papers are enriched and completed", async () => {
   expect(within(progress).getByText("5")).toBeInTheDocument();
   expect(progress).toHaveTextContent("4 notified · 1 nothing to send");
 });
+
+test("Now running and Last runs come from the summary, above Progress", async () => {
+  await renderApp({
+    summary: summary({
+      running: { stage: "parse", started_at: new Date().toISOString(), step: "downloading", detail: null, position: 1, total: 4, updated_at: new Date().toISOString(), paper: null },
+      last_runs: [{ stage: "ingest", finished_at: new Date().toISOString(), items_processed: 3, errors_count: 0, stopped_early: false, stop_reason: null, title: null, hint: null, detail: null }],
+    }),
+  });
+  const now = screen.getByRole("region", { name: /Now running: Parse/ });
+  const progress = screen.getByRole("region", { name: "Progress" });
+  expect(now.compareDocumentPosition(progress) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByRole("region", { name: "Last runs" })).toHaveTextContent("Ingest");
+});
+
+test("without a running stage the page says nothing is running", async () => {
+  await renderApp({ summary: summary({ running: null }) });
+  expect(screen.getByText("Nothing running")).toBeInTheDocument();
+});

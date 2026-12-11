@@ -11,6 +11,29 @@ export interface Progress {
   completed: number;
 }
 
+export interface Running {
+  stage: string | null;
+  started_at: string;
+  step: string | null;
+  detail: string | null;
+  position: number | null;
+  total: number | null;
+  updated_at: string | null;
+  paper: { source_id: string; title: string; doi: string | null } | null;
+}
+
+export interface LastRun {
+  stage: string;
+  finished_at: string;
+  items_processed: number;
+  errors_count: number;
+  stopped_early: boolean;
+  stop_reason: string | null;
+  title: string | null;
+  hint: string | null;
+  detail: string | null;
+}
+
 export interface Summary {
   database: string;
   documents: Record<string, number>;
@@ -20,6 +43,8 @@ export interface Summary {
   review: { pending: number; next_expiry: string | null };
   lease: Lease | null;
   actions: boolean;
+  running?: Running | null;
+  last_runs?: LastRun[];
 }
 
 export interface PaperError {
@@ -28,6 +53,9 @@ export interface PaperError {
   attempts: number;
   last_at: string;
   kind: "failed" | "skipped" | "parked";
+  message?: string | null;
+  title?: string;
+  hint?: string | null;
 }
 
 export interface Paper {

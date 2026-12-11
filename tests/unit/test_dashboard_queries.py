@@ -13,6 +13,7 @@ from forrt_notify.models.db import (
     FindingRow,
     PipelineRun,
     Reference,
+    RunActivity,
     database_label,
     make_engine,
     make_readonly_engine,
@@ -20,6 +21,7 @@ from forrt_notify.models.db import (
 from forrt_notify.models.queries import (
     LeaseInfo,
     active_lease,
+    current_activity,
     document_counts,
     papers_page,
     problem_counts,
@@ -313,3 +315,85 @@ def test_progress_counts_enriched_and_completed(seed: Session, ro: Session) -> N
     assert progress.notified == 1
     assert progress.nothing_to_send == 2
     assert progress.completed == 3
+
+
+def _lease_row() -> PipelineRun:
+    return PipelineRun(
+        stage="lease",
+        started_at=NOW - timedelta(minutes=5),
+        meta_json={"holder": "me", "expires_at": (NOW + timedelta(hours=1)).isoformat()},
+    )
+
+
+def _run(stage: str, minutes_ago: int, *, finished: bool = False) -> PipelineRun:
+    return PipelineRun(
+        stage=stage,
+        started_at=NOW - timedelta(minutes=minutes_ago),
+        finished_at=NOW if finished else None,
+        meta_json={},
+    )
+
+
+def test_current_activity_none_without_lease(seed: Session, ro: Session) -> None:
+    seed.add(_run("parse", 1))
+    seed.commit()
+    assert current_activity(ro, NOW) is None
+
+
+def test_current_activity_between_stages_has_no_stage(seed: Session, ro: Session) -> None:
+    seed.add_all([_lease_row(), _run("parse", 1, finished=True)])
+    seed.commit()
+    found = current_activity(ro, NOW)
+    assert found is not None and found.stage is None
+
+
+def test_current_activity_picks_latest_unfinished_non_lease_run(seed: Session, ro: Session) -> None:
+    doc = _doc(1, "parsed")
+    older, newer = _run("parse", 4), _run("check", 1)
+    seed.add_all([_lease_row(), doc, older, newer])
+    seed.flush()
+    seed.add_all(
+        [
+            RunActivity(run_pk=older.id, step="extracting", updated_at=NOW),
+            RunActivity(
+                run_pk=newer.id,
+                document_id=doc.id,
+                step="checking",
+                detail="flora",
+                position=2,
+                total=5,
+                updated_at=NOW,
+            ),
+        ]
+    )
+    seed.commit()
+    found = current_activity(ro, NOW)
+    assert found is not None
+    assert (found.stage, found.step, found.detail, found.position, found.total) == (
+        "check",
+        "checking",
+        "flora",
+        2,
+        5,
+    )
+    assert found.paper is not None and found.paper.source_id == "osf:1"
+
+
+def test_current_activity_before_first_report_has_null_step(seed: Session, ro: Session) -> None:
+    seed.add_all([_lease_row(), _run("gate", 1)])
+    seed.commit()
+    found = current_activity(ro, NOW)
+    assert found is not None and found.stage == "gate"
+    assert (found.step, found.detail, found.updated_at, found.paper) == (None, None, None, None)
+
+
+def test_current_activity_ignores_unfinished_runs_older_than_the_lease(
+    seed: Session, ro: Session
+) -> None:
+    seed.add_all([_lease_row(), _run("enrich", 2 * 24 * 60)])
+    seed.commit()
+    found = current_activity(ro, NOW)
+    assert found is not None
+    assert found.stage is None
+    assert found.started_at == NOW - timedelta(minutes=5)
+    assert (found.step, found.paper) == (None, None)

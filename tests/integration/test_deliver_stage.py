@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 import structlog.testing
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, func, select
 from sqlalchemy.pool import StaticPool
 
 from forrt_notify.config import GatingSettings, NotificationSettings
@@ -12,10 +12,12 @@ from forrt_notify.delivery.sinks import DryRunSink, JsonFileSink
 from forrt_notify.models.db import (
     Base,
     Document,
+    DocumentError,
     FindingRow,
     Notification,
     NotificationFinding,
     PipelineRun,
+    RunActivity,
     make_session_factory,
 )
 from forrt_notify.models.repositories import (
@@ -412,3 +414,38 @@ def test_suppressed_delivery_clears_problem(sf):
     del first
     deliver(sf, RecordingSink())
     assert problem(sf, later) is None
+
+
+def test_deliver_reports_each_document_and_clears_row_on_finish(sf, reports):
+    doc_id = seed(sf, 1, ("auto_pass", "approved"))
+    deliver(sf, DryRunSink())
+    assert reports == [
+        (
+            "delivering",
+            {"document_id": doc_id, "detail": "2 findings", "position": 1, "total": 1},
+        )
+    ]
+    with sf() as s:
+        assert s.scalar(select(func.count()).select_from(RunActivity)) == 0
+
+
+def test_deliver_stores_no_exception_text(sf):
+    seed(sf, 1)
+    secret = "https://x.example/send?to=jane%40uni.edu&secret=abc"
+
+    def fail(payload):
+        raise ValueError(secret)
+
+    def abort(payload):
+        raise DeliveryAborted(secret)
+
+    deliver(sf, RecordingSink(fail))
+    deliver(sf, RecordingSink(abort))
+    with sf() as session:
+        errors = session.execute(select(DocumentError.message, DocumentError.reason)).all()
+        metas = [run.meta_json for run in session.scalars(select(PipelineRun))]
+    assert errors == [(None, "ValueError")]
+    dump = repr(errors) + repr(metas)
+    assert "uni.edu" not in dump
+    assert "abc" not in dump
+    assert any(meta.get("stop_detail") == "DeliveryAborted" for meta in metas)

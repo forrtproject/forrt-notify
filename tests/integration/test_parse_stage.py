@@ -21,6 +21,7 @@ from forrt_notify.models.db import (
     DocumentArtifact,
     PipelineRun,
     Reference,
+    RunActivity,
     make_engine,
     make_session_factory,
 )
@@ -640,3 +641,26 @@ def test_recording_failure_does_not_change_control_flow(session_factory, tmp_pat
     assert result.skipped == {"no_file": 1}
     assert status_of(session_factory, doc_id) == "skipped"
     assert error_of(session_factory, doc_id) is None
+
+
+def test_parse_reports_pdf_substeps_and_clears_row(session_factory, tmp_path, reports):
+    (doc_id,) = seed(session_factory, make_doc(1))
+    with respx.mock(assert_all_called=False) as router:
+        serve(router, 1)
+        router.post(PROCESS).mock(return_value=httpx.Response(200, text=TEI))
+        parse(session_factory, tmp_path)
+    assert [step for step, _ in reports] == ["downloading", "extracting", "saving_references"]
+    assert {kw["document_id"] for _, kw in reports} == {doc_id}
+    assert {(kw["position"], kw["total"]) for _, kw in reports} == {(1, 1)}
+    assert reports[1][1]["detail"] == "GROBID"
+    assert reports[2][1]["detail"] == "25 references"
+    with session_factory() as s:
+        assert s.scalar(select(func.count()).select_from(RunActivity)) == 0
+
+
+def test_parse_reports_jats_extractor(session_factory, tmp_path, reports):
+    seed(session_factory, make_doc(1))
+    with respx.mock(assert_all_called=False) as router:
+        serve(router, 1, JATS)
+        parse(session_factory, tmp_path)
+    assert dict(reports)["extracting"]["detail"] == "JATS"

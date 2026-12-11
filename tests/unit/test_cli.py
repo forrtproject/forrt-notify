@@ -98,3 +98,9 @@ def test_unknown_source_for_ingest_exits_2_before_leasing(monkeypatch):
     monkeypatch.setattr("forrt_notify.cli._leased", boom)
     result = CliRunner().invoke(app, ["run", "--stage", "ingest", "--source", "nope"])
     assert result.exit_code == 2
+
+
+def test_root_app_hides_locals_in_pretty_exceptions():
+    from forrt_notify.cli import app
+
+    assert app.pretty_exceptions_show_locals is False

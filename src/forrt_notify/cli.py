@@ -13,7 +13,7 @@ from forrt_notify.parsing import Skip
 if TYPE_CHECKING:
     import subprocess
 
-app = typer.Typer(name="forrt-notify", no_args_is_help=True)
+app = typer.Typer(name="forrt-notify", no_args_is_help=True, pretty_exceptions_show_locals=False)
 
 
 def _version_callback(value: bool) -> None:
@@ -31,7 +31,9 @@ def main(
     pass
 
 
-db_app = typer.Typer(help="Database commands.", no_args_is_help=True)
+db_app = typer.Typer(
+    help="Database commands.", no_args_is_help=True, pretty_exceptions_show_locals=False
+)
 app.add_typer(db_app, name="db")
 
 
@@ -621,7 +623,9 @@ def check_one_command(
     typer.echo(json.dumps(result.to_json(), indent=2, default=str))
 
 
-review_app = typer.Typer(help="Review queue commands.", no_args_is_help=True)
+review_app = typer.Typer(
+    help="Review queue commands.", no_args_is_help=True, pretty_exceptions_show_locals=False
+)
 app.add_typer(review_app, name="review")
 
 _STATUS_ALIASES = {"pending": "pending_review"}
@@ -771,7 +775,8 @@ def dashboard_command(
     from forrt_notify.config import load_settings
     from forrt_notify.models.db import database_label, make_engine, make_readonly_engine
 
-    url = load_settings().database_url
+    settings = load_settings()
+    url = settings.database_url
     try:
         engine = make_readonly_engine(url)
     except (FileNotFoundError, ValueError) as exc:
@@ -803,6 +808,7 @@ def dashboard_command(
         allowed_hosts=list(_LOCAL_ALLOWED_HOSTS) if local else None,
         write_engine=make_engine(url) if actions else None,
         launcher=_launch_cli if actions else None,
+        max_file_mb=settings.parsing.max_file_mb,
     )
     shown = f"[{host}]" if ":" in host else host
     typer.echo(f"Dashboard: http://{shown}:{port}")

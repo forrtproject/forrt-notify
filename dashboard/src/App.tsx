@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { getPapers, getReview, getSummary } from "./api";
+import { LastRuns } from "./components/LastRuns";
+import { NowRunning } from "./components/NowRunning";
 import { Problems } from "./components/Problems";
 import { PaperList } from "./components/PaperList";
 import { Progress } from "./components/Progress";
@@ -59,6 +61,8 @@ export function App() {
         </div>
         {data && (
           <>
+            <NowRunning running={data.running} />
+            <LastRuns runs={data.last_runs} />
             <Progress progress={data.progress} total={Object.values(data.documents).reduce((a, b) => a + b, 0)} />
             <Stages documents={data.documents} problemsByStatus={data.problems_by_status} selected={selected} onSelect={select} />
             <section className="card" aria-labelledby="papers-h">

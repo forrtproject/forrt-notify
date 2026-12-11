@@ -102,8 +102,27 @@ main { flex: 1 0 auto; outline: none; }
 .data-table tbody th { font-weight: 500; }
 .data-table .title-cell { min-width: 240px; max-width: 480px; }
 .data-table .problem-cell { color: var(--color-error); min-width: 200px; }
+.data-table .problem-cell.is-skipped, .data-table .problem-cell.is-parked { color: var(--color-callout-accent); }
 .data-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .list-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-3); font-size: var(--text-sm); }
+
+/* live activity */
+.now-running { border-left: var(--border-width-emphasis) solid var(--color-primary); }
+.now-paper { font-family: var(--font-display); overflow-wrap: anywhere; }
+.now-step { overflow-wrap: anywhere; }
+.now-stale { display: flex; align-items: center; gap: var(--spacing-2); font-size: var(--text-sm); font-weight: 600; color: var(--color-callout-accent); }
+.last-runs { list-style: none; display: grid; gap: var(--spacing-2); }
+.last-run { display: grid; gap: var(--spacing-1); padding-bottom: var(--spacing-2); border-bottom: 1px solid var(--color-border-light); }
+.last-run:last-child { border-bottom: 0; padding-bottom: 0; }
+.last-run-row { display: flex; flex-wrap: wrap; gap: var(--spacing-1) var(--spacing-4); font-size: var(--text-base); }
+.last-run-row strong { min-width: 5rem; }
+.last-run-warn { display: flex; gap: var(--spacing-2); font-size: var(--text-base); color: var(--color-callout-accent); }
+.last-run-warn svg { margin-top: 2px; }
+.problem-hint, .problem-meta { display: block; font-size: var(--text-sm); color: var(--color-text-muted); }
+.problem-detail { margin-top: var(--spacing-1); font-size: var(--text-sm); color: var(--color-text-secondary); }
+.problem-detail summary { cursor: pointer; }
+.problem-detail dt { font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: var(--tracking-wider); color: var(--color-text-muted); }
+.problem-detail dd { overflow-wrap: anywhere; }
 
 /* buttons */
 .btn { min-height: 44px; padding: 0 16px; font-size: var(--text-base); font-weight: 600; color: var(--color-primary); background: var(--color-surface-raised); border: 1px solid var(--color-primary-border); border-radius: var(--radius-md); transition: background var(--transition-fast); }

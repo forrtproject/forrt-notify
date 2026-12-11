@@ -18,6 +18,7 @@ from forrt_notify.models.db import (
     NotificationFinding,
     PipelineRun,
     Reference,
+    RunActivity,
     SentFamily,
     SyncState,
 )
@@ -30,6 +31,7 @@ from forrt_notify.models.schemas import (
     SourceDocument,
     WorkType,
 )
+from forrt_notify.redact import redact
 
 
 def _id_filter(document_ids: Collection[int] | None) -> ColumnElement[bool]:
@@ -203,7 +205,15 @@ class ErrorRepo:
     def __init__(self, session: Session) -> None:
         self._session = session
 
-    def record(self, document_id: int, stage: str, reason: str, now: datetime) -> None:
+    def record(
+        self,
+        document_id: int,
+        stage: str,
+        reason: str,
+        now: datetime,
+        message: str | None = None,
+    ) -> None:
+        message = None if message is None else redact(message)
         row = self._session.get(DocumentError, document_id)
         if row is None:
             self._session.add(
@@ -213,6 +223,7 @@ class ErrorRepo:
                     reason=reason[:64],
                     attempts=1,
                     last_at=now,
+                    message=message,
                 )
             )
         else:
@@ -220,6 +231,7 @@ class ErrorRepo:
             row.stage = stage
             row.reason = reason[:64]
             row.last_at = now
+            row.message = message
         self._session.flush()
 
     def clear(self, document_id: int) -> None:
@@ -556,4 +568,5 @@ class PipelineRunRepo:
         row.items_processed = items_processed
         row.errors_count = errors_count
         row.meta_json = {**row.meta_json, **meta}
+        self._session.execute(delete(RunActivity).where(RunActivity.run_pk == run_pk))
         self._session.flush()

@@ -348,6 +348,7 @@ def prepare_file(
     *,
     soffice_bin: str | None,
     sleep: Callable[[float], None] = time.sleep,
+    on_convert: Callable[[], None] | None = None,
 ) -> PreparedFile | Skip:
     workdir.mkdir(parents=True, exist_ok=True)
     downloaded = workdir / "download.bin"
@@ -362,7 +363,7 @@ def prepare_file(
         )
     except DownloadSkipped as skipped:
         return Skip(skipped.reason)
-    return _finish_prepare(downloaded, sha, workdir, settings, soffice_bin)
+    return _finish_prepare(downloaded, sha, workdir, settings, soffice_bin, on_convert)
 
 
 def prepare_local_file(
@@ -390,6 +391,7 @@ def _finish_prepare(
     workdir: Path,
     settings: ParsingSettings,
     soffice_bin: str | None,
+    on_convert: Callable[[], None] | None = None,
 ) -> PreparedFile | Skip:
     with downloaded.open("rb") as fh:
         kind = sniff_kind(fh.read(16), downloaded)
@@ -409,6 +411,8 @@ def _finish_prepare(
             return Skip("conversion_unavailable")
         office_path = downloaded.with_name("file" + _office_extension(downloaded))
         downloaded.replace(office_path)
+        if on_convert is not None:
+            on_convert()
         converted = convert_office_to_pdf(
             office_path,
             workdir,

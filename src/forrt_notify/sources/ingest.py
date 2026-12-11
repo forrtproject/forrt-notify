@@ -7,9 +7,10 @@ from typing import Any
 import structlog
 from sqlalchemy.orm import Session, sessionmaker
 
-from forrt_notify.logging import get_logger
+from forrt_notify.logging import get_logger, log_failure
 from forrt_notify.models.repositories import DocumentRepo, PipelineRunRepo, SyncStateRepo
 from forrt_notify.models.schemas import SourceDocument
+from forrt_notify.pipeline.activity import ActivityReporter
 from forrt_notify.sources.base import SourceAdapter
 
 STAGE = "ingest"
@@ -77,6 +78,7 @@ def _run_ingest(
     with session_factory.begin() as session:
         run_pk = PipelineRunRepo(session).start(stage=STAGE, source=adapter.name, run_id=run_id)
         cursor = _read_cursor(SyncStateRepo(session).get(adapter.name), start_date)
+    reporter = ActivityReporter(session_factory, run_pk)
 
     def finish(items: int, errors: int, meta: dict[str, Any]) -> None:
         with session_factory.begin() as session:
@@ -89,6 +91,7 @@ def _run_ingest(
     in_flight = False
     last_cursor: datetime | None = None
     try:
+        reporter.report("fetching", detail=f"{adapter.name} since {cursor.date().isoformat()}")
         docs = sorted(adapter.fetch_since(cursor, limit=limit), key=_doc_cursor)
         fetched = len(docs)
         failed = False
@@ -102,7 +105,7 @@ def _run_ingest(
                 break
             try:
                 with session_factory.begin() as session:
-                    _, was_created = DocumentRepo(session).upsert(doc)
+                    document_id, was_created = DocumentRepo(session).upsert(doc)
                     # Cursor freezes after a failure so the next run re-fetches the failed doc.
                     if not failed:
                         SyncStateRepo(session).set(
@@ -111,8 +114,15 @@ def _run_ingest(
             except Exception as exc:
                 failed = True
                 errors += 1
-                log.error("upsert_failed", document_id=doc.source_id, error=str(exc))
+                log_failure(log, "upsert_failed", exc)
                 continue
+            reporter.report(
+                "saving",
+                document_id=document_id,
+                detail=doc.title,
+                position=index + 1,
+                total=fetched,
+            )
             created += was_created
             updated += not was_created
             if not failed:
@@ -120,7 +130,7 @@ def _run_ingest(
     except BaseException as exc:
         errors += 1
         in_flight = True
-        log.error("ingest_failed", error=repr(exc))
+        log_failure(log, "ingest_failed", exc)
         raise
     finally:
         result = IngestResult(
@@ -136,7 +146,7 @@ def _run_ingest(
         except Exception as finish_exc:
             if not in_flight:
                 raise
-            log.error("finish_failed", error=repr(finish_exc))
+            log.exception("finish_failed", error_type=type(finish_exc).__name__)
 
     log.info("ingest_done", **{k: v for k, v in asdict(result).items() if k != "cursor"})
     return result
