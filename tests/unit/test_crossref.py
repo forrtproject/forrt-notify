@@ -7,7 +7,7 @@ import respx
 
 from forrt_notify.http import TransientHTTPError
 from forrt_notify.parsing.crossref import CrossrefLookup, _build_raw_candidate_doc
-from forrt_notify.parsing.matching import ReferenceQuery
+from forrt_notify.parsing.matching import LookupFailed, ReferenceQuery
 
 FIXTURES = Path(__file__).parent.parent / "fixtures" / "enrich"
 API = "https://api.crossref.org"
@@ -107,10 +107,20 @@ def test_nothing_to_search_makes_no_request():
 
 
 @respx.mock
-def test_400_is_no_candidates():
+def test_400_raises_lookup_failed_after_both_searches():
     route = respx.get(f"{API}/works").respond(400, text="bad")
-    assert _lookup().find_doi(PONCIN_QUERY) is None
+    with pytest.raises(LookupFailed):
+        _lookup().find_doi(PONCIN_QUERY)
     assert route.call_count == 2
+
+
+@respx.mock
+def test_failed_structured_search_still_falls_back_to_raw():
+    items = _only(_structured_item("10.1234/a", 90.0))
+    calls = iter([httpx.Response(400), httpx.Response(200, json=items)])
+    respx.get(f"{API}/works").mock(side_effect=lambda req: next(calls))
+    query = ReferenceQuery(raw_citation="Some Exact Title", title="Other")
+    assert _lookup().find_doi(query) == "10.1234/a"
 
 
 @respx.mock
@@ -181,16 +191,28 @@ def test_bad_doi_rejected(doi):
 
 
 @respx.mock
-def test_non_json_200_is_no_candidates():
+def test_non_json_200_raises_lookup_failed():
     respx.get(f"{API}/works").respond(200, text="<html>nope</html>")
-    assert _lookup().find_doi(PONCIN_QUERY) is None
+    with pytest.raises(LookupFailed):
+        _lookup().find_doi(PONCIN_QUERY)
 
 
-@pytest.mark.parametrize("body", [{"message": {"items": "x"}}, {"message": []}, []])
+@pytest.mark.parametrize("body", [{"message": {"items": "x"}}, []])
 @respx.mock
-def test_unexpected_shape_is_no_candidates(body):
+def test_unexpected_shape_raises_lookup_failed(body):
     respx.get(f"{API}/works").respond(json=body)
+    with pytest.raises(LookupFailed):
+        _lookup().find_doi(PONCIN_QUERY)
+
+
+@respx.mock
+def test_missing_message_is_no_candidates():
+    respx.get(f"{API}/works").respond(json={"message": []})
     assert _lookup().find_doi(PONCIN_QUERY) is None
+
+
+def test_cache_tag_encodes_threshold_and_rows():
+    assert _lookup().cache_tag() == "v1:t78:r30"
 
 
 def test_raw_candidate_doc_skips_non_dict_authors():

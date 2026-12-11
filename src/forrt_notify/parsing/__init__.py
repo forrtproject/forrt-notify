@@ -20,7 +20,13 @@ from forrt_notify.parsing.downloader import (
 from forrt_notify.parsing.enrich import CitationSource, build_query, enrich_reference
 from forrt_notify.parsing.grobid import GrobidClient, GrobidRejected, TeiCache
 from forrt_notify.parsing.jats_parser import JatsParseError, parse_jats_references
-from forrt_notify.parsing.matching import DoiLookup, ReferenceQuery, extract_year_from_raw
+from forrt_notify.parsing.lookup_cache import CachedLookup
+from forrt_notify.parsing.matching import (
+    DoiLookup,
+    LookupFailed,
+    ReferenceQuery,
+    extract_year_from_raw,
+)
 from forrt_notify.parsing.openalex import OpenAlexLookup
 from forrt_notify.parsing.raw_dois import extract_dois, reconcile_doi
 from forrt_notify.parsing.tei_parser import TeiParseError, parse_references
@@ -29,6 +35,7 @@ from forrt_notify.parsing.xml_text import XmlDecodeError, decode_xml
 __all__ = [
     "CONVERTIBLE_MIME_TYPES",
     "OFFICE_MIME_TYPES",
+    "CachedLookup",
     "CitationFetcher",
     "CitationSource",
     "CrossrefLookup",
@@ -38,6 +45,7 @@ __all__ = [
     "GrobidClient",
     "GrobidRejected",
     "JatsParseError",
+    "LookupFailed",
     "OpenAlexLookup",
     "PreparedFile",
     "ReferenceQuery",

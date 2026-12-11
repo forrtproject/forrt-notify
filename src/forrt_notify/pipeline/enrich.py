@@ -26,6 +26,7 @@ from forrt_notify.parsing import (
     enrich_reference,
     parse_cached_references,
 )
+from forrt_notify.parsing.lookup_cache import CachedLookup
 from forrt_notify.pipeline.activity import ActivityReporter
 from forrt_notify.pipeline.problems import failure_message, record_problem
 
@@ -92,6 +93,7 @@ def _run_enrich(
         run_pk = PipelineRunRepo(session).start(stage=STAGE, source=None, run_id=run_id)
     reporter = ActivityReporter(session_factory, run_pk)
 
+    cache_before = _cache_counts(lookups)
     enriched = references = distances = errors = 0
     dois_found: Counter[str] = Counter()
     stopped_early = False
@@ -184,6 +186,9 @@ def _run_enrich(
                         "stopped_early": stopped_early,
                         "stop_reason": stop_reason,
                         "stop_detail": stop_detail,
+                        "lookup_cache": {
+                            k: v - cache_before[k] for k, v in _cache_counts(lookups).items()
+                        },
                     },
                 )
         except Exception as finish_exc:
@@ -193,6 +198,14 @@ def _run_enrich(
 
     log.info("enrich_done", **asdict(final_result))
     return final_result
+
+
+def _cache_counts(lookups: Sequence[DoiLookup]) -> dict[str, int]:
+    cached = [lookup for lookup in lookups if isinstance(lookup, CachedLookup)]
+    return {
+        "hits": sum(lookup.hits for lookup in cached),
+        "misses": sum(lookup.misses for lookup in cached),
+    }
 
 
 def _load_references(

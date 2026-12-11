@@ -1,6 +1,6 @@
 from forrt_notify.models.schemas import ExtractedReference
 from forrt_notify.parsing.enrich import build_query, enrich_reference
-from forrt_notify.parsing.matching import ReferenceQuery
+from forrt_notify.parsing.matching import LookupFailed, ReferenceQuery
 
 RAW = "Smith, J. (2020). A study of things. Journal of Stuff, 1(2), 3-4."
 
@@ -136,3 +136,15 @@ def test_conflicting_parsed_and_raw_dois_fall_back_to_lookup():
     )
     assert (out.doi, out.doi_source) == ("10.1234/dddddd4", "crossref")
     assert out.match_distance is not None
+
+
+def test_lookup_failed_is_treated_as_no_result_and_next_lookup_runs():
+    class Failing(FakeLookup):
+        def find_doi(self, query: ReferenceQuery) -> str | None:
+            raise LookupFailed("down")
+
+    second = FakeLookup("openalex", "10.1234/abcdef1")
+    out = enrich_reference(
+        _ref(), lookups=[Failing("crossref", None), second], citations=FakeCitations(None)
+    )
+    assert (out.doi, out.doi_source) == ("10.1234/abcdef1", "openalex")

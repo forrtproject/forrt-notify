@@ -4,7 +4,12 @@ from typing import Protocol
 from forrt_notify.doi import is_storable_doi, normalize_doi
 from forrt_notify.models.schemas import ExtractedReference
 from forrt_notify.parsing.citation_distance import compute_citation_distance
-from forrt_notify.parsing.matching import DoiLookup, ReferenceQuery, extract_year_from_raw
+from forrt_notify.parsing.matching import (
+    DoiLookup,
+    LookupFailed,
+    ReferenceQuery,
+    extract_year_from_raw,
+)
 from forrt_notify.parsing.raw_dois import reconcile_doi
 
 
@@ -31,7 +36,10 @@ def enrich_reference(
     if doi is None:
         query = build_query(ref)
         for lookup in lookups:
-            found = _valid_doi(lookup.find_doi(query))
+            try:
+                found = _valid_doi(lookup.find_doi(query))
+            except LookupFailed:
+                continue
             if found:
                 doi, source = found, lookup.name
                 break

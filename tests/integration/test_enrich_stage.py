@@ -1,5 +1,5 @@
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -25,6 +25,7 @@ from forrt_notify.models.repositories import (
 )
 from forrt_notify.models.schemas import SourceDocument, WorkType
 from forrt_notify.parsing import (
+    CachedLookup,
     CitationFetcher,
     CrossrefLookup,
     OpenAlexLookup,
@@ -81,7 +82,7 @@ def seed_parsed(sf, cache, *, put_file=True, refs=None, i=1):
     return doc_id
 
 
-def enrich(sf, cache, client, **kw):
+def enrich(sf, cache, client, use_cache=False, **kw):
     kw.setdefault("limit", 100)
     kw.setdefault("max_seconds", None)
     lookups = [
@@ -97,6 +98,8 @@ def enrich(sf, cache, client, **kw):
             **NO_SLEEP,
         ),
     ]
+    if use_cache:
+        lookups = [CachedLookup(x, sf, miss_ttl=timedelta(days=30)) for x in lookups]
     fetcher = CitationFetcher(
         client, url_template=TRANSFORM, style="apa", delay_seconds=0, **NO_SLEEP
     )
@@ -472,3 +475,27 @@ def test_transient_error_logs_no_traceback(session_factory, cache, capsys):
     err = capsys.readouterr().err
     assert "enrich_transient_error" in err
     assert "Traceback" not in err
+
+
+def test_second_enrich_of_same_paper_makes_no_lookup_calls(session_factory, cache):
+    doc_id = seed_parsed(session_factory, cache)
+    with respx.mock(assert_all_called=False) as router, build_client() as client:
+        crossref = router.get(CROSSREF).mock(
+            return_value=httpx.Response(200, json={"message": {"items": []}})
+        )
+        openalex = router.get(OPENALEX).mock(return_value=httpx.Response(200, json={"results": []}))
+        transform_route(router)
+        enrich(session_factory, cache, client, use_cache=True)
+        first_calls = (crossref.call_count, openalex.call_count)
+        with session_factory.begin() as s:
+            DocumentRepo(s).set_status(doc_id, "parsed")
+        enrich(session_factory, cache, client, use_cache=True)
+    assert first_calls[0] > 0
+    assert (crossref.call_count, openalex.call_count) == first_calls
+    with session_factory() as s:
+        runs = list(s.scalars(select(PipelineRun).order_by(PipelineRun.id)))
+    assert runs[0].meta_json["lookup_cache"]["misses"] > 0
+    assert runs[1].meta_json["lookup_cache"] == {
+        "hits": runs[0].meta_json["lookup_cache"]["misses"],
+        "misses": 0,
+    }

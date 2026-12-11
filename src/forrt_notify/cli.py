@@ -194,11 +194,11 @@ def _enrichment_client(settings: Any) -> Any:
     return build_client(timeout=cfg.timeout_seconds, mailto=cfg.mailto or None)
 
 
-def _build_lookups(settings: Any, client: Any) -> list[Any]:
-    from forrt_notify.parsing import CrossrefLookup, OpenAlexLookup
+def _build_lookups(settings: Any, client: Any, session_factory: Any = None) -> list[Any]:
+    from forrt_notify.parsing import CachedLookup, CrossrefLookup, OpenAlexLookup
 
     cfg = settings.enrichment
-    return [
+    lookups: list[Any] = [
         CrossrefLookup(
             client,
             api_base=cfg.crossref_api,
@@ -217,6 +217,10 @@ def _build_lookups(settings: Any, client: Any) -> list[Any]:
             delay_seconds=cfg.request_delay_seconds,
         ),
     ]
+    if session_factory is None or not cfg.lookup_cache:
+        return lookups
+    miss_ttl = timedelta(days=cfg.lookup_cache_miss_days)
+    return [CachedLookup(inner, session_factory, miss_ttl=miss_ttl) for inner in lookups]
 
 
 def _build_citations(settings: Any, client: Any) -> Any:
@@ -307,7 +311,7 @@ def _enrich_runner(
     with _enrichment_client(settings) as client:
         return run_enrich(
             session_factory,
-            lookups=_build_lookups(settings, client),
+            lookups=_build_lookups(settings, client, session_factory),
             citations=_build_citations(settings, client),
             cache=TeiCache(Path(settings.parsing.cache_dir)),
             limit=limit,

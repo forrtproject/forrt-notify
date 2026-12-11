@@ -10,6 +10,7 @@ from forrt_notify.http import request_with_retry
 from forrt_notify.logging import get_logger
 from forrt_notify.parsing.matching import (
     YEAR_MAX_DIFF,
+    LookupFailed,
     ReferenceQuery,
     clean_title_text,
     jaccard_similarity,
@@ -309,6 +310,9 @@ class CrossrefLookup:
         self._delay = delay_seconds
         self._sleep = sleep
 
+    def cache_tag(self) -> str:
+        return f"v1:t{self._threshold}:r{self._rows}"
+
     def find_doi(self, query: ReferenceQuery) -> str | None:
         title = (query.title or "").strip()
         raw = (query.raw_citation or "").strip()
@@ -316,14 +320,21 @@ class CrossrefLookup:
             return None
 
         raw_mode = not title
+        failure: LookupFailed | None = None
+        items: list[dict[str, Any]] = []
         if raw_mode:
             items = self._search({"query": raw})
         else:
-            items = self._search(self._structured_params(title, query))
+            try:
+                items = self._search(self._structured_params(title, query))
+            except LookupFailed as exc:
+                failure = exc
             if not items and raw:
                 items = self._search({"query": raw})
                 raw_mode = True
         if not items:
+            if failure:
+                raise failure
             return None
 
         best = _pick_best(
@@ -340,6 +351,8 @@ class CrossrefLookup:
             raw_search=raw_mode,
         )
         if not best:
+            if failure:
+                raise failure
             return None
         doi = normalize_doi(best.get("DOI"))
         if doi is None or not is_storable_doi(doi):
@@ -368,13 +381,13 @@ class CrossrefLookup:
         )
         if response.status_code != 200:
             get_logger().warning("crossref_search_failed", status=response.status_code)
-            return []
+            raise LookupFailed(f"crossref status {response.status_code}")
         try:
             items = (response.json().get("message") or {}).get("items") or []
         except (ValueError, AttributeError):
             get_logger().warning("crossref_unexpected_body")
-            return []
+            raise LookupFailed("{n} unexpected body") from None
         if not isinstance(items, list):
             get_logger().warning("crossref_unexpected_body")
-            return []
+            raise LookupFailed("crossref unexpected body")
         return [i for i in items if isinstance(i, dict)]

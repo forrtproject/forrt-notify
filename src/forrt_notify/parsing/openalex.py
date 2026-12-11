@@ -12,6 +12,7 @@ from forrt_notify.http import request_with_retry
 from forrt_notify.logging import get_logger
 from forrt_notify.parsing.matching import (
     YEAR_MAX_DIFF,
+    LookupFailed,
     ReferenceQuery,
     clean_title_text,
     journal_matches,
@@ -200,16 +201,26 @@ class OpenAlexLookup:
         self._delay = delay_seconds
         self._sleep = sleep
 
+    def cache_tag(self) -> str:
+        return f"v1:t{self._threshold}:p{self._per_page}"
+
     def find_doi(self, query: ReferenceQuery) -> str | None:
         title = (query.title or "").strip()
         if not title:
             return None
 
         search_title = _WS.sub(" ", _norm(title).replace(",", " ")).strip()
-        candidates = self._fetch(search_title, query.year)
+        failure: LookupFailed | None = None
+        candidates: list[dict[str, Any]] = []
+        try:
+            candidates = self._fetch(search_title, query.year)
+        except LookupFailed as exc:
+            failure = exc
         if not candidates:
             candidates = self._fetch(search_title, None)
         if not candidates:
+            if failure:
+                raise failure
             return None
 
         best = _pick_best(
@@ -221,6 +232,8 @@ class OpenAlexLookup:
             self._threshold,
         )
         if not best:
+            if failure:
+                raise failure
             return None
         doi = normalize_doi(best.get("doi"))
         if doi is None or not is_storable_doi(doi):
@@ -246,13 +259,13 @@ class OpenAlexLookup:
         )
         if response.status_code != 200:
             get_logger().warning("openalex_search_failed", status=response.status_code)
-            return []
+            raise LookupFailed(f"openalex status {response.status_code}")
         try:
             results = response.json().get("results") or []
         except (ValueError, AttributeError):
             get_logger().warning("openalex_unexpected_body")
-            return []
+            raise LookupFailed("{n} unexpected body") from None
         if not isinstance(results, list):
             get_logger().warning("openalex_unexpected_body")
-            return []
+            raise LookupFailed("openalex unexpected body")
         return [r for r in results if isinstance(r, dict)]

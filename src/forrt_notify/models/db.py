@@ -72,6 +72,15 @@ class DocumentError(Base):
     message: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
 
 
+class DoiLookupCache(Base):
+    __tablename__ = "doi_lookup_cache"
+
+    source: Mapped[str] = mapped_column(sa.String(16), primary_key=True)
+    query_key: Mapped[str] = mapped_column(sa.CHAR(64), primary_key=True)
+    doi: Mapped[str | None] = mapped_column(sa.String(255), nullable=True, default=None)
+    looked_up_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
 class DocumentRelatedDoi(Base):
     __tablename__ = "document_related_dois"
 
