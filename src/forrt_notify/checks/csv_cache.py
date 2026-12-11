@@ -9,8 +9,6 @@ import httpx
 
 from forrt_notify.logging import get_logger
 
-log = get_logger(component="csv_cache")
-
 
 class CsvDataUnavailable(Exception):
     pass
@@ -56,7 +54,7 @@ class CsvCache:
                 raise self._unavailable(
                     f"cannot download {self._name} CSV to {self._path}"
                 ) from exc
-            log.warning(
+            get_logger(component="csv_cache").warning(
                 "csv_refresh_failed_using_stale",
                 dataset=self._name,
                 path=str(self._path),

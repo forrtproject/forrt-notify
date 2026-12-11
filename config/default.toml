@@ -60,6 +60,7 @@ sink = "dry_run"
 outbox_dir = "data/outbox"
 recipient_policy = "none"
 max_attempts = 3
+live_sending_enabled = false
 
 [notification]
 greeting = "Dear Author,"
@@ -67,3 +68,6 @@ feedback_base_url = ""
 unsubscribe_url = ""
 privacy_url = "https://forrt.org/marco/privacy"
 project_url = "https://forrt.org/marco"
+
+[pipeline]
+lease_ttl_minutes = 180

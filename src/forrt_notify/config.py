@@ -99,6 +99,12 @@ class DeliverySettings(BaseModel):
     outbox_dir: str = "data/outbox"
     recipient_policy: str = "none"
     max_attempts: int = 3
+    live_sending_enabled: bool = False
+
+
+class PipelineSettings(BaseModel):
+    # Runs get the lease TTL minus 30 minutes as their time budget.
+    lease_ttl_minutes: float = Field(default=180, gt=30)
 
 
 class NotificationSettings(BaseModel):
@@ -131,6 +137,7 @@ class Settings(BaseSettings):
     gating: GatingSettings = Field(default_factory=GatingSettings)
     delivery: DeliverySettings = Field(default_factory=DeliverySettings)
     notification: NotificationSettings = Field(default_factory=NotificationSettings)
+    pipeline: PipelineSettings = Field(default_factory=PipelineSettings)
 
     @classmethod
     def settings_customise_sources(

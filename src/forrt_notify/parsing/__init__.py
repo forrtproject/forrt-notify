@@ -14,6 +14,7 @@ from forrt_notify.parsing.downloader import (
     find_soffice,
     pdf_length_status,
     prepare_file,
+    prepare_local_file,
     sniff_kind,
 )
 from forrt_notify.parsing.enrich import CitationSource, build_query, enrich_reference
@@ -59,6 +60,7 @@ __all__ = [
     "parse_references",
     "pdf_length_status",
     "prepare_file",
+    "prepare_local_file",
     "reconcile_doi",
     "sniff_kind",
 ]

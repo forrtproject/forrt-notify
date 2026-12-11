@@ -207,3 +207,11 @@ def test_0004_downgrade_roundtrip(db_url: str):
     columns = {c["name"] for c in sa.inspect(sa.create_engine(db_url)).get_columns("findings")}
     assert not columns & {"gated_at", "reviewed_at", "review_note"}
     command.upgrade(_cfg(), "head")
+
+
+def test_0005_downgrade_roundtrip(db_url: str):
+    command.upgrade(_cfg(), "head")
+    command.downgrade(_cfg(), "0004")
+    indexes = {i["name"] for i in sa.inspect(sa.create_engine(db_url)).get_indexes("pipeline_runs")}
+    assert "uq_pipeline_runs_active_lease" not in indexes
+    command.upgrade(_cfg(), "head")

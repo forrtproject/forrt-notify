@@ -24,6 +24,7 @@ class GateResult:
     expired: int
     errors: int
     stopped_early: bool
+    stop_reason: str | None = None
 
 
 def run_gate(
@@ -67,6 +68,7 @@ def _run_gate(
     gated = errors = expired = 0
     outcomes: Counter[str] = Counter()
     stopped_early = False
+    stop_reason: str | None = None
     in_flight = False
 
     def result() -> GateResult:
@@ -77,6 +79,7 @@ def _run_gate(
             expired=expired,
             errors=errors,
             stopped_early=stopped_early,
+            stop_reason=stop_reason,
         )
 
     try:
@@ -89,6 +92,7 @@ def _run_gate(
             # index > 0 ensures progress; budget is checked between documents only.
             if index and max_seconds is not None and clock() - started >= max_seconds:
                 stopped_early = True
+                stop_reason = "time_budget"
                 log.warning("gate_budget_exhausted", unprocessed=len(queue) - index)
                 break
             with structlog.contextvars.bound_contextvars(document_id=document_id):
@@ -139,6 +143,7 @@ def _run_gate(
                         "outcomes": dict(outcomes),
                         "expired": expired,
                         "stopped_early": stopped_early,
+                        "stop_reason": stop_reason,
                     },
                 )
         except Exception as finish_exc:

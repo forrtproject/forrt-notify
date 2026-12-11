@@ -31,3 +31,7 @@ out/
 .DS_Store
 .vscode/
 .idea/
+
+# Dashboard
+dashboard/node_modules/
+src/forrt_notify/dashboard/static/

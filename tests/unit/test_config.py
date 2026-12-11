@@ -175,6 +175,7 @@ def test_delivery_and_notification_defaults(tmp_path):
     assert s.delivery.outbox_dir == "data/outbox"
     assert s.delivery.recipient_policy == "none"
     assert s.delivery.max_attempts == 3
+    assert s.delivery.live_sending_enabled is False
     assert s.notification.greeting == "Dear Author,"
     assert s.notification.feedback_base_url == ""
     assert s.notification.unsubscribe_url == ""
@@ -193,3 +194,23 @@ def test_default_toml_matches_delivery_defaults():
     s = load_settings(DEFAULT_TOML)
     assert s.delivery == DeliverySettings()
     assert s.notification == NotificationSettings()
+
+
+def test_live_sending_env_override(tmp_path, monkeypatch):
+    monkeypatch.setenv("DELIVERY__LIVE_SENDING_ENABLED", "true")
+    assert load_settings(tmp_path / "missing.toml").delivery.live_sending_enabled is True
+
+
+def test_pipeline_lease_ttl_default_and_toml(monkeypatch, tmp_path):
+    monkeypatch.setenv("FORRT_NOTIFY_ENV_FILE", str(tmp_path / "none.env"))
+    assert load_settings(tmp_path / "missing.toml").pipeline.lease_ttl_minutes == 180
+    assert load_settings(DEFAULT_TOML).pipeline.lease_ttl_minutes == 180
+
+
+def test_pipeline_lease_ttl_must_exceed_budget_margin():
+    from pydantic import ValidationError
+
+    from forrt_notify.config import PipelineSettings
+
+    with pytest.raises(ValidationError):
+        PipelineSettings(lease_ttl_minutes=30)

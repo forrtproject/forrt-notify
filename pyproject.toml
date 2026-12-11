@@ -26,6 +26,7 @@ dependencies = [
 
 [project.optional-dependencies]
 postgres = ["psycopg[binary]>=3.1"]
+dashboard = ["fastapi>=0.115", "uvicorn>=0.30"]
 
 [dependency-groups]
 dev = ["pytest", "pytest-cov", "respx", "ruff", "mypy", "types-Markdown"]
@@ -40,12 +41,12 @@ osf_preprints = "forrt_notify.sources.osf_preprints:OsfPreprintsAdapter"
 flora_replications = "forrt_notify.checks.flora_replications:from_settings"
 retractions = "forrt_notify.checks.retractions:from_settings"
 
-[project.entry-points."forrt_notify.delivery"]
-dry_run = "forrt_notify.delivery.sinks:dry_run_from_settings"
-json_file = "forrt_notify.delivery.sinks:json_file_from_settings"
-
 [tool.hatch.build.targets.wheel]
 packages = ["src/forrt_notify"]
+artifacts = ["src/forrt_notify/dashboard/static/**"]
+
+[tool.hatch.build.targets.sdist]
+artifacts = ["src/forrt_notify/dashboard/static/**"]
 
 [tool.ruff]
 line-length = 100
@@ -67,6 +68,7 @@ module = [
     "forrt_notify.sources.base",
     "forrt_notify.doi",
     "forrt_notify.delivery.*",
+    "forrt_notify.dashboard.*",
 ]
 strict = true
 

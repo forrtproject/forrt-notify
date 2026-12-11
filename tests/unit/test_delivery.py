@@ -3,7 +3,7 @@ import json
 import pytest
 
 from forrt_notify.config import Settings
-from forrt_notify.delivery.base import load_sink
+from forrt_notify.delivery.base import LiveSendingDisabled, load_sink
 from forrt_notify.delivery.sinks import DryRunSink, JsonFileSink
 from forrt_notify.models.schemas import (
     DeliveryResult,
@@ -59,10 +59,36 @@ def test_json_file_sink_writes_three_files(tmp_path):
     assert (out / "abc_x_v1.txt").read_text(encoding="utf-8") == "text ünï"
 
 
-def test_load_sink_known_and_unknown(tmp_path):
+def test_safe_sinks_load_without_flag(tmp_path):
     settings = Settings(delivery={"outbox_dir": str(tmp_path)})
+    assert settings.delivery.live_sending_enabled is False
     assert isinstance(load_sink("dry_run", settings), DryRunSink)
-    sink = load_sink("json_file", settings)
-    assert isinstance(sink, JsonFileSink)
+    assert isinstance(load_sink("json_file", settings), JsonFileSink)
+
+
+def test_other_sink_refused_by_default(tmp_path):
+    settings = Settings(delivery={"outbox_dir": str(tmp_path)})
+    with pytest.raises(LiveSendingDisabled, match="sink smtp"):
+        load_sink("smtp", settings)
+
+
+def test_other_sink_allowed_when_enabled_then_unknown(tmp_path):
+    settings = Settings(delivery={"outbox_dir": str(tmp_path), "live_sending_enabled": True})
     with pytest.raises(KeyError, match="unknown sink: nope"):
         load_sink("nope", settings)
+
+
+def test_safe_sink_names_are_never_resolved_through_entry_points(monkeypatch):
+    class Shadow:
+        def __init__(self, name):
+            self.name = name
+
+        def load(self):
+            raise AssertionError("entry point must not be loaded")
+
+    monkeypatch.setattr(
+        "forrt_notify.delivery.base.entry_points",
+        lambda group: [Shadow("dry_run"), Shadow("json_file")],
+    )
+    assert type(load_sink("dry_run", Settings())) is DryRunSink
+    assert type(load_sink("json_file", Settings())) is JsonFileSink

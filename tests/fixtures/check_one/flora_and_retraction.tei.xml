@@ -1,0 +1,46 @@
+<TEI xmlns="http://www.tei-c.org/ns/1.0">
+	<teiHeader/>
+	<text>
+		<front/>
+		<body/>
+		<back>
+			<div>
+				<listBibl>
+<biblStruct xml:id="b0">
+	<analytic>
+		<title level="a" type="main">Reading Literary Fiction Improves Theory of Mind</title>
+		<author>
+			<persName><forename type="first">D</forename><surname>Kidd</surname></persName>
+		</author>
+		<idno type="DOI">10.1126/science.1239918</idno>
+	</analytic>
+	<monogr>
+		<title level="j">Science</title>
+		<imprint>
+			<date type="published" when="2013">2013</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Kidd, D. C., &amp; Castano, E. (2013). Reading Literary Fiction Improves Theory of Mind. Science, 342, 377-380. https://doi.org/10.1126/science.1239918</note>
+</biblStruct>
+
+<biblStruct xml:id="b1">
+	<analytic>
+		<title level="a" type="main">A paper that was later retracted</title>
+		<author>
+			<persName><forename type="first">A</forename><surname>Author</surname></persName>
+		</author>
+		<idno type="DOI">10.9999/ret.a</idno>
+	</analytic>
+	<monogr>
+		<title level="j">Journal</title>
+		<imprint>
+			<date type="published" when="2015">2015</date>
+		</imprint>
+	</monogr>
+	<note type="raw_reference">Author, A. (2015). A paper that was later retracted. Journal, 1, 1-2. doi:10.9999/ret.a</note>
+</biblStruct>
+				</listBibl>
+			</div>
+		</back>
+	</text>
+</TEI>
