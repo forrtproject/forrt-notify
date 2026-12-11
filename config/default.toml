@@ -43,6 +43,10 @@ atlas_url = "https://forrt.org/flora-replication-atlas/"
 replications_only = false
 title_guard_ratio = 90
 download_timeout_seconds = 180
+api_url = "https://rep-api.forrt.org/v1"
+use_api = true
+api_batch_size = 50
+api_timeout_seconds = 30
 
 [retractions]
 csv_url = "https://gitlab.com/crossref/retraction-watch-data/-/raw/main/retraction_watch.csv?ref_type=heads"

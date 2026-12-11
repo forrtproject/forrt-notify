@@ -18,6 +18,38 @@ jobs:
       - run: uv run mypy src
       - run: uv run pytest --cov=forrt_notify
 
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: notify
+          POSTGRES_PASSWORD: notify
+          POSTGRES_DB: notify
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U notify"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://notify:notify@localhost:5432/notify
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv sync --extra postgres
+      - name: Migrate up, down and up again
+        run: |
+          uv run alembic upgrade head
+          uv run alembic downgrade base
+          uv run alembic upgrade head
+      - name: Check the models match the migrations
+        run: uv run alembic check
+
   frontend:
     runs-on: ubuntu-latest
     defaults:

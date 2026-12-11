@@ -40,12 +40,12 @@ def _clean(value: str | None) -> str | None:
     return None if text.lower() in _NA else text
 
 
-def _valid_url(value: str | None) -> str | None:
+def valid_url(value: str | None) -> str | None:
     text = _clean(value)
     return text if text and text.startswith(("http://", "https://")) else None
 
 
-def _outcome(value: str | None) -> str | None:
+def map_outcome(value: str | None) -> str | None:
     text = _clean(value)
     return _OUTCOME_ALIASES.get(text.lower()) if text else None
 
@@ -66,7 +66,7 @@ def load_flora_csv(path: Path, *, replications_only: bool) -> dict[str, list[Flo
             if replications_only and (value(row, "type") or "").lower() != "replication":
                 continue
             doi_o = normalize_doi(value(row, "doi_o"))
-            outcome = _outcome(
+            outcome = map_outcome(
                 value(row, "outcome")
                 or value(row, "outcome_r")
                 or value(row, "replication_outcome")
@@ -80,7 +80,7 @@ def load_flora_csv(path: Path, *, replications_only: bool) -> dict[str, list[Flo
                 apa_ref_r=value(row, "apa_ref_r"),
                 title_r=value(row, "title_r"),
                 outcome=outcome,
-                oa_url_r=_valid_url(value(row, "oa_url_r")),
+                oa_url_r=valid_url(value(row, "oa_url_r")),
                 type=value(row, "type"),
             )
             key = (pair.doi_o, pair.doi_r, pair.apa_ref_o, pair.apa_ref_r, pair.outcome)

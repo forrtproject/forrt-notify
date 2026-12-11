@@ -1,3 +1,5 @@
+import socket
+
 import pytest
 import structlog
 
@@ -6,6 +8,31 @@ import structlog
 def _reset_structlog():
     yield
     structlog.reset_defaults()
+
+
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "testserver"}
+
+
+@pytest.fixture(autouse=True)
+def _no_live_network(monkeypatch):
+    real_connect = socket.socket.connect
+
+    # respx and TestClient never open sockets, so any outside connection is a test leak.
+    def guarded(sock, address):
+        host = address[0] if isinstance(address, tuple) else None
+        if host is not None and host not in _LOCAL_HOSTS:
+            raise RuntimeError(f"live network blocked in tests: {host}")
+        return real_connect(sock, address)
+
+    real_getaddrinfo = socket.getaddrinfo
+
+    def guarded_lookup(host, *args, **kwargs):
+        if host not in _LOCAL_HOSTS and host is not None:
+            raise RuntimeError(f"live network blocked in tests: {host}")
+        return real_getaddrinfo(host, *args, **kwargs)
+
+    monkeypatch.setattr(socket.socket, "connect", guarded)
+    monkeypatch.setattr(socket, "getaddrinfo", guarded_lookup)
 
 
 @pytest.fixture(autouse=True)
