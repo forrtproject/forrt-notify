@@ -28,15 +28,20 @@ jobs:
         ports:
           - 8070:8070
     env:
-      DATABASE_URL: sqlite:///${{ runner.temp }}/notify.db
       GROBID_URL: http://localhost:8070
       DELIVERY__SINK: json_file
-      DELIVERY__OUTBOX_DIR: ${{ runner.temp }}/outbox
-      PARSING__CACHE_DIR: ${{ runner.temp }}/tei
-      FLORA__CSV_PATH: ${{ runner.temp }}/flora/flora_filtered.csv
-      RETRACTIONS__CSV_PATH: ${{ runner.temp }}/retractions/retraction_watch.csv
       ENRICHMENT__MAILTO: ${{ vars.CONTACT_MAILTO }}
     steps:
+      - name: Set scratch paths
+        # The runner context is not available in job-level env, so paths are set here.
+        run: |
+          {
+            echo "DATABASE_URL=sqlite:///$RUNNER_TEMP/notify.db"
+            echo "DELIVERY__OUTBOX_DIR=$RUNNER_TEMP/outbox"
+            echo "PARSING__CACHE_DIR=$RUNNER_TEMP/tei"
+            echo "FLORA__CSV_PATH=$RUNNER_TEMP/flora/flora_filtered.csv"
+            echo "RETRACTIONS__CSV_PATH=$RUNNER_TEMP/retractions/retraction_watch.csv"
+          } >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
         with:
@@ -49,6 +54,7 @@ jobs:
         shell: bash
         env:
           OSF__API_TOKEN: ${{ secrets.OSF_API_TOKEN }}
+          ENRICHMENT__OPENALEX_API_KEY: ${{ secrets.OPENALEX_API_KEY }}
           LIMIT: ${{ inputs.limit || '20' }}
         run: uv run forrt-notify run-all --limit "${LIMIT}" --max-seconds 5400 | tee "$RUNNER_TEMP/run-all.json"
       - name: Summarise run

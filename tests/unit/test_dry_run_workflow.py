@@ -14,7 +14,7 @@ def test_dry_run_workflow_is_safe():
     assert "LIVE_SENDING" not in text
     assert "contents: read" in text
     assert "grobid/grobid:0.8.2.1-full" in text
-    assert set(re.findall(r"secrets\.(\w+)", text)) == {"OSF_API_TOKEN"}
+    assert set(re.findall(r"secrets\.(\w+)", text)) == {"OSF_API_TOKEN", "OPENALEX_API_KEY"}
 
 
 @pytest.mark.parametrize("name", ["Dockerfile", "docker-compose.yml"])
