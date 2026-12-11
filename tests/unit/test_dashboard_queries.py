@@ -20,6 +20,7 @@ from forrt_notify.models.db import (
 )
 from forrt_notify.models.queries import (
     LeaseInfo,
+    PaperPage,
     active_lease,
     current_activity,
     document_counts,
@@ -224,7 +225,7 @@ def test_papers_page_filters_status_and_counts_references_and_findings(
         ]
     )
     seed.commit()
-    page = papers_page(ro, status="checked", limit=10, offset=0)
+    page = papers_page(ro, status="checked", limit=10, offset=0, now=NOW)
     assert page.total == 2
     first, second = page.rows
     assert (first.source_id, first.references, first.findings) == ("osf:1", 2, 2)
@@ -238,9 +239,9 @@ def test_papers_page_paginates_in_id_order_and_unknown_status_is_empty(
 ) -> None:
     seed.add_all(_doc(n, "parsed") for n in range(1, 6))
     seed.commit()
-    page = papers_page(ro, status="parsed", limit=2, offset=2)
+    page = papers_page(ro, status="parsed", limit=2, offset=2, now=NOW)
     assert (page.total, [r.source_id for r in page.rows]) == (5, ["osf:3", "osf:4"])
-    empty = papers_page(ro, status="nope", limit=10, offset=0)
+    empty = papers_page(ro, status="nope", limit=10, offset=0, now=NOW)
     assert (empty.total, empty.rows) == (0, [])
 
 
@@ -315,6 +316,46 @@ def test_progress_counts_enriched_and_completed(seed: Session, ro: Session) -> N
     assert progress.notified == 1
     assert progress.nothing_to_send == 2
     assert progress.completed == 3
+
+
+def _seed_gated(seed: Session) -> None:
+    statuses = ["gated", "gated", "gated", "gated", "notified", "parsed"]
+    docs = [_doc(n, status) for n, status in enumerate(statuses, 1)]
+    seed.add_all(docs)
+    seed.flush()
+    to_send, no_findings, in_review, review_expired, _, _ = docs
+    ref = Reference(document_id=to_send.id, ref_index=0, raw_citation="r")
+    seed.add(ref)
+    seed.flush()
+    via_reference = _finding("retractions", "auto_pass", to_send.id)
+    via_reference.document_id = None
+    via_reference.original_doi = None
+    via_reference.reference_id = ref.id
+    seed.add_all(
+        [
+            via_reference,
+            _finding("flora", "rejected", no_findings.id),
+            _finding("flora", "pending_review", in_review.id, NOW + timedelta(days=1)),
+            _finding("flora", "pending_review", review_expired.id, NOW - timedelta(days=1)),
+        ]
+    )
+    seed.commit()
+
+
+def _sources(page: PaperPage) -> list[str]:
+    return [r.source_id for r in page.rows]
+
+
+def test_papers_page_ready_is_gated_and_still_waiting(seed: Session, ro: Session) -> None:
+    _seed_gated(seed)
+    page = papers_page(ro, status="ready", limit=10, offset=0, now=NOW)
+    assert (page.total, _sources(page)) == (2, ["osf:1", "osf:3"])
+
+
+def test_papers_page_done_is_notified_or_nothing_to_send(seed: Session, ro: Session) -> None:
+    _seed_gated(seed)
+    page = papers_page(ro, status="done", limit=10, offset=0, now=NOW)
+    assert (page.total, _sources(page)) == (3, ["osf:2", "osf:4", "osf:5"])
 
 
 def _lease_row() -> PipelineRun:

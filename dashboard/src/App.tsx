@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
 import { getPapers, getReview, getSummary } from "./api";
-import { LastRuns } from "./components/LastRuns";
 import { NowRunning } from "./components/NowRunning";
-import { Problems } from "./components/Problems";
+import { Outcomes } from "./components/Outcomes";
+import { Overview } from "./components/Overview";
 import { PaperList } from "./components/PaperList";
-import { Progress } from "./components/Progress";
+import { Pipeline } from "./components/Pipeline";
+import { Problems } from "./components/Problems";
 import { Review } from "./components/Review";
 import { Shell } from "./components/Shell";
-import { Stages } from "./components/Stages";
 import { ToneIcon } from "./components/Tone";
 import { formatTime } from "./format";
-import { ALL_STATUSES, statusLabel } from "./statuses";
+import { countsOf, OUTCOMES, plural, SELECTABLE, selectionLabel, STAGES } from "./statuses";
 import { usePoll } from "./usePoll";
 import { useHashStatus } from "./useHashStatus";
+
+const DEFAULT_ORDER = [...STAGES.flatMap((s) => (s.queue ? [s.queue] : [])), ...OUTCOMES];
 
 export function App() {
   const summary = usePoll(getSummary);
@@ -22,10 +24,11 @@ export function App() {
   const lastGood = summary.clock.get();
   const data = summary.data;
   const actions = data?.actions ?? false;
+  const counts = countsOf(data?.documents ?? {}, data?.progress.nothing_to_send ?? 0);
 
-  const hashValid = hashStatus && ALL_STATUSES.includes(hashStatus) ? hashStatus : null;
+  const hashValid = hashStatus && SELECTABLE.includes(hashStatus) ? hashStatus : null;
   const [pinned, setPinned] = useState<string | null>(null);
-  const firstFilled = ALL_STATUSES.find((s) => (data?.documents[s] ?? 0) > 0) ?? ALL_STATUSES[0];
+  const firstFilled = DEFAULT_ORDER.find((s) => counts.of(s) > 0) ?? DEFAULT_ORDER[0];
   const selected = hashValid ?? pinned ?? firstFilled;
 
   useEffect(() => {
@@ -55,19 +58,24 @@ export function App() {
             </span>
           </div>
         )}
-        <div className="alert alert-warn">
-          <ToneIcon tone="warn" />
-          <span>Email is off: notifications are written to files, never sent.</span>
-        </div>
         {data && (
           <>
+            <Overview summary={data} counts={counts} reviewCount={review.data?.length ?? 0} />
+            <Pipeline summary={data} counts={counts} selected={selected} onSelect={select} />
             <NowRunning running={data.running} />
-            <LastRuns runs={data.last_runs} />
-            <Progress progress={data.progress} total={Object.values(data.documents).reduce((a, b) => a + b, 0)} />
-            <Stages documents={data.documents} problemsByStatus={data.problems_by_status} selected={selected} onSelect={select} />
+            <Outcomes
+              counts={counts}
+              notified={data.progress.notified}
+              nothingToSend={data.progress.nothing_to_send}
+              problemsByStatus={data.problems_by_status}
+              selected={selected}
+              onSelect={select}
+            />
             <section className="card" aria-labelledby="papers-h">
-              <h2 className="card-h" id="papers-h">{statusLabel(selected)} papers</h2>
-              <PaperList key={selected} load={loadPapers} actions={actions} empty="No papers at this stage" />
+              <h2 className="card-h" id="papers-h">
+                {selectionLabel(selected)} · {plural(counts.of(selected), "paper")}
+              </h2>
+              <PaperList key={selected} load={loadPapers} actions={actions} empty="No papers here" />
             </section>
             <Problems problems={data.problems} actions={actions} />
             <Review items={review.data} actions={actions} />

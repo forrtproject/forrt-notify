@@ -168,12 +168,11 @@ class Progress:
         return self.notified + self.nothing_to_send
 
 
-def progress_counts(session: Session, now: datetime) -> Progress:
-    counts = document_counts(session)
+def _gated_waiting_ids(now: datetime) -> sa.Select[Any]:
     owner = sa.func.coalesce(FindingRow.document_id, Reference.document_id)
     # Mirrors send_decision: a gated paper waits while it has a passed or live pending finding.
-    waiting = (
-        sa.select(sa.func.count(sa.distinct(owner)))
+    return (
+        sa.select(owner.label("document_id"))
         .select_from(FindingRow)
         .outerjoin(Reference, FindingRow.reference_id == Reference.id)
         .join(Document, Document.id == owner)
@@ -187,7 +186,13 @@ def progress_counts(session: Session, now: datetime) -> Progress:
                 ),
             ),
         )
+        .distinct()
     )
+
+
+def progress_counts(session: Session, now: datetime) -> Progress:
+    counts = document_counts(session)
+    waiting = sa.select(sa.func.count()).select_from(_gated_waiting_ids(now).subquery())
     return Progress(
         enriched=sum(counts.get(status, 0) for status in ENRICHED_OR_LATER),
         notified=counts.get("notified", 0),
@@ -330,11 +335,20 @@ def papers_page(
     status: str,
     limit: int,
     offset: int,
+    now: datetime,
     max_file_mb: int = DEFAULT_MAX_FILE_MB,
 ) -> PaperPage:
+    waiting = Document.id.in_(_gated_waiting_ids(now))
+    where: sa.ColumnElement[bool]
+    if status == "ready":
+        where = sa.and_(Document.status == "gated", waiting)
+    elif status == "done":
+        where = sa.or_(Document.status == "notified", sa.and_(Document.status == "gated", ~waiting))
+    else:
+        where = Document.status == status
     return _paper_page(
         session,
-        Document.status == status,
+        where,
         (Document.id,),
         limit=limit,
         offset=offset,

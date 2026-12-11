@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Running } from "../api";
 import { formatAge } from "../format";
-import { stageLabel } from "../statuses";
 import { ToneIcon } from "./Tone";
 
 const STALE_MS = 2 * 60_000;
@@ -32,21 +31,17 @@ function useNow(intervalMs = 1000): Date {
 
 export function NowRunning({ running }: { running: Running | null | undefined }) {
   const now = useNow();
-  if (running === undefined) return null;
-  if (running === null) return <p className="muted">Nothing running</p>;
+  if (!running) return null;
 
-  const { paper, position, total, step, detail, updated_at } = running;
-  const hasCount = position !== null && total !== null && total > 0;
+  const { paper, step, detail, updated_at } = running;
   const lastSeen = updated_at ?? running.started_at;
   const stale = now.getTime() - new Date(lastSeen).getTime() > STALE_MS;
 
   return (
     <section className="card now-running" aria-labelledby="now-h">
       <div className="card-head">
-        <h2 className="card-h" id="now-h">Now running{running.stage && `: ${stageLabel(running.stage)}`}</h2>
-        <span className="muted">
-          {hasCount && `paper ${position} of ${total} · `}started {formatAge(running.started_at, now)}
-        </span>
+        <h2 className="card-h" id="now-h">Now running</h2>
+        <span className="muted">Started {formatAge(running.started_at, now)}</span>
       </div>
       {paper && (
         <p className="now-paper">
@@ -61,11 +56,6 @@ export function NowRunning({ running }: { running: Running | null | undefined })
         <strong aria-live="polite">{stepLabel(step)}</strong>
         {detail && <span className="muted"> · {detail}</span>}
       </p>
-      {hasCount && (
-        <span className="progress-bar" aria-hidden="true">
-          <span style={{ width: `${Math.min(100, Math.round((position / total) * 100))}%` }} />
-        </span>
-      )}
       {stale ? (
         <p className="now-stale">
           <ToneIcon tone="warn" size={16} /> No update for {formatAge(lastSeen, now).replace(" ago", "")}

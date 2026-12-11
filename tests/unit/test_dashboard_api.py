@@ -209,6 +209,28 @@ def test_papers_unknown_status_is_empty(seeded: Path) -> None:
     assert body == {"total": 0, "rows": []}
 
 
+def test_papers_accepts_the_ready_and_done_filters(db_path: Path) -> None:
+    with Session(make_engine(f"sqlite:///{db_path}")) as s:
+        s.add_all([_doc(1, "gated"), _doc(2, "gated"), _doc(3, "notified")])
+        s.flush()
+        s.add(
+            FindingRow(
+                document_id=1,
+                original_doi="10.1/c",
+                check_module="flora",
+                category="c",
+                confidence="high",
+                gate_status="auto_pass",
+            )
+        )
+        s.commit()
+    client = _client(db_path)
+    ready = client.get("/api/papers", params={"status": "ready"}).json()
+    done = client.get("/api/papers", params={"status": "done"}).json()
+    assert [r["source_id"] for r in ready["rows"]] == ["osf:1"]
+    assert [r["source_id"] for r in done["rows"]] == ["osf:2", "osf:3"]
+
+
 @pytest.mark.parametrize("params", [{"limit": 0}, {"limit": 101}, {"offset": -1}, {}])
 def test_papers_bounds(db_path: Path, params: dict[str, int]) -> None:
     query = {"status": "parsed", **params} if params else {}

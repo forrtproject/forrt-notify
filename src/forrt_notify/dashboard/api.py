@@ -105,7 +105,12 @@ def create_app(
     ) -> Any:
         with Session(engine) as session:
             page = queries.papers_page(
-                session, status=status, limit=limit, offset=offset, max_file_mb=max_file_mb
+                session,
+                status=status,
+                limit=limit,
+                offset=offset,
+                now=clock(),
+                max_file_mb=max_file_mb,
             )
         return jsonable_encoder(dataclasses.asdict(page))
 
