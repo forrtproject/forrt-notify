@@ -1,11 +1,5 @@
 export type Tone = "good" | "warn" | "bad" | "none";
 
-export interface Answer {
-  tone: Tone;
-  verdict: string;
-  text: string;
-}
-
 const WORD: Record<Tone, string> = { good: "OK", warn: "Attention", bad: "Problem", none: "No data" };
 
 const SHAPES: Record<Tone, string> = {
@@ -15,8 +9,6 @@ const SHAPES: Record<Tone, string> = {
   warn: "M12 2.5 22.5 20.5h-21zM11 9h2v6h-2zM11 16.5h2v2h-2z",
 };
 
-export const toneWord = (tone: Tone) => WORD[tone];
-
 export function ToneIcon({ tone, size = 18, label }: { tone: Tone; size?: number; label?: boolean }) {
   return (
     <span className={`tone-icon t-${tone}`}>
@@ -24,15 +16,6 @@ export function ToneIcon({ tone, size = 18, label }: { tone: Tone; size?: number
         <path d={SHAPES[tone]} fillRule="evenodd" stroke="currentColor" strokeWidth="1" strokeLinejoin="round" />
       </svg>
       {label && <span className="visually-hidden">{WORD[tone]}</span>}
-    </span>
-  );
-}
-
-export function Verdict({ tone, children }: { tone: Tone; children: string }) {
-  return (
-    <span className={`verdict t-${tone}`}>
-      <ToneIcon tone={tone} size={16} />
-      {children}
     </span>
   );
 }

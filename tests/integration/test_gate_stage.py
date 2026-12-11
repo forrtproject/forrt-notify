@@ -14,7 +14,7 @@ from forrt_notify.models.db import (
     Reference,
     make_session_factory,
 )
-from forrt_notify.models.repositories import DocumentRepo, FindingRepo, ReferenceRepo
+from forrt_notify.models.repositories import DocumentRepo, ErrorRepo, FindingRepo, ReferenceRepo
 from forrt_notify.models.schemas import (
     ExtractedReference,
     Finding,
@@ -219,3 +219,30 @@ def test_find_ready_end_to_end_after_gate(session_factory):
         mixed: tuple(ids[mixed]),
     }
     assert len(ids[all_pass]) == 2 and len(ids[mixed]) == 1 and ids[rejected] == []
+
+
+def test_gate_failure_records_problem_and_success_clears_it(session_factory, monkeypatch):
+    import forrt_notify.pipeline.gate as stage
+
+    doc_id = seed(session_factory, 1, BANDS)
+    original = stage.gate
+    monkeypatch.setattr(stage, "gate", lambda *a, **k: (_ for _ in ()).throw(KeyError("x")))
+    assert run(session_factory).errors == 1
+    run(session_factory)
+    with session_factory() as s:
+        err = ErrorRepo(s).get(doc_id)
+    assert (err.stage, err.reason, err.attempts, err.last_at) == ("gate", "KeyError", 2, NOW)
+    monkeypatch.setattr(stage, "gate", original)
+    run(session_factory)
+    with session_factory() as s:
+        assert ErrorRepo(s).get(doc_id) is None
+    assert status(session_factory, doc_id) == "gated"
+
+
+def test_gate_only_runs_named_documents(session_factory):
+    first = seed(session_factory, 1, BANDS)
+    second = seed(session_factory, 2, BANDS)
+    result = run(session_factory, document_ids=[second])
+    assert result.gated == 1
+    assert status(session_factory, first) == "checked"
+    assert status(session_factory, second) == "gated"

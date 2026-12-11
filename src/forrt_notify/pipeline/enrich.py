@@ -1,7 +1,8 @@
 import time
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
 
 import structlog
 from sqlalchemy.orm import Session, sessionmaker
@@ -11,6 +12,7 @@ from forrt_notify.logging import get_logger
 from forrt_notify.models.repositories import (
     ArtifactRepo,
     DocumentRepo,
+    ErrorRepo,
     PipelineRunRepo,
     ReferenceRepo,
 )
@@ -24,6 +26,7 @@ from forrt_notify.parsing import (
     enrich_reference,
     parse_cached_references,
 )
+from forrt_notify.pipeline.problems import record_problem
 
 STAGE = "enrich"
 LOOKUP_SOURCES = ("crossref", "openalex")
@@ -51,6 +54,8 @@ def run_enrich(
     max_seconds: float | None,
     run_id: str,
     clock: Callable[[], float] = time.monotonic,
+    document_ids: Collection[int] | None = None,
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> EnrichResult:
     with structlog.contextvars.bound_contextvars(run_id=run_id, stage=STAGE):
         return _run_enrich(
@@ -62,6 +67,8 @@ def run_enrich(
             max_seconds=max_seconds,
             run_id=run_id,
             clock=clock,
+            document_ids=document_ids,
+            now=now,
         )
 
 
@@ -75,6 +82,8 @@ def _run_enrich(
     max_seconds: float | None,
     run_id: str,
     clock: Callable[[], float],
+    document_ids: Collection[int] | None,
+    now: Callable[[], datetime],
 ) -> EnrichResult:
     log = get_logger()
 
@@ -101,7 +110,7 @@ def _run_enrich(
 
     try:
         with session_factory() as session:
-            queue = DocumentRepo(session).pending_for_enrich(limit)
+            queue = DocumentRepo(session).pending_for_enrich(limit, document_ids=document_ids)
         started = clock()
         for index, (document_id, _) in enumerate(queue):
             # index > 0 ensures progress; budget is checked between documents only.
@@ -119,6 +128,7 @@ def _run_enrich(
                     with session_factory.begin() as session:
                         ReferenceRepo(session).update_enrichment(document_id, out)
                         DocumentRepo(session).set_status(document_id, "enriched")
+                        ErrorRepo(session).clear(document_id)
                 except TransientHTTPError as exc:
                     stopped_early = True
                     stop_reason = "lookup_unavailable"
@@ -127,6 +137,9 @@ def _run_enrich(
                 except Exception as exc:
                     errors += 1
                     log.error("enrich_failed", error=repr(exc))
+                    record_problem(
+                        session_factory, document_id, STAGE, type(exc).__name__[:64], now()
+                    )
                     continue
             enriched += 1
             references += len(out)

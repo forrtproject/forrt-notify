@@ -13,11 +13,13 @@ from forrt_notify.gating.send_rule import find_ready
 from forrt_notify.logging import get_logger
 from forrt_notify.models.repositories import (
     DocumentRepo,
+    ErrorRepo,
     FindingRepo,
     NotificationRepo,
     PipelineRunRepo,
 )
 from forrt_notify.models.schemas import DeliveryResult, DeliveryStatus
+from forrt_notify.pipeline.problems import record_problem
 from forrt_notify.rendering.renderer import render
 
 STAGE = "deliver"
@@ -114,6 +116,8 @@ def _run_deliver(
                 now=now(),
             )
             DocumentRepo(session).set_status(document_id, final_status)
+            if final_status == "notified":
+                ErrorRepo(session).clear(document_id)
         statuses[outcome.status.value] += 1
 
     try:
@@ -146,6 +150,7 @@ def _run_deliver(
                     if attempts >= max_attempts:
                         with session_factory.begin() as session:
                             DocumentRepo(session).set_status(document_id, "delivery_failed")
+                        record_problem(session_factory, document_id, STAGE, "parked", now())
                         statuses["parked"] += 1
                         log.warning("delivery_parked", attempts=attempts)
                         continue
@@ -181,6 +186,9 @@ def _run_deliver(
                     log.error("deliver_failed", error_type=type(exc).__name__)
                     outcome = DeliveryResult(status=DeliveryStatus.FAILED)
                     record(document_id, decision.finding_ids, outcome, final_status="gated")
+                    record_problem(
+                        session_factory, document_id, STAGE, type(exc).__name__[:64], now()
+                    )
                     continue
                 failed = outcome.status is DeliveryStatus.FAILED
                 if failed:
@@ -192,6 +200,8 @@ def _run_deliver(
                     outcome,
                     final_status="gated" if failed else "notified",
                 )
+                if failed:
+                    record_problem(session_factory, document_id, STAGE, "delivery_failed", now())
                 if not failed:
                     delivered += 1
     except BaseException as exc:

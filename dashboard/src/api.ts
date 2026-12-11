@@ -1,9 +1,3 @@
-export interface FindingCount {
-  check_module: string;
-  gate_status: string;
-  count: number;
-}
-
 export interface Lease {
   holder: string;
   started_at: string;
@@ -13,42 +7,61 @@ export interface Lease {
 export interface Summary {
   database: string;
   documents: Record<string, number>;
-  findings: FindingCount[];
+  problems: Record<string, number>;
+  problems_by_status: Record<string, number>;
   review: { pending: number; next_expiry: string | null };
-  notifications: Record<string, number>;
   lease: Lease | null;
+  actions: boolean;
 }
 
-export interface Run {
-  id: number;
+export interface PaperError {
   stage: string;
-  source: string | null;
-  started_at: string;
-  finished_at: string | null;
-  duration_seconds: number | null;
-  items_processed: number;
-  errors_count: number;
-  stopped_early: boolean | null;
-  meta: Record<string, unknown>;
+  reason: string;
+  attempts: number;
+  last_at: string;
+  kind: "failed" | "skipped" | "parked";
 }
 
-export interface DocumentRow {
+export interface Paper {
   source_id: string;
   title: string;
-  provider: string | null;
-  status: string;
   doi: string | null;
-  published_at: string;
+  provider: string | null;
+  published_at: string | null;
+  status: string;
+  references: number;
+  findings: number;
+  retry_stage: string | null;
+  error: PaperError | null;
 }
 
-export interface ActivityDay {
-  date: string;
-  statuses: Record<string, number>;
+export interface Page {
+  total: number;
+  rows: Paper[];
 }
 
-export interface Activity {
-  days: ActivityDay[];
-  providers: Record<string, number>;
+export interface ReviewItem {
+  finding_id: number;
+  preprint_title: string;
+  preprint_doi: string | null;
+  check_module: string;
+  category: string | null;
+  reference_text: string | null;
+  cited_doi: string | null;
+  matched_doi: string | null;
+  distance: number | null;
+  evidence: string | null;
+  created_at: string | null;
+  expires_at: string | null;
+}
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
 }
 
 async function get<T>(url: string): Promise<T> {
@@ -57,30 +70,41 @@ async function get<T>(url: string): Promise<T> {
   return (await response.json()) as T;
 }
 
-// generated_at changes on every request, so drop it or every poll would look like new data.
-export const getSummary = async (): Promise<Summary> => {
-  const { generated_at: _ignored, ...summary } = await get<Summary & { generated_at?: string }>("/api/summary");
-  return summary;
-};
-
-export const getRuns = async (limit = 50, stage?: string) =>
-  (await get<{ runs: Run[] }>(`/api/runs?${stage ? `stage=${stage}&` : ""}limit=${limit}`)).runs;
-
-export interface StepPage {
-  step: string;
-  total: number;
-  columns: string[];
-  rows: (string | number | null)[][];
+async function detailOf(response: Response): Promise<string> {
+  try {
+    const body = (await response.json()) as { detail?: unknown };
+    if (typeof body.detail === "string") return body.detail;
+  } catch {
+    // Non-JSON error body: fall through to the status.
+  }
+  return `HTTP ${response.status}`;
 }
 
-export const getStepItems = (step: string, limit = 10, offset = 0) =>
-  get<StepPage>(`/api/steps/${step}?limit=${limit}&offset=${offset}`);
+export async function post<T>(url: string, body?: unknown): Promise<T> {
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "X-Forrt-Notify": "1", "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!response.ok) throw new ApiError(response.status, await detailOf(response));
+  return (await response.json()) as T;
+}
 
-export const getDocuments = async (status: string, limit = 100) =>
-  (
-    await get<{ documents: DocumentRow[] }>(
-      `/api/documents?status=${encodeURIComponent(status)}&limit=${limit}`,
-    )
-  ).documents;
+export const getSummary = () => get<Summary>("/api/summary");
 
-export const getActivity = (days = 30) => get<Activity>(`/api/activity?days=${days}`);
+export const getPapers = (status: string, limit: number, offset = 0) =>
+  get<Page>(`/api/papers?status=${encodeURIComponent(status)}&limit=${limit}&offset=${offset}`);
+
+export const getProblems = (stage: string, limit: number, offset = 0) =>
+  get<Page>(`/api/problems?stage=${encodeURIComponent(stage)}&limit=${limit}&offset=${offset}`);
+
+export const getReview = async () => (await get<{ items: ReviewItem[] }>("/api/review")).items;
+
+export const retryPaper = (sourceId: string) =>
+  post<{ stage: string }>(`/api/papers/${encodeURIComponent(sourceId)}/retry`);
+
+export const retryStage = (stage: string) =>
+  post<{ count: number }>(`/api/problems/${encodeURIComponent(stage)}/retry`);
+
+export const decide = (findingId: number, verdict: "approve" | "reject", note: string) =>
+  post<{ status: string }>(`/api/review/${findingId}/${verdict}`, note ? { note } : {});

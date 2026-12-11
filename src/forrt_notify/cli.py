@@ -1,14 +1,17 @@
 import signal
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Annotated, Any
 
 import typer
 
 from forrt_notify import __version__
 from forrt_notify.parsing import Skip
+
+if TYPE_CHECKING:
+    import subprocess
 
 app = typer.Typer(name="forrt-notify", no_args_is_help=True)
 
@@ -245,6 +248,7 @@ def _parse_runner(
     max_seconds: float | None,
     run_id: str,
     retry_unsupported: bool = False,
+    document_ids: Collection[int] | None = None,
 ) -> Any:
     import httpx
 
@@ -283,11 +287,17 @@ def _parse_runner(
             soffice_bin=find_soffice(settings.parsing.soffice_bin),
             refetch=refetch,
             retry_unsupported=retry_unsupported,
+            document_ids=document_ids,
         )
 
 
 def _enrich_runner(
-    settings: Any, session_factory: Any, limit: int, max_seconds: float | None, run_id: str
+    settings: Any,
+    session_factory: Any,
+    limit: int,
+    max_seconds: float | None,
+    run_id: str,
+    document_ids: Collection[int] | None = None,
 ) -> Any:
     from forrt_notify.parsing import TeiCache
     from forrt_notify.pipeline.enrich import run_enrich
@@ -301,11 +311,17 @@ def _enrich_runner(
             limit=limit,
             max_seconds=max_seconds,
             run_id=run_id,
+            document_ids=document_ids,
         )
 
 
 def _check_runner(
-    settings: Any, session_factory: Any, limit: int, max_seconds: float | None, run_id: str
+    settings: Any,
+    session_factory: Any,
+    limit: int,
+    max_seconds: float | None,
+    run_id: str,
+    document_ids: Collection[int] | None = None,
 ) -> Any:
     from forrt_notify.pipeline.check import run_checks
 
@@ -316,11 +332,17 @@ def _check_runner(
             limit=limit,
             max_seconds=max_seconds,
             run_id=run_id,
+            document_ids=document_ids,
         )
 
 
 def _gate_runner(
-    settings: Any, session_factory: Any, limit: int, max_seconds: float | None, run_id: str
+    settings: Any,
+    session_factory: Any,
+    limit: int,
+    max_seconds: float | None,
+    run_id: str,
+    document_ids: Collection[int] | None = None,
 ) -> Any:
     from forrt_notify.pipeline.gate import run_gate
 
@@ -330,6 +352,7 @@ def _gate_runner(
         limit=limit,
         max_seconds=max_seconds,
         run_id=run_id,
+        document_ids=document_ids,
     )
 
 
@@ -368,25 +391,113 @@ def _run_stage(name: str, runner: Any, *args: Any) -> None:
 
 
 def _run_parse_stage(
-    limit: int, max_seconds: float | None, retry_unsupported: bool, run_id: str
+    limit: int,
+    max_seconds: float | None,
+    retry_unsupported: bool,
+    run_id: str,
+    document_ids: Collection[int] | None = None,
 ) -> None:
-    _run_stage("parse", _parse_runner, limit, max_seconds, run_id, retry_unsupported)
+    _run_stage("parse", _parse_runner, limit, max_seconds, run_id, retry_unsupported, document_ids)
 
 
-def _run_enrich_stage(limit: int, max_seconds: float | None, run_id: str) -> None:
-    _run_stage("enrich", _enrich_runner, limit, max_seconds, run_id)
+def _run_enrich_stage(
+    limit: int, max_seconds: float | None, run_id: str, document_ids: Collection[int] | None = None
+) -> None:
+    _run_stage("enrich", _enrich_runner, limit, max_seconds, run_id, document_ids)
 
 
-def _run_check_stage(limit: int, max_seconds: float | None, run_id: str) -> None:
-    _run_stage("check", _check_runner, limit, max_seconds, run_id)
+def _run_check_stage(
+    limit: int, max_seconds: float | None, run_id: str, document_ids: Collection[int] | None = None
+) -> None:
+    _run_stage("check", _check_runner, limit, max_seconds, run_id, document_ids)
 
 
-def _run_gate_stage(limit: int, max_seconds: float | None, run_id: str) -> None:
-    _run_stage("gate", _gate_runner, limit, max_seconds, run_id)
+def _run_gate_stage(
+    limit: int, max_seconds: float | None, run_id: str, document_ids: Collection[int] | None = None
+) -> None:
+    _run_stage("gate", _gate_runner, limit, max_seconds, run_id, document_ids)
 
 
 def _run_deliver_stage(limit: int, max_seconds: float | None, run_id: str) -> None:
     _run_stage("deliver", _deliver_runner, limit, max_seconds, run_id)
+
+
+def _plan_retry(session_factory: Any, papers: list[str], stage: str | None) -> dict[str, list[int]]:
+    from forrt_notify.models.repositories import DocumentRepo
+    from forrt_notify.pipeline.retry import retry_stage, retryable_problem_ids
+
+    with session_factory() as session:
+        if stage is not None:
+            ids = retryable_problem_ids(session, stage)
+            return {stage: ids} if ids else {}
+        repo = DocumentRepo(session)
+        found = {p: repo.id_by_source_id(p) for p in papers}
+        unknown = [p for p, document_id in found.items() if document_id is None]
+        if unknown:
+            typer.echo(f"unknown paper: {', '.join(unknown)}", err=True)
+            raise typer.Exit(2)
+        by_stage: dict[str, list[int]] = {}
+        for source_id, document_id in found.items():
+            assert document_id is not None
+            status = repo.status(document_id)
+            at = None if status is None else retry_stage(status)
+            if at is None:
+                typer.echo(f"{source_id} cannot be retried from status {status}", err=True)
+                raise typer.Exit(2)
+            by_stage.setdefault(at, []).append(document_id)
+        return by_stage
+
+
+def _requeue_ids(session_factory: Any, ids: list[int]) -> None:
+    from forrt_notify.pipeline.retry import requeue
+
+    with session_factory.begin() as session:
+        for document_id in ids:
+            requeue(session, document_id)
+
+
+@app.command("retry")
+def retry_command(
+    paper: Annotated[
+        list[str] | None, typer.Option("--paper", help="Paper source id to retry (repeatable).")
+    ] = None,
+    stage: str | None = typer.Option(None, "--stage", help="Retry every paper stuck at a stage."),
+) -> None:
+    import time
+
+    from forrt_notify.config import load_settings
+    from forrt_notify.logging import new_run_id
+    from forrt_notify.pipeline.retry import RETRY_STAGES
+
+    papers = paper or []
+    if bool(papers) == (stage is not None):
+        typer.echo("give exactly one of --paper or --stage", err=True)
+        raise typer.Exit(2)
+    if stage is not None and stage not in RETRY_STAGES:
+        typer.echo(f"stage must be one of: {', '.join(RETRY_STAGES)}", err=True)
+        raise typer.Exit(2)
+    run_id = new_run_id()
+    runners = {
+        "parse": lambda ids, left: _run_parse_stage(len(ids), left, False, run_id, ids),
+        "enrich": lambda ids, left: _run_enrich_stage(len(ids), left, run_id, ids),
+        "check": lambda ids, left: _run_check_stage(len(ids), left, run_id, ids),
+        "gate": lambda ids, left: _run_gate_stage(len(ids), left, run_id, ids),
+    }
+    exit_code = 0
+    with _leased(run_id, None) as (budget, renew):
+        started = time.monotonic()
+        session_factory = _session_factory(load_settings())
+        planned = _plan_retry(session_factory, papers, stage)
+        for name in RETRY_STAGES:
+            if name not in planned:
+                continue
+            renew()
+            _requeue_ids(session_factory, planned[name])
+            try:
+                runners[name](planned[name], max(budget - (time.monotonic() - started), 0.0))
+            except typer.Exit as done:
+                exit_code = max(exit_code, done.exit_code or 0)
+    raise typer.Exit(exit_code)
 
 
 @app.command("run-all")
@@ -618,6 +729,22 @@ def review_expire() -> None:
     typer.echo(f"expired {count}")
 
 
+def _launch_cli(args: list[str]) -> "subprocess.Popen[bytes]":
+    import subprocess
+    import sys
+    import tempfile
+
+    log_path = Path(tempfile.gettempdir()) / "forrt-notify-retry.log"
+    with log_path.open("ab") as log:
+        return subprocess.Popen(
+            [sys.executable, "-m", "forrt_notify", *args],
+            stdin=subprocess.DEVNULL,
+            stdout=log,
+            stderr=log,
+            start_new_session=True,
+        )
+
+
 _LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
 _LOCAL_ALLOWED_HOSTS = ("127.0.0.1", "localhost", "[::1]", "::1")
 
@@ -626,6 +753,7 @@ _LOCAL_ALLOWED_HOSTS = ("127.0.0.1", "localhost", "[::1]", "::1")
 def dashboard_command(
     host: str = typer.Option("127.0.0.1", "--host", help="Interface to bind."),
     port: int = typer.Option(8765, "--port", help="Port to listen on."),
+    read_only: bool = typer.Option(False, "--read-only", help="Disable retry and review actions."),
 ) -> None:
     try:
         import uvicorn
@@ -641,7 +769,7 @@ def dashboard_command(
     from sqlalchemy.exc import ArgumentError
 
     from forrt_notify.config import load_settings
-    from forrt_notify.models.db import database_label, make_readonly_engine
+    from forrt_notify.models.db import database_label, make_engine, make_readonly_engine
 
     url = load_settings().database_url
     try:
@@ -666,11 +794,15 @@ def dashboard_command(
         typer.echo(
             'Frontend not built: run "npm ci && npm run build" in dashboard/. Serving the API only.'
         )
+    local = host in _LOCAL_HOSTS
+    actions = local and not read_only
     web = create_app(
         engine,
         database=database_label(url),
         static_dir=static_dir,
-        allowed_hosts=list(_LOCAL_ALLOWED_HOSTS) if host in _LOCAL_HOSTS else None,
+        allowed_hosts=list(_LOCAL_ALLOWED_HOSTS) if local else None,
+        write_engine=make_engine(url) if actions else None,
+        launcher=_launch_cli if actions else None,
     )
     shown = f"[{host}]" if ":" in host else host
     typer.echo(f"Dashboard: http://{shown}:{port}")

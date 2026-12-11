@@ -11,6 +11,7 @@ from forrt_notify.gating.validator import GateDecision, GateStatus
 from forrt_notify.models.db import (
     Document,
     DocumentArtifact,
+    DocumentError,
     DocumentRelatedDoi,
     FindingRow,
     Notification,
@@ -29,6 +30,10 @@ from forrt_notify.models.schemas import (
     SourceDocument,
     WorkType,
 )
+
+
+def _id_filter(document_ids: Collection[int] | None) -> ColumnElement[bool]:
+    return true() if document_ids is None else Document.id.in_(document_ids)
 
 
 class DocumentRepo:
@@ -94,8 +99,11 @@ class DocumentRepo:
         exclude_mime_types: Collection[str] = (),
         *,
         include_unsupported: bool = False,
+        document_ids: Collection[int] | None = None,
     ) -> list[tuple[int, SourceDocument]]:
-        condition: ColumnElement[bool] = Document.file_url.is_not(None)
+        condition: ColumnElement[bool] = and_(
+            Document.file_url.is_not(None), _id_filter(document_ids)
+        )
         if exclude_mime_types:
             condition = and_(condition, self._mime_not_in(exclude_mime_types))
         statuses = ("ingested", "unsupported") if include_unsupported else ("ingested",)
@@ -119,17 +127,32 @@ class DocumentRepo:
     def _mime_not_in(mime_types: Collection[str]) -> Any:
         return or_(Document.file_mime.is_(None), Document.file_mime.not_in(mime_types))
 
-    def pending_for_enrich(self, limit: int) -> list[tuple[int, SourceDocument]]:
-        return self._with_status(("parsed",), true(), limit)
+    def pending_for_enrich(
+        self, limit: int, *, document_ids: Collection[int] | None = None
+    ) -> list[tuple[int, SourceDocument]]:
+        return self._with_status(("parsed",), _id_filter(document_ids), limit)
 
-    def pending_for_check(self, limit: int) -> list[tuple[int, SourceDocument]]:
-        return self._with_status(("enriched",), true(), limit)
+    def pending_for_check(
+        self, limit: int, *, document_ids: Collection[int] | None = None
+    ) -> list[tuple[int, SourceDocument]]:
+        return self._with_status(("enriched",), _id_filter(document_ids), limit)
 
-    def pending_for_gate(self, limit: int) -> list[tuple[int, SourceDocument]]:
-        return self._with_status(("checked",), true(), limit)
+    def pending_for_gate(
+        self, limit: int, *, document_ids: Collection[int] | None = None
+    ) -> list[tuple[int, SourceDocument]]:
+        return self._with_status(("checked",), _id_filter(document_ids), limit)
 
-    def without_file(self, limit: int) -> list[tuple[int, SourceDocument]]:
-        return self._ingested(Document.file_url.is_(None), limit)
+    def without_file(
+        self, limit: int, *, document_ids: Collection[int] | None = None
+    ) -> list[tuple[int, SourceDocument]]:
+        condition = and_(Document.file_url.is_(None), _id_filter(document_ids))
+        return self._ingested(condition, limit)
+
+    def status(self, document_id: int) -> str | None:
+        return self._session.scalar(select(Document.status).where(Document.id == document_id))
+
+    def id_by_source_id(self, source_id: str) -> int | None:
+        return self._session.scalar(select(Document.id).where(Document.source_id == source_id))
 
     def set_status(self, document_id: int, status: str) -> None:
         row = self._session.get(Document, document_id)
@@ -174,6 +197,36 @@ class DocumentRepo:
             published_at=row.published_at,
             metadata=dict(row.metadata_json),
         )
+
+
+class ErrorRepo:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def record(self, document_id: int, stage: str, reason: str, now: datetime) -> None:
+        row = self._session.get(DocumentError, document_id)
+        if row is None:
+            self._session.add(
+                DocumentError(
+                    document_id=document_id,
+                    stage=stage,
+                    reason=reason[:64],
+                    attempts=1,
+                    last_at=now,
+                )
+            )
+        else:
+            row.attempts = row.attempts + 1 if row.stage == stage else 1
+            row.stage = stage
+            row.reason = reason[:64]
+            row.last_at = now
+        self._session.flush()
+
+    def clear(self, document_id: int) -> None:
+        self._session.execute(delete(DocumentError).where(DocumentError.document_id == document_id))
+
+    def get(self, document_id: int) -> DocumentError | None:
+        return self._session.get(DocumentError, document_id)
 
 
 class ArtifactRepo:

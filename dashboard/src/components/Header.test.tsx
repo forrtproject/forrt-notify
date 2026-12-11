@@ -24,3 +24,10 @@ test("shows the holder when a lease is held", () => {
   expect(screen.getByText(/Running · run-all-abc · until \d\d:\d\d/)).toBeInTheDocument();
   expect(screen.getByText(/Updated just now/)).toBeInTheDocument();
 });
+
+test("shows Read-only only when actions are off", () => {
+  const { rerender } = render(<Header lease={null} updatedAt={now} actions />);
+  expect(screen.queryByText("Read-only")).toBeNull();
+  rerender(<Header lease={null} updatedAt={now} actions={false} />);
+  expect(screen.getByText("Read-only")).toBeInTheDocument();
+});

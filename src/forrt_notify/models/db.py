@@ -59,6 +59,18 @@ class Document(Base):
     ingested_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utcnow)
 
 
+class DocumentError(Base):
+    __tablename__ = "document_errors"
+
+    document_id: Mapped[int] = mapped_column(
+        sa.ForeignKey("documents.id", ondelete="CASCADE"), primary_key=True
+    )
+    stage: Mapped[str] = mapped_column(sa.String(16))
+    reason: Mapped[str] = mapped_column(sa.String(64))
+    attempts: Mapped[int]
+    last_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
 class DocumentRelatedDoi(Base):
     __tablename__ = "document_related_dois"
 

@@ -24,12 +24,13 @@ from forrt_notify.models.db import (
     make_engine,
     make_session_factory,
 )
-from forrt_notify.models.repositories import DocumentRepo
+from forrt_notify.models.repositories import DocumentRepo, ErrorRepo
 from forrt_notify.models.schemas import SourceDocument, WorkType
 from forrt_notify.parsing import GrobidClient, TeiCache
 from forrt_notify.pipeline.parse import run_parse
 from forrt_notify.sources.osf_preprints import OsfPreprintsAdapter
 
+NOW = datetime(2026, 11, 1, tzinfo=UTC)
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TEI = (REPO_ROOT / "tests" / "fixtures" / "grobid" / "3eazu_v1.tei.xml").read_text()
 GROBID = "http://grobid.test"
@@ -587,3 +588,55 @@ def test_undecodable_xml_bytes_are_jats_invalid(session_factory, tmp_path):
         result = parse(session_factory, tmp_path)
     assert result.skipped == {"jats_invalid": 1}
     assert status_of(session_factory, doc_id) == "skipped"
+
+
+def error_of(sf, doc_id):
+    with sf() as s:
+        return ErrorRepo(s).get(doc_id)
+
+
+def test_no_file_skip_records_problem(session_factory, tmp_path):
+    (doc_id,) = seed(session_factory, make_doc(1, with_file=False))
+    parse(session_factory, tmp_path, refetch=None, now=lambda: NOW)
+    err = error_of(session_factory, doc_id)
+    assert (err.stage, err.reason, err.attempts, err.last_at) == ("parse", "no_file", 1, NOW)
+
+
+def test_parse_crash_records_problem_and_success_clears_it(session_factory, tmp_path):
+    (doc_id,) = seed(session_factory, make_doc(1))
+    with respx.mock(assert_all_called=False) as router:
+        serve(router, 1)
+        router.post(PROCESS).mock(side_effect=httpx.ConnectError("refused"))
+        parse(session_factory, tmp_path, now=lambda: NOW)
+    err = error_of(session_factory, doc_id)
+    assert (err.stage, err.attempts) == ("parse", 1)
+    with respx.mock(assert_all_called=False) as router:
+        serve(router, 1)
+        router.post(PROCESS).mock(return_value=httpx.Response(200, text=TEI))
+        parse(session_factory, tmp_path)
+    assert status_of(session_factory, doc_id) == "parsed"
+    assert error_of(session_factory, doc_id) is None
+
+
+def test_parse_only_runs_named_documents(session_factory, tmp_path):
+    first, second = seed(session_factory, make_doc(1), make_doc(2))
+    with respx.mock(assert_all_called=False) as router:
+        serve(router, 1)
+        serve(router, 2)
+        router.post(PROCESS).mock(return_value=httpx.Response(200, text=TEI))
+        result = parse(session_factory, tmp_path, document_ids=[second])
+    assert result.parsed == 1
+    assert status_of(session_factory, first) == "ingested"
+    assert status_of(session_factory, second) == "parsed"
+
+
+def test_recording_failure_does_not_change_control_flow(session_factory, tmp_path, monkeypatch):
+    def boom(*args, **kwargs):
+        raise RuntimeError("db gone")
+
+    monkeypatch.setattr(ErrorRepo, "record", boom)
+    (doc_id,) = seed(session_factory, make_doc(1, with_file=False))
+    result = parse(session_factory, tmp_path, refetch=None)
+    assert result.skipped == {"no_file": 1}
+    assert status_of(session_factory, doc_id) == "skipped"
+    assert error_of(session_factory, doc_id) is None
