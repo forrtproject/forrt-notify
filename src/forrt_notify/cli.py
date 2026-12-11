@@ -675,3 +675,43 @@ def dashboard_command(
     shown = f"[{host}]" if ":" in host else host
     typer.echo(f"Dashboard: http://{shown}:{port}")
     uvicorn.run(web, host=host, port=port, log_level="warning")
+
+
+@app.command("calibrate")
+def calibrate_command(
+    labels_file: Path,
+    label_column: str = typer.Option("correct", "--label-column", help="Column holding the label."),
+    max_wrong_rate: float = typer.Option(0.0, "--max-wrong-rate", min=0, max=1),
+    max_lost_rate: float = typer.Option(0.05, "--max-lost-rate", min=0, max=1),
+) -> None:
+    import csv
+    import json
+    from dataclasses import asdict
+
+    from forrt_notify.config import load_settings
+    from forrt_notify.gating.calibration import evaluate, load_labels, suggest
+
+    try:
+        labels = load_labels(labels_file, label_column=label_column)
+    except (ValueError, OSError, csv.Error) as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from exc
+    if not labels:
+        typer.echo(f"No labelled rows in {labels_file}", err=True)
+        raise typer.Exit(1)
+    gating = load_settings().gating
+    auto_pass_max, review_max = suggest(
+        labels, max_wrong_rate=max_wrong_rate, max_lost_rate=max_lost_rate
+    )
+    payload = {
+        "rows": len(labels),
+        "current": asdict(
+            evaluate(labels, auto_pass_max=gating.auto_pass_max, review_max=gating.review_max)
+        ),
+        "suggested": {
+            "auto_pass_max": auto_pass_max,
+            "review_max": review_max,
+            "report": asdict(evaluate(labels, auto_pass_max=auto_pass_max, review_max=review_max)),
+        },
+    }
+    typer.echo(json.dumps(payload, indent=2))

@@ -9,6 +9,11 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U notify"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   grobid:
     image: grobid/grobid:0.8.2.1-full
@@ -17,5 +22,22 @@ services:
     ports:
       - "8070:8070"
 
+  pipeline:
+    build: .
+    profiles: ["pipeline"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      grobid:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgresql+psycopg://notify:notify@postgres:5432/notify
+      GROBID_URL: http://grobid:8070
+    volumes:
+      - pipeline-data:/app/data
+    entrypoint: ["sh", "-c"]
+    command: ["forrt-notify db upgrade && forrt-notify run-all --limit 50"]
+
 volumes:
   pgdata:
+  pipeline-data:

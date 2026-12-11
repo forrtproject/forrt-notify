@@ -55,6 +55,24 @@ This repository intentionally contains only the **open, auditable scientific eng
 
 Corresponding-author email extraction from PDFs, live email sending, opt-out/suppression operations, and production deployment secrets/manifests live in a separate **private** FORRT operational repository ([`forrtproject/forrt-notify-ops`](https://github.com/forrtproject/forrt-notify-ops), FORRT team access only) that installs `forrt-notify` as a library and registers delivery plugins via Python entry points. Separating these layers prevents publishing a turnkey academic email-harvesting toolkit while keeping the screening engine open for inspection and direct integration by preprint servers and platforms (such as OSF, PCI, ZPID, or Metacheck).
 
+## Docker
+
+```bash
+docker build -t forrt-notify .
+docker run --rm forrt-notify --help
+docker compose --profile pipeline up pipeline   # Postgres + GROBID + db upgrade + run-all --limit 50
+```
+
+The image runs as a non-root user and delivery stays dry-run only; no live sending is configured.
+
+## Calibrating thresholds
+
+```bash
+forrt-notify calibrate sample.csv
+```
+
+The CSV needs a `correct` column (yes/no) and a distance: `match_distance`, or `raw_reference_grobid` + `apa_reference`, or `raw_citation` + `formatted_citation`. It prints the current gating bands and suggested `auto_pass_max` / `review_max`; use `--label-column` for a different label column.
+
 ## Key documents & links
 
 - **[SPEC.md](SPEC.md)** — Full technical specification and milestone roadmap
