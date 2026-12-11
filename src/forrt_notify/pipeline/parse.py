@@ -42,6 +42,7 @@ class ParseResult:
     cache_hits: int
     errors: int
     stopped_early: bool
+    stop_reason: str | None = None
 
 
 def run_parse(
@@ -102,6 +103,7 @@ def _run_parse(
     parsed = references = cache_hits = errors = 0
     skipped: Counter[str] = Counter()
     stopped_early = False
+    stop_reason: str | None = None
     in_flight = False
 
     def result() -> ParseResult:
@@ -113,6 +115,7 @@ def _run_parse(
             cache_hits=cache_hits,
             errors=errors,
             stopped_early=stopped_early,
+            stop_reason=stop_reason,
         )
 
     def skip(document_id: int, reason: str, *, status: str | None) -> None:
@@ -144,6 +147,7 @@ def _run_parse(
             # index > 0 guarantees progress even when the budget is already spent.
             if index and max_seconds is not None and clock() - started >= max_seconds:
                 stopped_early = True
+                stop_reason = "time_budget"
                 log.warning("parse_budget_exhausted", unprocessed=len(queue) - index)
                 break
             if index:
@@ -177,6 +181,7 @@ def _run_parse(
                 except Exception as exc:
                     errors += 1
                     stopped_early = True
+                    stop_reason = "parse_failed"
                     log.error("parse_failed", error=repr(exc))
                     break
                 if isinstance(outcome, str):
@@ -204,6 +209,7 @@ def _run_parse(
                         "cache_hits": cache_hits,
                         "references": references,
                         "stopped_early": stopped_early,
+                        "stop_reason": stop_reason,
                     },
                 )
         except Exception as finish_exc:

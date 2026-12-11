@@ -38,6 +38,7 @@ class EnrichResult:
     distances: int
     errors: int
     stopped_early: bool
+    stop_reason: str | None = None
 
 
 def run_enrich(
@@ -83,6 +84,7 @@ def _run_enrich(
     enriched = references = distances = errors = 0
     dois_found: Counter[str] = Counter()
     stopped_early = False
+    stop_reason: str | None = None
     in_flight = False
 
     def result() -> EnrichResult:
@@ -94,6 +96,7 @@ def _run_enrich(
             distances=distances,
             errors=errors,
             stopped_early=stopped_early,
+            stop_reason=stop_reason,
         )
 
     try:
@@ -104,6 +107,7 @@ def _run_enrich(
             # index > 0 ensures progress; budget is checked between documents only.
             if index and max_seconds is not None and clock() - started >= max_seconds:
                 stopped_early = True
+                stop_reason = "time_budget"
                 log.warning("enrich_budget_exhausted", unprocessed=len(queue) - index)
                 break
             with structlog.contextvars.bound_contextvars(document_id=document_id):
@@ -117,6 +121,7 @@ def _run_enrich(
                         DocumentRepo(session).set_status(document_id, "enriched")
                 except TransientHTTPError as exc:
                     stopped_early = True
+                    stop_reason = "lookup_unavailable"
                     log.warning("enrich_transient_error", error=repr(exc))
                     break
                 except Exception as exc:
@@ -148,6 +153,7 @@ def _run_enrich(
                         "dois_found": dict(dois_found),
                         "distances": distances,
                         "stopped_early": stopped_early,
+                        "stop_reason": stop_reason,
                     },
                 )
         except Exception as finish_exc:

@@ -301,6 +301,7 @@ def test_grobid_down_stops_run_and_leaves_document_ingested(session_factory, tmp
         router.post(PROCESS).mock(side_effect=httpx.ConnectError("refused"))
         result = parse(session_factory, tmp_path)
     assert result.stopped_early and result.errors == 1 and result.parsed == 0
+    assert result.stop_reason == "parse_failed"
     assert status_of(session_factory, first) == "ingested"
     assert status_of(session_factory, second) == "ingested"
     with session_factory() as s:
@@ -477,6 +478,7 @@ def test_zero_budget_processes_exactly_one_document(session_factory, tmp_path):
         router.post(PROCESS).mock(return_value=httpx.Response(200, text=TEI))
         result = parse(session_factory, tmp_path, max_seconds=0)
     assert result.parsed == 1 and result.stopped_early and result.errors == 0
+    assert result.stop_reason == "time_budget"
 
 
 def test_log_context_carries_run_id_stage_and_document_id(session_factory, tmp_path, capsys):

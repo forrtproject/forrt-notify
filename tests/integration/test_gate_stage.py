@@ -173,6 +173,7 @@ def test_budget_stops_between_documents(session_factory):
     ticks = iter([0.0, 10.0, 20.0])
     result = run(session_factory, max_seconds=5, clock=lambda: next(ticks))
     assert (result.gated, result.stopped_early) == (1, True)
+    assert result.stop_reason == "time_budget"
     assert status(session_factory, second) == "checked"
 
 
@@ -184,6 +185,7 @@ def test_pipeline_run_row_written(session_factory):
     assert row.stage == "gate" and row.finished_at is not None
     assert row.items_processed == 1 and row.errors_count == 0
     assert row.meta_json["run_id"] == "r1"
+    assert row.meta_json["stop_reason"] is None
     assert row.meta_json["outcomes"] == {"auto_pass": 2, "pending_review": 1, "rejected": 1}
 
 

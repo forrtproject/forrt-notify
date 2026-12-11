@@ -214,6 +214,7 @@ def test_delivery_aborted_stops_run(sf):
     result = deliver(sf, sink)
     assert len(sink.payloads) == 1
     assert (result.errors, result.stopped_early) == (1, True)
+    assert result.stop_reason == "delivery_aborted"
     assert status(sf, first) == "gated"
     assert status(sf, second) == "gated"
     assert notifications(sf) == [(first, "failed")]
@@ -236,6 +237,7 @@ def test_budget_stops_between_documents(sf):
     result = deliver(sf, sink, max_seconds=1.0, clock=lambda: next(ticks))
     assert len(sink.payloads) == 1
     assert result.stopped_early is True
+    assert result.stop_reason == "time_budget"
 
 
 def test_json_file_sink_end_to_end(sf, tmp_path):

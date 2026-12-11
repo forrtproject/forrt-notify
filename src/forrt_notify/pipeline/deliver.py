@@ -30,6 +30,7 @@ class DeliverResult:
     statuses: dict[str, int]
     errors: int
     stopped_early: bool
+    stop_reason: str | None = None
 
 
 def run_deliver(
@@ -84,6 +85,7 @@ def _run_deliver(
     delivered = errors = 0
     statuses: Counter[str] = Counter()
     stopped_early = False
+    stop_reason: str | None = None
     in_flight = False
 
     def result() -> DeliverResult:
@@ -93,6 +95,7 @@ def _run_deliver(
             statuses=dict(statuses),
             errors=errors,
             stopped_early=stopped_early,
+            stop_reason=stop_reason,
         )
 
     def record(
@@ -126,6 +129,7 @@ def _run_deliver(
             # index > 0 ensures progress; budget is checked between documents only.
             if index and max_seconds is not None and clock() - started >= max_seconds:
                 stopped_early = True
+                stop_reason = "time_budget"
                 log.warning("deliver_budget_exhausted", unprocessed=len(ready) - index)
                 break
             with structlog.contextvars.bound_contextvars(document_id=document_id):
@@ -163,6 +167,7 @@ def _run_deliver(
                 except DeliveryAborted as exc:
                     errors += 1
                     stopped_early = True
+                    stop_reason = "delivery_aborted"
                     log.error("delivery_aborted", error_type=type(exc).__name__)
                     record(
                         document_id,
@@ -206,6 +211,7 @@ def _run_deliver(
                         "run_id": run_id,
                         "statuses": dict(statuses),
                         "stopped_early": stopped_early,
+                        "stop_reason": stop_reason,
                     },
                 )
         except Exception as finish_exc:

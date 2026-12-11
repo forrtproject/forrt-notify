@@ -25,6 +25,7 @@ class CheckResult:
     findings: dict[str, int]
     errors: int
     stopped_early: bool
+    stop_reason: str | None = None
 
 
 def run_checks(
@@ -64,6 +65,7 @@ def _run_checks(
     checked = errors = 0
     findings: Counter[str] = Counter()
     stopped_early = False
+    stop_reason: str | None = None
     in_flight = False
 
     def result() -> CheckResult:
@@ -73,6 +75,7 @@ def _run_checks(
             findings=dict(findings),
             errors=errors,
             stopped_early=stopped_early,
+            stop_reason=stop_reason,
         )
 
     try:
@@ -81,6 +84,7 @@ def _run_checks(
                 module.refresh_reference_data()
         except Exception as exc:
             stopped_early = True
+            stop_reason = "reference_data_unavailable"
             errors += 1
             log.error("check_reference_data_unavailable", error=repr(exc))
         else:
@@ -91,6 +95,7 @@ def _run_checks(
                 # index > 0 ensures progress; budget is checked between documents only.
                 if index and max_seconds is not None and clock() - started >= max_seconds:
                     stopped_early = True
+                    stop_reason = "time_budget"
                     log.warning("check_budget_exhausted", unprocessed=len(queue) - index)
                     break
                 with structlog.contextvars.bound_contextvars(document_id=document_id):
@@ -130,6 +135,7 @@ def _run_checks(
                         "run_id": run_id,
                         "findings": dict(findings),
                         "stopped_early": stopped_early,
+                        "stop_reason": stop_reason,
                     },
                 )
         except Exception as finish_exc:

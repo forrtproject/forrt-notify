@@ -45,7 +45,7 @@ export function App() {
       </section>
       <section aria-label="Runs">
         <h2>Recent runs</h2>
-        {runs.data && <RunsTable runs={runs.data} />}
+        {runs.data && <RunsTable runs={runs.data} running={Boolean(summary.data?.lease)} />}
       </section>
     </main>
   );

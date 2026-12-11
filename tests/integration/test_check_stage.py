@@ -151,6 +151,7 @@ def test_refresh_failure_stops_before_any_document(session_factory, error):
     doc_id = seed(session_factory, 1, [KIDD])
     result = run(session_factory, modules=[FailingRefresh(error)])
     assert result.stopped_early and result.checked == 0 and result.errors == 1
+    assert result.stop_reason == "reference_data_unavailable"
     assert status(session_factory, doc_id) == "enriched"
     with session_factory() as s:
         assert s.scalar(select(PipelineRun)).finished_at is not None
@@ -183,6 +184,7 @@ def test_budget_stops_between_documents(session_factory):
     ticks = iter([0.0, 10.0, 20.0])
     result = run(session_factory, max_seconds=5, clock=lambda: next(ticks))
     assert (result.checked, result.stopped_early) == (1, True)
+    assert result.stop_reason == "time_budget"
     assert status(session_factory, second) == "enriched"
 
 

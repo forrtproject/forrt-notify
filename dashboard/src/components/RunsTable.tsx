@@ -1,14 +1,17 @@
 import type { Run } from "../api";
 import { formatDateTime, formatDuration } from "../format";
 
-function Notes({ run }: { run: Run }) {
-  if (run.finished_at === null) return <>Running</>;
+function Notes({ run, running }: { run: Run; running: boolean }) {
+  if (run.finished_at === null) {
+    return running ? <>Running</> : <span className="warn">Unfinished</span>;
+  }
   if (!run.stopped_early) return null;
-  const reason = typeof run.meta.reason === "string" ? `: ${run.meta.reason}` : "";
+  const reason =
+    typeof run.meta.stop_reason === "string" ? `: ${run.meta.stop_reason.replace(/_/g, " ")}` : "";
   return <span className="warn">{`Stopped early${reason}`}</span>;
 }
 
-export function RunsTable({ runs }: { runs: Run[] }) {
+export function RunsTable({ runs, running }: { runs: Run[]; running: boolean }) {
   if (runs.length === 0) return <p className="muted">No runs yet</p>;
   return (
     <div className="table-wrap">
@@ -32,7 +35,7 @@ export function RunsTable({ runs }: { runs: Run[] }) {
               <td className="num">{run.items_processed}</td>
               <td className={run.errors_count > 0 ? "num danger" : "num"}>{run.errors_count}</td>
               <td>
-                <Notes run={run} />
+                <Notes run={run} running={running} />
               </td>
             </tr>
           ))}

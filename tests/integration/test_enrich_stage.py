@@ -190,6 +190,7 @@ def test_transient_error_stops_and_leaves_document_parsed(session_factory, cache
         transform_route(router)
         result = enrich(session_factory, cache, client)
     assert result.stopped_early and result.enriched == 0
+    assert result.stop_reason == "lookup_unavailable"
     with session_factory() as s:
         assert s.get(Document, doc_id).status == "parsed"
 
@@ -239,6 +240,7 @@ def test_max_seconds_stops_after_first_document(session_factory, cache):
     with respx.mock(assert_all_called=False), build_client() as client:
         result = enrich(session_factory, cache, client, max_seconds=1, clock=lambda: next(ticks))
     assert result.enriched == 1 and result.stopped_early
+    assert result.stop_reason == "time_budget"
 
 
 class RecordingLookup:
