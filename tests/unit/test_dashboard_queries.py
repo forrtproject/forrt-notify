@@ -24,6 +24,7 @@ from forrt_notify.models.queries import (
     papers_page,
     problem_counts,
     problems_page,
+    progress_counts,
     review_cards,
     review_queue,
 )
@@ -283,3 +284,32 @@ def test_review_cards_only_pending_and_unexpired(seed: Session, ro: Session) -> 
     assert (card.distance, card.evidence) == (0.4, "looks close")
     assert card.created_at == NOW - timedelta(days=1)
     assert card.expires_at == NOW + timedelta(days=2)
+
+
+def test_progress_counts_enriched_and_completed(seed: Session, ro: Session) -> None:
+    statuses = ["parsed", "enriched", "checked", "gated", "gated", "gated", "gated", "notified"]
+    docs = [_doc(n, status) for n, status in enumerate(statuses, 1)]
+    seed.add_all([*docs, _doc(9, "delivery_failed"), _doc(10, "skipped")])
+    seed.flush()
+    _, _, _, no_findings, to_send, in_review, review_expired, _ = docs
+    ref = Reference(document_id=to_send.id, ref_index=0, raw_citation="r")
+    seed.add(ref)
+    seed.flush()
+    passed_via_reference = _finding("retractions", "auto_pass", to_send.id)
+    passed_via_reference.document_id = None
+    passed_via_reference.original_doi = None
+    passed_via_reference.reference_id = ref.id
+    seed.add_all(
+        [
+            passed_via_reference,
+            _finding("flora", "rejected", no_findings.id),
+            _finding("flora", "pending_review", in_review.id, NOW + timedelta(days=1)),
+            _finding("flora", "pending_review", review_expired.id, NOW - timedelta(days=1)),
+        ]
+    )
+    seed.commit()
+    progress = progress_counts(ro, NOW)
+    assert progress.enriched == 8
+    assert progress.notified == 1
+    assert progress.nothing_to_send == 2
+    assert progress.completed == 3

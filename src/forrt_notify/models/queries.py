@@ -104,6 +104,54 @@ def problem_counts_by_status(session: Session) -> dict[str, int]:
     return {status: count for status, count in rows}
 
 
+ENRICHED_OR_LATER: tuple[str, ...] = (
+    "enriched",
+    "checked",
+    "gated",
+    "delivering",
+    "notified",
+    "delivery_failed",
+)
+
+
+@dataclass(frozen=True)
+class Progress:
+    enriched: int
+    notified: int
+    nothing_to_send: int
+
+    @property
+    def completed(self) -> int:
+        return self.notified + self.nothing_to_send
+
+
+def progress_counts(session: Session, now: datetime) -> Progress:
+    counts = document_counts(session)
+    owner = sa.func.coalesce(FindingRow.document_id, Reference.document_id)
+    # Mirrors send_decision: a gated paper waits while it has a passed or live pending finding.
+    waiting = (
+        sa.select(sa.func.count(sa.distinct(owner)))
+        .select_from(FindingRow)
+        .outerjoin(Reference, FindingRow.reference_id == Reference.id)
+        .join(Document, Document.id == owner)
+        .where(
+            Document.status == "gated",
+            sa.or_(
+                FindingRow.gate_status.in_(("auto_pass", "approved")),
+                sa.and_(
+                    FindingRow.gate_status == "pending_review",
+                    sa.or_(FindingRow.expires_at.is_(None), FindingRow.expires_at > now),
+                ),
+            ),
+        )
+    )
+    return Progress(
+        enriched=sum(counts.get(status, 0) for status in ENRICHED_OR_LATER),
+        notified=counts.get("notified", 0),
+        nothing_to_send=counts.get("gated", 0) - (session.scalar(waiting) or 0),
+    )
+
+
 def review_queue(session: Session) -> ReviewSummary:
     stmt = sa.select(sa.func.count(), sa.func.min(FindingRow.expires_at)).where(
         FindingRow.gate_status == "pending_review"

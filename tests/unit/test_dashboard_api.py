@@ -149,6 +149,7 @@ def test_summary_shape(seeded: Path) -> None:
         "documents",
         "problems",
         "problems_by_status",
+        "progress",
         "review",
         "lease",
         "actions",
@@ -157,6 +158,7 @@ def test_summary_shape(seeded: Path) -> None:
     assert body["documents"]["parsed"] == 2
     assert body["problems"] == {"enrich": 1, "parse": 1}
     assert body["problems_by_status"] == {"parsed": 1, "skipped": 1}
+    assert set(body["progress"]) == {"enriched", "notified", "nothing_to_send", "completed"}
     assert body["review"] == {"pending": 1, "next_expiry": (NOW + timedelta(days=5)).isoformat()}
     assert body["lease"]["holder"] == "me"
     assert body["actions"] is True

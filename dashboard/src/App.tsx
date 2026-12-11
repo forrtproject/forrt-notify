@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getPapers, getReview, getSummary } from "./api";
 import { Problems } from "./components/Problems";
 import { PaperList } from "./components/PaperList";
+import { Progress } from "./components/Progress";
 import { Review } from "./components/Review";
 import { Shell } from "./components/Shell";
 import { Stages } from "./components/Stages";
@@ -58,6 +59,7 @@ export function App() {
         </div>
         {data && (
           <>
+            <Progress progress={data.progress} total={Object.values(data.documents).reduce((a, b) => a + b, 0)} />
             <Stages documents={data.documents} problemsByStatus={data.problems_by_status} selected={selected} onSelect={select} />
             <section className="card" aria-labelledby="papers-h">
               <h2 className="card-h" id="papers-h">{statusLabel(selected)} papers</h2>

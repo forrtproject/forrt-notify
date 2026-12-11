@@ -8,6 +8,7 @@ const summary = (over: Record<string, unknown> = {}) => ({
   documents: { ingested: 0, parsed: 25, enriched: 3, notified: 4 },
   problems: { enrich: 2 },
   problems_by_status: { parsed: 2 },
+  progress: { enriched: 7, notified: 4, nothing_to_send: 1, completed: 5 },
   review: { pending: 1, next_expiry: null },
   lease: null,
   actions: true,
@@ -315,4 +316,13 @@ test("problemText words skips, parks and failures differently", () => {
   expect(at("skipped", "parse", "no_file", 1)).toMatch(/^Skipped: no_file · /);
   expect(at("parked", "deliver", "parked")).toMatch(/^Delivery parked after 3 tries · /);
   expect(at("failed", "enrich", "ReadTimeout")).toMatch(/^Enrich failed: ReadTimeout · 3 tries · /);
+});
+
+test("progress shows how many papers are enriched and completed", async () => {
+  await renderApp();
+  const progress = screen.getByRole("region", { name: "Progress" });
+  expect(within(progress).getByText("7")).toBeInTheDocument();
+  expect(progress).toHaveTextContent("of 32 papers enriched");
+  expect(within(progress).getByText("5")).toBeInTheDocument();
+  expect(progress).toHaveTextContent("4 notified · 1 nothing to send");
 });

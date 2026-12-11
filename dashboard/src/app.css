@@ -77,6 +77,13 @@ main { flex: 1 0 auto; outline: none; }
 .updated { font-size: var(--text-sm); color: rgba(255,255,255,.72); white-space: nowrap; }
 
 /* stage tiles */
+.progress { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--spacing-3); }
+.progress-item { display: grid; gap: var(--spacing-1); padding: var(--spacing-4); background: var(--color-surface-raised); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
+.progress-count { font-family: var(--font-display); font-size: var(--text-3xl); font-weight: 700; font-variant-numeric: tabular-nums; line-height: var(--leading-tight); }
+.progress-label { font-size: var(--text-sm); font-weight: 600; color: var(--color-text-secondary); }
+.progress-note { font-size: var(--text-sm); color: var(--color-text-secondary); }
+.progress-bar { display: block; height: 6px; margin-top: var(--spacing-1); background: var(--color-border); border-radius: var(--radius-pill); overflow: hidden; }
+.progress-bar > span { display: block; height: 100%; background: var(--color-primary); }
 .stages { display: grid; gap: var(--spacing-3); }
 .tiles { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: var(--spacing-3); }
 .tiles-off { grid-template-columns: repeat(3, minmax(130px, 200px)); padding-top: var(--spacing-3); border-top: 1px dashed var(--color-border); }
