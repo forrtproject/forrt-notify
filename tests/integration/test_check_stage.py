@@ -21,7 +21,7 @@ from forrt_notify.models.db import (
     Reference,
     make_session_factory,
 )
-from forrt_notify.models.repositories import DocumentRepo, FindingRepo, ReferenceRepo
+from forrt_notify.models.repositories import DocumentRepo, ErrorRepo, FindingRepo, ReferenceRepo
 from forrt_notify.models.schemas import (
     ExtractedReference,
     Finding,
@@ -290,3 +290,36 @@ def test_retraction_csv_unavailable_stops_stage_before_any_findings(session_fact
     assert status(session_factory, doc_id) == "enriched"
     with session_factory() as s:
         assert s.scalars(select(FindingRow)).all() == []
+
+
+class BrokenCheck:
+    name = "broken"
+
+    def refresh_reference_data(self) -> None:
+        pass
+
+    def check(self, doc, refs):
+        raise ValueError("boom")
+
+
+def test_check_failure_records_problem_and_success_clears_it(session_factory):
+    doc_id = seed(session_factory, 1, [KIDD])
+    now = datetime(2026, 11, 1, tzinfo=UTC)
+    result = run(session_factory, modules=[BrokenCheck()], now=lambda: now)
+    assert result.errors == 1
+    with session_factory() as s:
+        err = ErrorRepo(s).get(doc_id)
+    assert (err.stage, err.reason, err.attempts, err.last_at) == ("check", "ValueError", 1, now)
+    run(session_factory)
+    with session_factory() as s:
+        assert ErrorRepo(s).get(doc_id) is None
+    assert status(session_factory, doc_id) == "checked"
+
+
+def test_check_only_runs_named_documents(session_factory):
+    first = seed(session_factory, 1, [KIDD])
+    second = seed(session_factory, 2, [KIDD])
+    result = run(session_factory, document_ids=[second])
+    assert result.checked == 1
+    assert status(session_factory, first) == "enriched"
+    assert status(session_factory, second) == "checked"

@@ -1,7 +1,8 @@
 import time
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
 
 import structlog
 from sqlalchemy.orm import Session, sessionmaker
@@ -10,10 +11,12 @@ from forrt_notify.checks.base import CheckModule
 from forrt_notify.logging import get_logger
 from forrt_notify.models.repositories import (
     DocumentRepo,
+    ErrorRepo,
     FindingRepo,
     PipelineRunRepo,
     ReferenceRepo,
 )
+from forrt_notify.pipeline.problems import record_problem
 
 STAGE = "check"
 
@@ -36,6 +39,8 @@ def run_checks(
     max_seconds: float | None,
     run_id: str,
     clock: Callable[[], float] = time.monotonic,
+    document_ids: Collection[int] | None = None,
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> CheckResult:
     with structlog.contextvars.bound_contextvars(run_id=run_id, stage=STAGE):
         return _run_checks(
@@ -45,6 +50,8 @@ def run_checks(
             max_seconds=max_seconds,
             run_id=run_id,
             clock=clock,
+            document_ids=document_ids,
+            now=now,
         )
 
 
@@ -56,6 +63,8 @@ def _run_checks(
     max_seconds: float | None,
     run_id: str,
     clock: Callable[[], float],
+    document_ids: Collection[int] | None,
+    now: Callable[[], datetime],
 ) -> CheckResult:
     log = get_logger()
 
@@ -89,7 +98,7 @@ def _run_checks(
             log.error("check_reference_data_unavailable", error=repr(exc))
         else:
             with session_factory() as session:
-                queue = DocumentRepo(session).pending_for_check(limit)
+                queue = DocumentRepo(session).pending_for_check(limit, document_ids=document_ids)
             started = clock()
             for index, (document_id, doc) in enumerate(queue):
                 # index > 0 ensures progress; budget is checked between documents only.
@@ -110,9 +119,13 @@ def _run_checks(
                                     document_id, name, module_findings, reference_ids
                                 )
                             DocumentRepo(session).set_status(document_id, "checked")
+                            ErrorRepo(session).clear(document_id)
                     except Exception as exc:
                         errors += 1
                         log.error("check_failed", error=repr(exc))
+                        record_problem(
+                            session_factory, document_id, STAGE, type(exc).__name__[:64], now()
+                        )
                         continue
                 checked += 1
                 for name, module_findings in found.items():

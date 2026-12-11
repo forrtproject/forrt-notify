@@ -26,11 +26,15 @@ def build_client(
     return httpx.Client(headers=headers, timeout=timeout, follow_redirects=True)
 
 
+def _retry_after(response: httpx.Response | None) -> int | None:
+    value = "" if response is None else response.headers.get("Retry-After", "")
+    return int(value) if value.isdigit() else None
+
+
 def backoff_delay(attempt: int, response: httpx.Response | None) -> float:
-    if response is not None:
-        retry_after = response.headers.get("Retry-After", "")
-        if retry_after.isdigit():
-            return float(min(int(retry_after), MAX_BACKOFF_SECONDS))
+    retry_after = _retry_after(response)
+    if retry_after is not None:
+        return float(min(retry_after, MAX_BACKOFF_SECONDS))
     return float(min(2**attempt, MAX_BACKOFF_SECONDS))
 
 
@@ -65,6 +69,12 @@ def request_with_retry(
                 request=response.request,
                 response=response,
             )
+            retry_after = _retry_after(response)
+            # A wait beyond the cap (e.g. an exhausted daily quota) won't clear within this run.
+            if retry_after is not None and retry_after > MAX_BACKOFF_SECONDS:
+                raise TransientHTTPError(
+                    f"{url} asked to retry after {retry_after}s: {last_error}"
+                ) from last_error
         if attempt < max_attempts:
             sleep(backoff_delay(attempt, response))
     raise TransientHTTPError(f"{url} failed after {max_attempts} attempts: {last_error}")

@@ -1,38 +1,24 @@
-from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import datetime
 from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
+from forrt_notify.gating.review_queue import ReviewQueue
 from forrt_notify.models.db import (
     Document,
-    DocumentArtifact,
+    DocumentError,
     FindingRow,
-    Notification,
-    NotificationFinding,
     PipelineRun,
     Reference,
 )
-from forrt_notify.models.repositories import finding_match_distance
 from forrt_notify.pipeline.lease import LEASE_STAGE
+from forrt_notify.pipeline.problems import problem_kind
+from forrt_notify.pipeline.retry import retry_stage
 
 PATH_STATUSES: tuple[str, ...] = ("ingested", "parsed", "enriched", "checked", "gated", "notified")
 OFF_PATH_STATUSES: tuple[str, ...] = ("skipped", "unsupported", "delivering", "delivery_failed")
-
-
-@dataclass(frozen=True)
-class FindingCount:
-    check_module: str
-    gate_status: str
-    count: int
-
-
-@dataclass(frozen=True)
-class DayCount:
-    date: date
-    statuses: dict[str, int]
 
 
 @dataclass(frozen=True)
@@ -49,27 +35,48 @@ class LeaseInfo:
 
 
 @dataclass(frozen=True)
-class RunInfo:
-    id: int
+class PaperError:
     stage: str
-    source: str | None
-    started_at: datetime
-    finished_at: datetime | None
-    duration_seconds: float | None
-    items_processed: int
-    errors_count: int
-    stopped_early: bool | None
-    meta: dict[str, Any]
+    reason: str
+    attempts: int
+    last_at: datetime
+    kind: str
 
 
 @dataclass(frozen=True)
-class DocumentInfo:
+class PaperRow:
     source_id: str
     title: str
-    provider: str | None
-    status: str
     doi: str | None
+    provider: str | None
     published_at: datetime
+    status: str
+    references: int
+    findings: int
+    retry_stage: str | None
+    error: PaperError | None
+
+
+@dataclass(frozen=True)
+class PaperPage:
+    total: int
+    rows: list[PaperRow]
+
+
+@dataclass(frozen=True)
+class ReviewCard:
+    finding_id: int
+    preprint_title: str
+    preprint_doi: str | None
+    check_module: str
+    category: str
+    reference_text: str | None
+    cited_doi: str | None
+    matched_doi: str | None
+    distance: float | None
+    evidence: str
+    created_at: datetime | None
+    expires_at: datetime | None
 
 
 def document_counts(session: Session) -> dict[str, int]:
@@ -81,13 +88,20 @@ def document_counts(session: Session) -> dict[str, int]:
     return counts
 
 
-def findings_by_module(session: Session) -> list[FindingCount]:
-    stmt = (
-        sa.select(FindingRow.check_module, FindingRow.gate_status, sa.func.count())
-        .group_by(FindingRow.check_module, FindingRow.gate_status)
-        .order_by(FindingRow.check_module, FindingRow.gate_status)
-    )
-    return [FindingCount(m, g, c) for m, g, c in session.execute(stmt)]
+def problem_counts(session: Session) -> dict[str, int]:
+    rows = session.execute(
+        sa.select(DocumentError.stage, sa.func.count()).group_by(DocumentError.stage)
+    ).all()
+    return {stage: count for stage, count in rows}
+
+
+def problem_counts_by_status(session: Session) -> dict[str, int]:
+    rows = session.execute(
+        sa.select(Document.status, sa.func.count())
+        .join(DocumentError, DocumentError.document_id == Document.id)
+        .group_by(Document.status)
+    ).all()
+    return {status: count for status, count in rows}
 
 
 def review_queue(session: Session) -> ReviewSummary:
@@ -96,13 +110,6 @@ def review_queue(session: Session) -> ReviewSummary:
     )
     pending, next_expiry = session.execute(stmt).one()
     return ReviewSummary(pending=pending, next_expiry=next_expiry)
-
-
-def notification_counts(session: Session) -> dict[str, int]:
-    rows = session.execute(
-        sa.select(Notification.status, sa.func.count()).group_by(Notification.status)
-    ).all()
-    return {status: count for status, count in rows}
 
 
 def active_lease(session: Session, now: datetime) -> LeaseInfo | None:
@@ -121,198 +128,111 @@ def active_lease(session: Session, now: datetime) -> LeaseInfo | None:
     return None
 
 
-def recent_runs(session: Session, limit: int, stage: str | None = None) -> list[RunInfo]:
-    stmt = sa.select(PipelineRun).where(PipelineRun.stage != LEASE_STAGE)
-    if stage is not None:
-        stmt = stmt.where(PipelineRun.stage == stage)
-    stmt = stmt.order_by(PipelineRun.started_at.desc(), PipelineRun.id.desc()).limit(limit)
-    return [
-        RunInfo(
-            id=r.id,
-            stage=r.stage,
-            source=r.source,
-            started_at=r.started_at,
-            finished_at=r.finished_at,
-            duration_seconds=(
-                (r.finished_at - r.started_at).total_seconds() if r.finished_at else None
-            ),
-            items_processed=r.items_processed,
-            errors_count=r.errors_count,
-            stopped_early=r.meta_json.get("stopped_early"),
-            meta=r.meta_json,
-        )
-        for r in session.scalars(stmt)
-    ]
-
-
-def documents_by_status(session: Session, status: str, limit: int) -> list[DocumentInfo]:
-    stmt = (
-        sa.select(Document)
-        .where(Document.status == status)
-        .order_by(Document.published_at.desc())
-        .limit(limit)
+def _paper_select() -> sa.Select[Any]:
+    references = (
+        sa.select(sa.func.count()).where(Reference.document_id == Document.id).scalar_subquery()
     )
-    return [
-        DocumentInfo(d.source_id, d.title, d.provider, d.status, d.doi, d.published_at)
-        for d in session.scalars(stmt)
-    ]
-
-
-def ingest_activity(session: Session, *, days: int, now: datetime) -> list[DayCount]:
-    start = now - timedelta(days=days)
-    rows = session.execute(
-        sa.select(Document.ingested_at, Document.status).where(Document.ingested_at >= start)
-    ).all()
-    buckets: dict[date, dict[str, int]] = {
-        start.date() + timedelta(days=i): {} for i in range(days + 1)
-    }
-    for ingested_at, status in rows:
-        # SQLite returns naive values for tz-aware columns; they are stored as UTC.
-        day = ingested_at.astimezone(UTC).date() if ingested_at.tzinfo else ingested_at.date()
-        counts = buckets.get(day)
-        if counts is not None:
-            counts[status] = counts.get(status, 0) + 1
-    return [DayCount(day, counts) for day, counts in buckets.items()]
-
-
-def provider_counts(session: Session) -> dict[str, int]:
-    rows = session.execute(
-        sa.select(Document.provider, sa.func.count()).group_by(Document.provider)
-    ).all()
-    counts = {provider or "unknown": count for provider, count in rows}
-    return dict(sorted(counts.items(), key=lambda item: (-item[1], item[0])))
-
-
-STEPS: tuple[str, ...] = ("ingest", "parse", "enrich", "check", "gate", "deliver")
-
-CITATION_LIMIT = 160
-
-Cell = str | int | float | None
-
-
-@dataclass(frozen=True)
-class StepPage:
-    total: int
-    columns: list[str]
-    rows: list[list[Cell]]
-
-
-def _iso(value: datetime | None) -> str | None:
-    return value.isoformat() if value is not None else None
-
-
-def _count(session: Session, stmt: sa.Select[Any]) -> int:
-    return (
-        session.scalar(sa.select(sa.func.count()).select_from(stmt.order_by(None).subquery())) or 0
+    direct = (
+        sa.select(sa.func.count()).where(FindingRow.document_id == Document.id).scalar_subquery()
     )
-
-
-def _ingest_page(session: Session, limit: int, offset: int) -> StepPage:
-    base = sa.select(Document)
-    stmt = base.order_by(Document.ingested_at.desc(), Document.id.desc())
-    rows: list[list[Cell]] = [
-        [d.title, d.provider, _iso(d.published_at), d.status]
-        for d in session.scalars(stmt.limit(limit).offset(offset))
-    ]
-    return StepPage(_count(session, base), ["Title", "Server", "Published", "Status"], rows)
-
-
-def _parse_page(session: Session, limit: int, offset: int) -> StepPage:
-    parsed = (
-        sa.select(
-            DocumentArtifact.document_id.label("document_id"),
-            sa.func.max(DocumentArtifact.parsed_at).label("parsed_at"),
-        )
-        .where(DocumentArtifact.parsed_at.is_not(None))
-        .group_by(DocumentArtifact.document_id)
-        .subquery()
-    )
-    refs = sa.select(sa.func.count()).where(Reference.document_id == Document.id).scalar_subquery()
-    base = sa.select(Document.title, refs, parsed.c.parsed_at).join(
-        parsed, parsed.c.document_id == Document.id
-    )
-    stmt = base.order_by(parsed.c.parsed_at.desc(), Document.id.desc())
-    rows: list[list[Cell]] = [
-        [title, n, _iso(_utc(parsed_at))]
-        for title, n, parsed_at in session.execute(stmt.limit(limit).offset(offset))
-    ]
-    return StepPage(_count(session, base), ["Title", "References", "Parsed"], rows)
-
-
-def _utc(value: datetime | str) -> datetime:
-    # A max() over a tz-aware column comes back raw (a string on SQLite), bypassing the type.
-    if isinstance(value, str):
-        value = datetime.fromisoformat(value)
-    return value if value.tzinfo else value.replace(tzinfo=UTC)
-
-
-def _enrich_page(session: Session, limit: int, offset: int) -> StepPage:
-    base = sa.select(Reference).where(Reference.doi.is_not(None))
-    stmt = base.order_by(Reference.id.desc()).limit(limit).offset(offset)
-    rows: list[list[Cell]] = []
-    for ref in session.scalars(stmt):
-        citation = ref.raw_citation
-        if len(citation) > CITATION_LIMIT:
-            citation = citation[:CITATION_LIMIT] + "…"
-        distance = None if ref.match_distance is None else round(ref.match_distance, 3)
-        rows.append([citation, ref.doi, ref.doi_source, distance])
-    return StepPage(_count(session, base), ["Citation", "DOI", "Found by", "Distance"], rows)
-
-
-def _check_page(session: Session, limit: int, offset: int) -> StepPage:
-    base = sa.select(FindingRow)
-    stmt = base.order_by(FindingRow.id.desc()).limit(limit).offset(offset)
-    rows: list[list[Cell]] = []
-    for f in session.scalars(stmt):
-        ref = session.get(Reference, f.reference_id) if f.reference_id is not None else None
-        doc_id = ref.document_id if ref is not None else f.document_id
-        doc = session.get(Document, doc_id) if doc_id is not None else None
-        cited = ref.doi if ref is not None else f.original_doi
-        rows.append([f.check_module, f.category, cited, f.evidence_doi, doc.title if doc else None])
-    return StepPage(
-        _count(session, base),
-        ["Check", "Category", "Cited DOI", "Evidence DOI", "Preprint"],
-        rows,
-    )
-
-
-def _gate_page(session: Session, limit: int, offset: int) -> StepPage:
-    base = sa.select(FindingRow).where(FindingRow.gated_at.is_not(None))
-    stmt = base.order_by(FindingRow.gated_at.desc(), FindingRow.id.desc())
-    rows: list[list[Cell]] = []
-    for f in session.scalars(stmt.limit(limit).offset(offset)):
-        ref = session.get(Reference, f.reference_id) if f.reference_id is not None else None
-        rows.append(
-            [f.check_module, f.gate_status, finding_match_distance(f, ref), _iso(f.gated_at)]
-        )
-    return StepPage(_count(session, base), ["Check", "Outcome", "Distance", "Gated"], rows)
-
-
-def _deliver_page(session: Session, limit: int, offset: int) -> StepPage:
-    findings = (
+    via_reference = (
         sa.select(sa.func.count())
-        .where(NotificationFinding.notification_id == Notification.id)
+        .select_from(FindingRow)
+        .join(Reference, FindingRow.reference_id == Reference.id)
+        .where(Reference.document_id == Document.id)
         .scalar_subquery()
     )
-    base = sa.select(Document.title, Notification.status, Notification.sent_at, findings).join(
-        Document, Document.id == Notification.document_id
+    return sa.select(Document, DocumentError, references, direct + via_reference).outerjoin(
+        DocumentError, DocumentError.document_id == Document.id
     )
-    stmt = base.order_by(Notification.id.desc()).limit(limit).offset(offset)
-    rows: list[list[Cell]] = [
-        [title, status, _iso(sent_at), n] for title, status, sent_at, n in session.execute(stmt)
+
+
+def _paper_page(
+    session: Session,
+    where: sa.ColumnElement[bool],
+    order_by: tuple[Any, ...],
+    *,
+    limit: int,
+    offset: int,
+) -> PaperPage:
+    count = (
+        sa.select(sa.func.count())
+        .select_from(Document)
+        .outerjoin(DocumentError, DocumentError.document_id == Document.id)
+        .where(where)
+    )
+    total = session.scalar(count)
+    stmt = _paper_select().where(where).order_by(*order_by).limit(limit).offset(offset)
+    rows = [
+        PaperRow(
+            source_id=doc.source_id,
+            title=doc.title,
+            doi=doc.doi,
+            provider=doc.provider,
+            published_at=doc.published_at,
+            status=doc.status,
+            references=refs,
+            findings=found,
+            retry_stage=retry_stage(doc.status),
+            error=None
+            if err is None
+            else PaperError(
+                err.stage,
+                err.reason,
+                err.attempts,
+                err.last_at,
+                problem_kind(err.stage, err.reason),
+            ),
+        )
+        for doc, err, refs, found in session.execute(stmt)
     ]
-    return StepPage(_count(session, base), ["Preprint", "Status", "Sent", "Findings"], rows)
+    return PaperPage(total or 0, rows)
 
 
-_PAGES: dict[str, Callable[[Session, int, int], StepPage]] = {
-    "ingest": _ingest_page,
-    "parse": _parse_page,
-    "enrich": _enrich_page,
-    "check": _check_page,
-    "gate": _gate_page,
-    "deliver": _deliver_page,
-}
+def papers_page(session: Session, *, status: str, limit: int, offset: int) -> PaperPage:
+    return _paper_page(
+        session, Document.status == status, (Document.id,), limit=limit, offset=offset
+    )
 
 
-def step_items(session: Session, step: str, *, limit: int, offset: int) -> StepPage:
-    return _PAGES[step](session, limit, offset)
+def problems_page(session: Session, *, stage: str | None, limit: int, offset: int) -> PaperPage:
+    where: sa.ColumnElement[bool] = DocumentError.document_id.is_not(None)
+    if stage is not None:
+        where = sa.and_(where, DocumentError.stage == stage)
+    return _paper_page(
+        session, where, (DocumentError.last_at.desc(), Document.id), limit=limit, offset=offset
+    )
+
+
+def review_cards(session: Session, now: datetime, *, limit: int = 100) -> list[ReviewCard]:
+    details = ReviewQueue(session).list_details(now=now, limit=limit)
+    ids = [d.item.finding_id for d in details]
+    gated_at = dict(
+        session.execute(
+            sa.select(FindingRow.id, FindingRow.gated_at).where(FindingRow.id.in_(ids))
+        ).all()
+    )
+    dois = dict(
+        session.execute(
+            sa.select(Document.id, Document.doi).where(
+                Document.id.in_([d.item.document_id for d in details])
+            )
+        ).all()
+    )
+    return [
+        ReviewCard(
+            finding_id=d.item.finding_id,
+            preprint_title=d.document_title,
+            preprint_doi=dois[d.item.document_id],
+            check_module=d.item.check_module,
+            category=d.item.category,
+            reference_text=d.raw_citation,
+            cited_doi=d.item.original_doi,
+            matched_doi=d.item.evidence_doi,
+            distance=d.item.match_distance,
+            evidence=d.summary,
+            created_at=gated_at[d.item.finding_id],
+            expires_at=d.item.expires_at,
+        )
+        for d in details
+    ]

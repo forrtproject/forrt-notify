@@ -93,10 +93,10 @@ def test_backoff_is_capped_at_sixty_seconds():
 
 
 @respx.mock
-def test_retry_after_is_capped_at_max_backoff():
+def test_retry_after_at_max_backoff_is_still_retried():
     respx.get(URL).mock(
         side_effect=[
-            httpx.Response(429, headers={"Retry-After": "3600"}),
+            httpx.Response(429, headers={"Retry-After": str(MAX_BACKOFF_SECONDS)}),
             httpx.Response(200, json={}),
         ]
     )
@@ -104,6 +104,16 @@ def test_retry_after_is_capped_at_max_backoff():
     with httpx.Client() as client:
         get_json(client, URL, sleep=sleeps.append)
     assert sleeps == [MAX_BACKOFF_SECONDS]
+
+
+@respx.mock
+def test_retry_after_beyond_max_backoff_fails_fast():
+    route = respx.get(URL).mock(return_value=httpx.Response(429, headers={"Retry-After": "57724"}))
+    sleeps: list[float] = []
+    with httpx.Client() as client, pytest.raises(TransientHTTPError, match="57724"):
+        request_with_retry(client, "GET", URL, sleep=sleeps.append)
+    assert route.call_count == 1
+    assert sleeps == []
 
 
 @respx.mock

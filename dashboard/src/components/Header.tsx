@@ -6,6 +6,7 @@ import { useTheme } from "../theme";
 interface Props {
   lease: Lease | null | undefined;
   updatedAt: Date | null;
+  actions?: boolean;
 }
 
 function ThemeIcon({ dark }: { dark: boolean }) {
@@ -30,7 +31,7 @@ function ThemeIcon({ dark }: { dark: boolean }) {
   );
 }
 
-export function Header({ lease, updatedAt }: Props) {
+export function Header({ lease, updatedAt, actions }: Props) {
   const [now, setNow] = useState(() => new Date());
   const { theme, toggle } = useTheme();
   useEffect(() => {
@@ -57,6 +58,7 @@ export function Header({ lease, updatedAt }: Props) {
             "Idle"
           )}
         </span>
+        {actions === false && <span className="read-only">Read-only</span>}
         {updatedAt && <span className="updated">Updated {formatAgo(updatedAt, now)}</span>}
         <button
           type="button"

@@ -1,4 +1,5 @@
 import dataclasses
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -56,6 +57,14 @@ class ReviewQueue:
             )
         )
 
+    def _pending(self, status: GateStatus, limit: int, now: datetime | None) -> Sequence[Any]:
+        query = self._query().where(FindingRow.gate_status == status.value)
+        if now is not None and status is GateStatus.PENDING_REVIEW:
+            query = query.where(or_(FindingRow.expires_at.is_(None), FindingRow.expires_at > now))
+        return self._session.execute(
+            query.order_by(FindingRow.expires_at, FindingRow.id).limit(limit)
+        ).all()
+
     def list(
         self,
         status: GateStatus = GateStatus.PENDING_REVIEW,
@@ -63,13 +72,16 @@ class ReviewQueue:
         limit: int = 100,
         now: datetime | None = None,
     ) -> list[ReviewItem]:
-        query = self._query().where(FindingRow.gate_status == status.value)
-        if now is not None and status is GateStatus.PENDING_REVIEW:
-            query = query.where(or_(FindingRow.expires_at.is_(None), FindingRow.expires_at > now))
-        rows = self._session.execute(
-            query.order_by(FindingRow.expires_at, FindingRow.id).limit(limit)
-        ).all()
-        return [_item(row, ref, doc) for row, ref, doc in rows]
+        return [_item(row, ref, doc) for row, ref, doc in self._pending(status, limit, now)]
+
+    def list_details(
+        self,
+        status: GateStatus = GateStatus.PENDING_REVIEW,
+        *,
+        limit: int = 100,
+        now: datetime | None = None,
+    ) -> Sequence[ReviewDetail]:
+        return [_detail(row, ref, doc, now) for row, ref, doc in self._pending(status, limit, now)]
 
     def show(self, finding_id: int, *, now: datetime | None = None) -> ReviewDetail:
         found = self._session.execute(
@@ -78,28 +90,7 @@ class ReviewQueue:
         if found is None:
             raise ReviewError(f"finding {finding_id} not found")
         row, ref, doc = found
-        stored = row.payload_json.get(STORED_KEY, {})
-        raw = stored.get("original_citation")
-        if raw is None and ref is not None:
-            raw = ref.raw_citation
-        item = _item(row, ref, doc)
-        if (
-            now is not None
-            and item.gate_status == GateStatus.PENDING_REVIEW
-            and row.expires_at is not None
-            and row.expires_at <= now
-        ):
-            item = dataclasses.replace(item, gate_status=GateStatus.EXPIRED.value)
-        return ReviewDetail(
-            item=item,
-            raw_citation=raw,
-            summary=stored.get("summary") or "",
-            evidence_url=stored.get("evidence_url"),
-            document_title=doc.title,
-            landing_url=doc.landing_url,
-            reviewed_at=row.reviewed_at,
-            review_note=row.review_note,
-        )
+        return _detail(row, ref, doc, now)
 
     def approve(self, finding_id: int, *, now: datetime, note: str | None = None) -> None:
         self._decide(finding_id, GateStatus.APPROVED, "high", now, note)
@@ -151,4 +142,31 @@ def _item(row: FindingRow, ref: Reference | None, doc: Document) -> ReviewItem:
         doi_source=ref.doi_source if ref is not None else None,
         match_distance=finding_match_distance(row, ref),
         expires_at=row.expires_at,
+    )
+
+
+def _detail(
+    row: FindingRow, ref: Reference | None, doc: Document, now: datetime | None
+) -> ReviewDetail:
+    stored = row.payload_json.get(STORED_KEY, {})
+    raw = stored.get("original_citation")
+    if raw is None and ref is not None:
+        raw = ref.raw_citation
+    item = _item(row, ref, doc)
+    if (
+        now is not None
+        and item.gate_status == GateStatus.PENDING_REVIEW
+        and row.expires_at is not None
+        and row.expires_at <= now
+    ):
+        item = dataclasses.replace(item, gate_status=GateStatus.EXPIRED.value)
+    return ReviewDetail(
+        item=item,
+        raw_citation=raw,
+        summary=stored.get("summary") or "",
+        evidence_url=stored.get("evidence_url"),
+        document_title=doc.title,
+        landing_url=doc.landing_url,
+        reviewed_at=row.reviewed_at,
+        review_note=row.review_note,
     )

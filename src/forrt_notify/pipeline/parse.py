@@ -1,7 +1,7 @@
 import tempfile
 import time
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -15,6 +15,7 @@ from forrt_notify.logging import get_logger
 from forrt_notify.models.repositories import (
     ArtifactRepo,
     DocumentRepo,
+    ErrorRepo,
     PipelineRunRepo,
     ReferenceRepo,
 )
@@ -27,6 +28,7 @@ from forrt_notify.parsing import (
     prepare_file,
 )
 from forrt_notify.parsing.document import extract_references
+from forrt_notify.pipeline.problems import record_problem
 
 STAGE = "parse"
 KEEP_INGESTED = {"conversion_unavailable"}
@@ -60,6 +62,8 @@ def run_parse(
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
     retry_unsupported: bool = False,
+    document_ids: Collection[int] | None = None,
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> ParseResult:
     with structlog.contextvars.bound_contextvars(run_id=run_id, stage=STAGE):
         return _run_parse(
@@ -76,6 +80,8 @@ def run_parse(
             sleep=sleep,
             clock=clock,
             retry_unsupported=retry_unsupported,
+            document_ids=document_ids,
+            now=now,
         )
 
 
@@ -94,6 +100,8 @@ def _run_parse(
     sleep: Callable[[float], None],
     clock: Callable[[], float],
     retry_unsupported: bool,
+    document_ids: Collection[int] | None,
+    now: Callable[[], datetime],
 ) -> ParseResult:
     log = get_logger()
 
@@ -123,6 +131,7 @@ def _run_parse(
         if status:
             with session_factory.begin() as session:
                 DocumentRepo(session).set_status(document_id, status)
+            record_problem(session_factory, document_id, STAGE, reason, now())
         log.info("document_skipped", reason=reason)
 
     try:
@@ -134,11 +143,14 @@ def _run_parse(
                 left_out = repo.count_pending_with_mime(exclude)
                 if left_out:
                     log.warning("soffice_missing", left_out=left_out)
-            missing = [(i, d, True) for i, d in repo.without_file(limit)]
+            missing = [(i, d, True) for i, d in repo.without_file(limit, document_ids=document_ids)]
             ready = [
                 (i, d, False)
                 for i, d in repo.pending_for_parse(
-                    limit - len(missing), exclude, include_unsupported=retry_unsupported
+                    limit - len(missing),
+                    exclude,
+                    include_unsupported=retry_unsupported,
+                    document_ids=document_ids,
                 )
             ]
         queue = (missing + ready)[:limit]
@@ -183,6 +195,9 @@ def _run_parse(
                     stopped_early = True
                     stop_reason = "parse_failed"
                     log.error("parse_failed", error=repr(exc))
+                    record_problem(
+                        session_factory, document_id, STAGE, type(exc).__name__[:64], now()
+                    )
                     break
                 if isinstance(outcome, str):
                     skip(document_id, outcome, status=_skip_status(outcome, doc.file_mime))
@@ -277,4 +292,5 @@ def _parse_one(
                 datetime.now(UTC),
             )
         DocumentRepo(session).set_status(document_id, "parsed")
+        ErrorRepo(session).clear(document_id)
     return len(refs), int(hit)

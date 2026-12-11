@@ -1,4 +1,5 @@
 import builtins
+import sys
 
 import pytest
 from typer.testing import CliRunner
@@ -100,3 +101,60 @@ def test_dashboard_restricts_hosts_when_local(db_path, monkeypatch):
 def test_dashboard_brackets_ipv6_in_url(db_path, served):
     result = CliRunner().invoke(app, ["dashboard", "--host", "::1"])
     assert "http://[::1]:8765" in result.output
+
+
+def _captured_app_kwargs(monkeypatch):
+    seen = {}
+
+    def fake_create_app(engine, **kw):
+        seen.update(kw)
+        return object()
+
+    monkeypatch.setattr("forrt_notify.dashboard.api.create_app", fake_create_app)
+    monkeypatch.setattr("uvicorn.run", lambda web, **kw: None)
+    return seen
+
+
+def test_dashboard_enables_actions_on_local_host(db_path, monkeypatch):
+    seen = _captured_app_kwargs(monkeypatch)
+    CliRunner().invoke(app, ["dashboard"])
+    assert seen["write_engine"] is not None
+    assert callable(seen["launcher"])
+
+
+def test_dashboard_read_only_flag_disables_actions(db_path, monkeypatch):
+    seen = _captured_app_kwargs(monkeypatch)
+    CliRunner().invoke(app, ["dashboard", "--read-only"])
+    assert seen["write_engine"] is None
+    assert seen["launcher"] is None
+
+
+def test_dashboard_public_host_disables_actions(db_path, monkeypatch):
+    seen = _captured_app_kwargs(monkeypatch)
+    CliRunner().invoke(app, ["dashboard", "--host", "0.0.0.0"])
+    assert seen["write_engine"] is None
+    assert seen["launcher"] is None
+
+
+def test_launcher_runs_the_cli_detached_and_logs_to_a_file(monkeypatch, tmp_path):
+    import subprocess
+
+    from forrt_notify.cli import _launch_cli
+
+    popen = []
+    handle = object()
+
+    def fake_popen(args, **kw):
+        popen.append((args, kw))
+        return handle
+
+    monkeypatch.setattr(subprocess, "Popen", fake_popen)
+    monkeypatch.setattr("tempfile.gettempdir", lambda: str(tmp_path))
+    assert _launch_cli(["retry", "--stage", "gate"]) is handle
+    [(args, kw)] = popen
+    assert args == [sys.executable, "-m", "forrt_notify", "retry", "--stage", "gate"]
+    assert kw["start_new_session"] is True
+    assert kw["stdin"] == subprocess.DEVNULL
+    assert kw["stdout"] is kw["stderr"]
+    assert kw["stdout"].name == str(tmp_path / "forrt-notify-retry.log")
+    assert kw["stdout"].mode == "ab"

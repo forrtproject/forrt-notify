@@ -1,6 +1,6 @@
 import time
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -11,7 +11,13 @@ from forrt_notify.config import GatingSettings
 from forrt_notify.gating import GateStatus, gate
 from forrt_notify.gating.review_queue import ReviewQueue
 from forrt_notify.logging import get_logger
-from forrt_notify.models.repositories import DocumentRepo, FindingRepo, PipelineRunRepo
+from forrt_notify.models.repositories import (
+    DocumentRepo,
+    ErrorRepo,
+    FindingRepo,
+    PipelineRunRepo,
+)
+from forrt_notify.pipeline.problems import record_problem
 
 STAGE = "gate"
 
@@ -36,6 +42,7 @@ def run_gate(
     run_id: str,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
     clock: Callable[[], float] = time.monotonic,
+    document_ids: Collection[int] | None = None,
 ) -> GateResult:
     with structlog.contextvars.bound_contextvars(run_id=run_id, stage=STAGE):
         return _run_gate(
@@ -46,6 +53,7 @@ def run_gate(
             run_id=run_id,
             now=now,
             clock=clock,
+            document_ids=document_ids,
         )
 
 
@@ -58,6 +66,7 @@ def _run_gate(
     run_id: str,
     now: Callable[[], datetime],
     clock: Callable[[], float],
+    document_ids: Collection[int] | None,
 ) -> GateResult:
     log = get_logger()
     review_ttl = timedelta(days=settings.review_ttl_days)
@@ -86,7 +95,7 @@ def _run_gate(
         with session_factory.begin() as session:
             expired = ReviewQueue(session).expire(now=now())
         with session_factory() as session:
-            queue = DocumentRepo(session).pending_for_gate(limit)
+            queue = DocumentRepo(session).pending_for_gate(limit, document_ids=document_ids)
         started = clock()
         for index, (document_id, _doc) in enumerate(queue):
             # index > 0 ensures progress; budget is checked between documents only.
@@ -119,9 +128,13 @@ def _run_gate(
                                     reason=decision.reason,
                                 )
                         DocumentRepo(session).set_status(document_id, "gated")
+                        ErrorRepo(session).clear(document_id)
                 except Exception as exc:
                     errors += 1
                     log.error("gate_failed", error=repr(exc))
+                    record_problem(
+                        session_factory, document_id, STAGE, type(exc).__name__[:64], now()
+                    )
                     continue
             gated += 1
             outcomes.update(doc_outcomes)

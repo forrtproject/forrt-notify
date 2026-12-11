@@ -10,7 +10,12 @@ from sqlalchemy.pool import StaticPool
 
 from forrt_notify.http import build_client
 from forrt_notify.models.db import Base, Document, PipelineRun, Reference, make_session_factory
-from forrt_notify.models.repositories import ArtifactRepo, DocumentRepo, ReferenceRepo
+from forrt_notify.models.repositories import (
+    ArtifactRepo,
+    DocumentRepo,
+    ErrorRepo,
+    ReferenceRepo,
+)
 from forrt_notify.models.schemas import SourceDocument, WorkType
 from forrt_notify.parsing import (
     CitationFetcher,
@@ -311,3 +316,35 @@ def test_transient_stop_keeps_first_document_enriched(session_factory, cache):
         assert s.get(Document, first).status == "enriched"
         assert s.get(Document, second).status == "parsed"
     assert rows(session_factory, second) == before
+
+
+def test_enrich_failure_records_problem_and_success_clears_it(session_factory, cache, monkeypatch):
+    doc_id = seed_parsed(session_factory, cache)
+    import forrt_notify.pipeline.enrich as stage
+
+    original = stage._load_references
+    monkeypatch.setattr(stage, "_load_references", lambda *a: (_ for _ in ()).throw(KeyError("x")))
+    now = datetime(2026, 11, 1, tzinfo=UTC)
+    with respx.mock(assert_all_called=False) as router, build_client() as client:
+        enrich(session_factory, cache, client, now=lambda: now)
+        enrich(session_factory, cache, client, now=lambda: now)
+        with session_factory() as s:
+            err = ErrorRepo(s).get(doc_id)
+        assert (err.stage, err.reason, err.attempts, err.last_at) == ("enrich", "KeyError", 2, now)
+        monkeypatch.setattr(stage, "_load_references", original)
+        empty_searches(router)
+        transform_route(router)
+        enrich(session_factory, cache, client)
+    with session_factory() as s:
+        assert ErrorRepo(s).get(doc_id) is None
+
+
+def test_enrich_only_runs_named_documents(session_factory, cache):
+    first = seed_parsed(session_factory, cache, refs=[], i=1)
+    second = seed_parsed(session_factory, cache, refs=[], i=2)
+    with respx.mock(assert_all_called=False), build_client() as client:
+        result = enrich(session_factory, cache, client, document_ids=[second])
+    assert result.enriched == 1
+    with session_factory() as s:
+        assert s.get(Document, first).status == "parsed"
+        assert s.get(Document, second).status == "enriched"

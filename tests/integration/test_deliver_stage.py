@@ -18,7 +18,12 @@ from forrt_notify.models.db import (
     PipelineRun,
     make_session_factory,
 )
-from forrt_notify.models.repositories import DocumentRepo, FindingRepo, NotificationRepo
+from forrt_notify.models.repositories import (
+    DocumentRepo,
+    ErrorRepo,
+    FindingRepo,
+    NotificationRepo,
+)
 from forrt_notify.models.schemas import (
     DeliveryResult,
     DeliveryStatus,
@@ -350,3 +355,60 @@ def test_two_versions_of_one_family_send_once(sf):
             )
         ).all()
         assert len(linked) == 1
+
+
+def problem(sf, doc_id):
+    with sf() as s:
+        err = ErrorRepo(s).get(doc_id)
+    return None if err is None else (err.stage, err.reason, err.attempts)
+
+
+def test_failed_outcome_records_problem_and_success_clears_it(sf):
+    doc_id = seed(sf, 1)
+    deliver(sf, RecordingSink(lambda p: DeliveryResult(status=DeliveryStatus.FAILED)))
+    assert problem(sf, doc_id) == ("deliver", "delivery_failed", 1)
+    deliver(sf, RecordingSink(lambda p: DeliveryResult(status=DeliveryStatus.FAILED)))
+    assert problem(sf, doc_id) == ("deliver", "delivery_failed", 2)
+    deliver(sf, RecordingSink())
+    assert problem(sf, doc_id) is None
+    assert status(sf, doc_id) == "notified"
+
+
+def test_sink_exception_records_exception_type(sf):
+    doc_id = seed(sf, 1)
+
+    def behaviour(payload):
+        raise ValueError("boom")
+
+    deliver(sf, RecordingSink(behaviour))
+    assert problem(sf, doc_id) == ("deliver", "ValueError", 1)
+
+
+def test_parking_records_problem(sf):
+    doc_id = seed(sf, 1)
+    failing = RecordingSink(lambda p: DeliveryResult(status=DeliveryStatus.FAILED))
+    for _ in range(4):
+        deliver(sf, failing)
+    assert status(sf, doc_id) == "delivery_failed"
+    assert problem(sf, doc_id) == ("deliver", "parked", 4)
+
+
+def test_delivery_aborted_records_no_problem(sf):
+    doc_id = seed(sf, 1)
+
+    def behaviour(payload):
+        raise DeliveryAborted("provider down")
+
+    deliver(sf, RecordingSink(behaviour))
+    assert problem(sf, doc_id) is None
+
+
+def test_suppressed_delivery_clears_problem(sf):
+    first = seed(sf, 1)
+    deliver(sf, RecordingSink())
+    later = seed(sf, 2, version=2)
+    with sf.begin() as s:
+        ErrorRepo(s).record(later, "deliver", "delivery_failed", NOW)
+    del first
+    deliver(sf, RecordingSink())
+    assert problem(sf, later) is None
