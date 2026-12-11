@@ -616,3 +616,62 @@ def review_expire() -> None:
     with _review_session_factory().begin() as session:
         count = ReviewQueue(session).expire(now=datetime.now(UTC))
     typer.echo(f"expired {count}")
+
+
+_LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
+_LOCAL_ALLOWED_HOSTS = ("127.0.0.1", "localhost", "[::1]", "::1")
+
+
+@app.command("dashboard")
+def dashboard_command(
+    host: str = typer.Option("127.0.0.1", "--host", help="Interface to bind."),
+    port: int = typer.Option(8765, "--port", help="Port to listen on."),
+) -> None:
+    try:
+        import uvicorn
+
+        from forrt_notify import dashboard as dashboard_pkg
+        from forrt_notify.dashboard.api import create_app
+    except ImportError:
+        typer.echo(
+            "The dashboard needs the optional extra: uv sync --extra dashboard "
+            "(or pip install 'forrt-notify[dashboard]')"
+        )
+        raise typer.Exit(1) from None
+    from sqlalchemy.exc import ArgumentError
+
+    from forrt_notify.config import load_settings
+    from forrt_notify.models.db import database_label, make_readonly_engine
+
+    url = load_settings().database_url
+    try:
+        engine = make_readonly_engine(url)
+    except (FileNotFoundError, ValueError) as exc:
+        typer.echo(str(exc))
+        raise typer.Exit(1) from None
+    except ArgumentError:
+        typer.echo("Invalid DATABASE_URL")
+        raise typer.Exit(1) from None
+    except ImportError as exc:
+        typer.echo(f"Database driver not installed: {exc.name}")
+        raise typer.Exit(1) from None
+    if host not in _LOCAL_HOSTS:
+        typer.echo(
+            f"Warning: the dashboard has no authentication; binding to {host} "
+            "exposes it to your network.",
+            err=True,
+        )
+    static_dir = dashboard_pkg.STATIC_DIR
+    if not (static_dir / "index.html").is_file():
+        typer.echo(
+            'Frontend not built: run "npm ci && npm run build" in dashboard/. Serving the API only.'
+        )
+    web = create_app(
+        engine,
+        database=database_label(url),
+        static_dir=static_dir,
+        allowed_hosts=list(_LOCAL_ALLOWED_HOSTS) if host in _LOCAL_HOSTS else None,
+    )
+    shown = f"[{host}]" if ":" in host else host
+    typer.echo(f"Dashboard: http://{shown}:{port}")
+    uvicorn.run(web, host=host, port=port, log_level="warning")

@@ -1,3 +1,4 @@
+import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -212,3 +213,24 @@ def make_engine(url: str) -> Engine:
 
 def make_session_factory(engine: Engine) -> sessionmaker[Session]:
     return sessionmaker(engine, expire_on_commit=False)
+
+
+def make_readonly_engine(url: str) -> Engine:
+    parsed = make_url(url)
+    if parsed.get_backend_name() != "sqlite":
+        return create_engine(url, execution_options={"postgresql_readonly": True})
+    if parsed.database in (None, "", ":memory:"):
+        raise ValueError("The dashboard needs a database file, not an in-memory database")
+    path = Path(parsed.database).resolve()
+    if not path.is_file():
+        raise FileNotFoundError(f"Database not found: {path}")
+    return create_engine(
+        "sqlite://", creator=lambda: sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)
+    )
+
+
+def database_label(url: str) -> str:
+    parsed = make_url(url)
+    if parsed.get_backend_name() == "sqlite":
+        return parsed.database or ""
+    return f"{parsed.get_backend_name()}://{parsed.host or 'localhost'}/{parsed.database or ''}"
