@@ -29,6 +29,8 @@ openalex_per_page = 5
 openalex_threshold = 78
 request_delay_seconds = 0.2
 timeout_seconds = 30.0
+lookup_cache = true
+lookup_cache_miss_days = 30
 
 [checks]
 enabled = ["flora_replications", "retractions"]

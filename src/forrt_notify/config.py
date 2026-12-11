@@ -51,6 +51,8 @@ class EnrichmentSettings(BaseModel):
     openalex_threshold: int = 78
     request_delay_seconds: float = 0.2
     timeout_seconds: float = 30.0
+    lookup_cache: bool = True
+    lookup_cache_miss_days: int = 30
 
 
 class ChecksSettings(BaseModel):

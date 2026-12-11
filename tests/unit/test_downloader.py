@@ -266,6 +266,41 @@ def test_prepare_file_office_conversion_failed(tmp_path):
 
 
 @respx.mock
+def test_prepare_file_calls_on_convert_before_converting_office_files(tmp_path):
+    respx.get(URL).mock(return_value=httpx.Response(200, content=DOCX))
+    script = stub(tmp_path, "exit 1\n")
+    calls: list[str] = []
+    with httpx.Client() as c:
+        prepare_file(
+            c,
+            URL,
+            tmp_path / "w",
+            ParsingSettings(),
+            soffice_bin=script,
+            on_convert=lambda: calls.append("convert"),
+        )
+    assert calls == ["convert"]
+
+
+@respx.mock
+def test_prepare_file_does_not_call_on_convert_for_xml(tmp_path):
+    respx.get(URL).mock(
+        return_value=httpx.Response(200, content=b"<?xml version='1.0'?><article/>")
+    )
+    calls: list[str] = []
+    with httpx.Client() as c:
+        prepare_file(
+            c,
+            URL,
+            tmp_path / "w",
+            ParsingSettings(),
+            soffice_bin=None,
+            on_convert=lambda: calls.append("x"),
+        )
+    assert calls == []
+
+
+@respx.mock
 def test_prepare_file_office_converted(tmp_path):
     respx.get(URL).mock(return_value=httpx.Response(200, content=DOCX))
     pdf = tmp_path / "real.pdf"

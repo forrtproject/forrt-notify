@@ -18,6 +18,7 @@ from forrt_notify.models.db import (
     Base,
     Document,
     PipelineRun,
+    RunActivity,
     make_engine,
     make_session_factory,
 )
@@ -340,3 +341,18 @@ def test_cli_unknown_source_exits_2_without_traceback(tmp_path, monkeypatch):
     assert "unknown source 'nope'" in result.stderr
     assert "Traceback" not in result.stderr
     assert result.exception is None or isinstance(result.exception, SystemExit)
+
+
+def test_ingest_reports_fetching_then_each_saved_document(session_factory, reports):
+    adapter = FakeAdapter([make_doc(1), make_doc(2)])
+    ingest(adapter, session_factory)
+    assert reports[0][0] == "fetching"
+    assert reports[0][1]["detail"].startswith("fake since ")
+    saving = [kw for step, kw in reports if step == "saving"]
+    assert [(k["detail"], k["position"], k["total"]) for k in saving] == [
+        ("Doc 1", 1, 2),
+        ("Doc 2", 2, 2),
+    ]
+    assert all(k["document_id"] for k in saving)
+    with session_factory() as s:
+        assert s.scalar(select(func.count()).select_from(RunActivity)) == 0

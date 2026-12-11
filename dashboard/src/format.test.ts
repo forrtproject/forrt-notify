@@ -1,4 +1,4 @@
-import { formatDate, formatExpiry, formatRelative } from "./format";
+import { formatAge, formatDate, formatExpiry, formatRelative } from "./format";
 
 const now = new Date(2026, 11, 12, 16, 0);
 
@@ -21,4 +21,16 @@ test("formatExpiry counts whole days", () => {
   expect(formatExpiry(at(0.5 * 86400_000), now)).toBe("Expires in 1 day");
   expect(formatExpiry(at(-1000), now)).toBe("Expires today");
   expect(formatExpiry(null, now)).toBe("");
+});
+
+test("formatAge counts seconds, minutes, hours and days", () => {
+  const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
+  expect(formatAge(ago(0), now)).toBe("0 s ago");
+  expect(formatAge(ago(42_000), now)).toBe("42 s ago");
+  expect(formatAge(ago(5 * 60_000 + 9_000), now)).toBe("5 min ago");
+  expect(formatAge(ago(2 * 3600_000), now)).toBe("2 h ago");
+  expect(formatAge(ago(3 * 86400_000), now)).toBe("3 d ago");
+  expect(formatAge(ago(-5000), now)).toBe("0 s ago");
+  expect(formatAge(null, now)).toBe("—");
+  expect(formatAge("nope", now)).toBe("—");
 });

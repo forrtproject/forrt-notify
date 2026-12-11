@@ -12,9 +12,9 @@ interface Props {
 function StageProblems({ stage, count, actions }: { stage: string; count: number; actions: boolean }) {
   const load = useCallback((limit: number, offset: number) => getProblems(stage, limit, offset), [stage]);
   return (
-    <section className="card" aria-labelledby={`problems-${stage}`}>
+    <section className="card" id={`problems-${stage}`} aria-labelledby={`problems-${stage}-h`}>
       <div className="card-head">
-        <h3 className="card-h" id={`problems-${stage}`}>
+        <h3 className="card-h" id={`problems-${stage}-h`}>
           {stageLabel(stage)} <span className="count">{count}</span>
         </h3>
         {stage === "deliver" ? (
@@ -41,7 +41,7 @@ export function Problems({ problems, actions }: Props) {
   const stages = PROBLEM_STAGES.filter((stage) => (problems[stage] ?? 0) > 0);
   if (stages.length === 0) return null;
   return (
-    <section className="block" aria-labelledby="problems-h">
+    <section className="block" id="problems" aria-labelledby="problems-h">
       <h2 className="block-h" id="problems-h">Problems</h2>
       {stages.map((stage) => (
         <StageProblems key={stage} stage={stage} count={problems[stage]} actions={actions} />

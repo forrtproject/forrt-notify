@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, func, select
 from sqlalchemy.pool import StaticPool
 
 from forrt_notify.config import GatingSettings
@@ -12,6 +12,7 @@ from forrt_notify.models.db import (
     FindingRow,
     PipelineRun,
     Reference,
+    RunActivity,
     make_session_factory,
 )
 from forrt_notify.models.repositories import DocumentRepo, ErrorRepo, FindingRepo, ReferenceRepo
@@ -246,3 +247,16 @@ def test_gate_only_runs_named_documents(session_factory):
     assert result.gated == 1
     assert status(session_factory, first) == "checked"
     assert status(session_factory, second) == "gated"
+
+
+def test_gate_reports_each_document_and_clears_row_on_finish(session_factory, reports):
+    doc_id = seed(session_factory, 1, BANDS)
+    run(session_factory)
+    assert reports == [
+        (
+            "gating",
+            {"document_id": doc_id, "detail": "4 findings", "position": 1, "total": 1},
+        )
+    ]
+    with session_factory() as s:
+        assert s.scalar(select(func.count()).select_from(RunActivity)) == 0

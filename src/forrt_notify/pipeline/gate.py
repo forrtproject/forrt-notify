@@ -10,14 +10,15 @@ from sqlalchemy.orm import Session, sessionmaker
 from forrt_notify.config import GatingSettings
 from forrt_notify.gating import GateStatus, gate
 from forrt_notify.gating.review_queue import ReviewQueue
-from forrt_notify.logging import get_logger
+from forrt_notify.logging import get_logger, log_failure
 from forrt_notify.models.repositories import (
     DocumentRepo,
     ErrorRepo,
     FindingRepo,
     PipelineRunRepo,
 )
-from forrt_notify.pipeline.problems import record_problem
+from forrt_notify.pipeline.activity import ActivityReporter
+from forrt_notify.pipeline.problems import failure_message, record_problem
 
 STAGE = "gate"
 
@@ -31,6 +32,15 @@ class GateResult:
     errors: int
     stopped_early: bool
     stop_reason: str | None = None
+
+
+def _pending_detail(session_factory: sessionmaker[Session], document_id: int) -> str | None:
+    # Report-only read: a failure here must never count as a gate error.
+    try:
+        with session_factory() as session:
+            return f"{len(FindingRepo(session).ungated_for_document(document_id))} findings"
+    except Exception:
+        return None
 
 
 def run_gate(
@@ -73,11 +83,13 @@ def _run_gate(
 
     with session_factory.begin() as session:
         run_pk = PipelineRunRepo(session).start(stage=STAGE, source=None, run_id=run_id)
+    reporter = ActivityReporter(session_factory, run_pk)
 
     gated = errors = expired = 0
     outcomes: Counter[str] = Counter()
     stopped_early = False
     stop_reason: str | None = None
+    stop_detail: str | None = None
     in_flight = False
 
     def result() -> GateResult:
@@ -107,6 +119,13 @@ def _run_gate(
             with structlog.contextvars.bound_contextvars(document_id=document_id):
                 doc_outcomes: Counter[str] = Counter()
                 try:
+                    reporter.report(
+                        "gating",
+                        document_id=document_id,
+                        detail=_pending_detail(session_factory, document_id),
+                        position=index + 1,
+                        total=len(queue),
+                    )
                     with session_factory.begin() as session:
                         gated_at = now()
                         repo = FindingRepo(session)
@@ -131,9 +150,14 @@ def _run_gate(
                         ErrorRepo(session).clear(document_id)
                 except Exception as exc:
                     errors += 1
-                    log.error("gate_failed", error=repr(exc))
+                    log_failure(log, "gate_failed", exc)
                     record_problem(
-                        session_factory, document_id, STAGE, type(exc).__name__[:64], now()
+                        session_factory,
+                        document_id,
+                        STAGE,
+                        type(exc).__name__[:64],
+                        now(),
+                        failure_message(exc),
                     )
                     continue
             gated += 1
@@ -141,7 +165,7 @@ def _run_gate(
     except BaseException as exc:
         errors += 1
         in_flight = True
-        log.error("gate_failed", error=repr(exc))
+        log_failure(log, "gate_failed", exc)
         raise
     finally:
         final_result = result()
@@ -157,12 +181,13 @@ def _run_gate(
                         "expired": expired,
                         "stopped_early": stopped_early,
                         "stop_reason": stop_reason,
+                        "stop_detail": stop_detail,
                     },
                 )
         except Exception as finish_exc:
             if not in_flight:
                 raise
-            log.error("finish_failed", error=repr(finish_exc))
+            log.exception("finish_failed", error_type=type(finish_exc).__name__)
 
     log.info("gate_done", **asdict(final_result))
     return final_result

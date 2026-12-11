@@ -69,6 +69,16 @@ class DocumentError(Base):
     reason: Mapped[str] = mapped_column(sa.String(64))
     attempts: Mapped[int]
     last_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    message: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
+
+
+class DoiLookupCache(Base):
+    __tablename__ = "doi_lookup_cache"
+
+    source: Mapped[str] = mapped_column(sa.String(16), primary_key=True)
+    query_key: Mapped[str] = mapped_column(sa.CHAR(64), primary_key=True)
+    doi: Mapped[str | None] = mapped_column(sa.String(255), nullable=True, default=None)
+    looked_up_at: Mapped[datetime] = mapped_column(UTCDateTime)
 
 
 class DocumentRelatedDoi(Base):
@@ -198,6 +208,22 @@ class PipelineRun(Base):
     items_processed: Mapped[int] = mapped_column(default=0)
     errors_count: Mapped[int] = mapped_column(default=0)
     meta_json: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
+
+
+class RunActivity(Base):
+    __tablename__ = "run_activity"
+
+    run_pk: Mapped[int] = mapped_column(
+        sa.ForeignKey("pipeline_runs.id", ondelete="CASCADE"), primary_key=True
+    )
+    document_id: Mapped[int | None] = mapped_column(
+        sa.ForeignKey("documents.id", ondelete="SET NULL"), default=None
+    )
+    step: Mapped[str] = mapped_column(sa.String(32))
+    detail: Mapped[str | None] = mapped_column(sa.Text, default=None)
+    position: Mapped[int | None] = mapped_column(default=None)
+    total: Mapped[int | None] = mapped_column(default=None)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime)
 
 
 class SyncState(Base):

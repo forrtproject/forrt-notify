@@ -18,6 +18,7 @@ from forrt_notify.models.db import (  # noqa: E402
     DocumentError,
     FindingRow,
     PipelineRun,
+    RunActivity,
     make_engine,
     make_readonly_engine,
 )
@@ -152,6 +153,8 @@ def test_summary_shape(seeded: Path) -> None:
         "progress",
         "review",
         "lease",
+        "running",
+        "last_runs",
         "actions",
     }
     assert body["database"] == "test.db"
@@ -191,6 +194,9 @@ def test_papers_row_shape_and_paging(seeded: Path) -> None:
             "attempts": 3,
             "last_at": (NOW - timedelta(hours=2)).isoformat(),
             "kind": "failed",
+            "message": None,
+            "title": "The server took too long to answer.",
+            "hint": "Usually temporary; retry later.",
         },
     }
     second = _client(seeded).get("/api/papers", params={"status": "parsed", "offset": 1}).json()
@@ -201,6 +207,28 @@ def test_papers_row_shape_and_paging(seeded: Path) -> None:
 def test_papers_unknown_status_is_empty(seeded: Path) -> None:
     body = _client(seeded).get("/api/papers", params={"status": "nope"}).json()
     assert body == {"total": 0, "rows": []}
+
+
+def test_papers_accepts_the_ready_and_done_filters(db_path: Path) -> None:
+    with Session(make_engine(f"sqlite:///{db_path}")) as s:
+        s.add_all([_doc(1, "gated"), _doc(2, "gated"), _doc(3, "notified")])
+        s.flush()
+        s.add(
+            FindingRow(
+                document_id=1,
+                original_doi="10.1/c",
+                check_module="flora",
+                category="c",
+                confidence="high",
+                gate_status="auto_pass",
+            )
+        )
+        s.commit()
+    client = _client(db_path)
+    ready = client.get("/api/papers", params={"status": "ready"}).json()
+    done = client.get("/api/papers", params={"status": "done"}).json()
+    assert [r["source_id"] for r in ready["rows"]] == ["osf:1"]
+    assert [r["source_id"] for r in done["rows"]] == ["osf:2", "osf:3"]
 
 
 @pytest.mark.parametrize("params", [{"limit": 0}, {"limit": 101}, {"offset": -1}, {}])
@@ -473,3 +501,160 @@ def test_stage_count_matches_only_retryable_papers(seeded: Path) -> None:
     response = _client(seeded, launcher=launched).post("/api/problems/enrich/retry", headers=GUARD)
     assert response.status_code == 422
     assert launched == []
+
+
+def _add_running(path: Path, *, activity: bool) -> None:
+    with Session(make_engine(f"sqlite:///{path}")) as s:
+        run = PipelineRun(stage="enrich", started_at=NOW - timedelta(minutes=2), meta_json={})
+        s.add(run)
+        s.flush()
+        if activity:
+            s.add(
+                RunActivity(
+                    run_pk=run.id,
+                    document_id=1,
+                    step="looking_up",
+                    detail="Reference 2 of 9: x",
+                    position=3,
+                    total=7,
+                    updated_at=NOW - timedelta(seconds=4),
+                )
+            )
+        s.commit()
+
+
+def test_summary_running_shape_with_lease(seeded: Path) -> None:
+    _set_lease(seeded)
+    _add_running(seeded, activity=True)
+    running = _client(seeded).get("/api/summary").json()["running"]
+    assert running == {
+        "stage": "enrich",
+        "started_at": (NOW - timedelta(minutes=2)).isoformat(),
+        "step": "looking_up",
+        "detail": "Reference 2 of 9: x",
+        "position": 3,
+        "total": 7,
+        "updated_at": (NOW - timedelta(seconds=4)).isoformat(),
+        "paper": {"source_id": "osf:1", "title": "Title 1", "doi": "10.1/p1"},
+    }
+
+
+def test_summary_running_is_null_without_lease(seeded: Path) -> None:
+    _add_running(seeded, activity=True)
+    assert _client(seeded).get("/api/summary").json()["running"] is None
+
+
+def test_summary_running_has_null_step_before_first_report(seeded: Path) -> None:
+    _set_lease(seeded)
+    _add_running(seeded, activity=False)
+    running = _client(seeded).get("/api/summary").json()["running"]
+    assert running["stage"] == "enrich"
+    assert {running[k] for k in ("step", "detail", "position", "total", "updated_at", "paper")} == {
+        None
+    }
+
+
+def test_error_message_is_redacted_on_read(db_path: Path) -> None:
+    with Session(make_engine(f"sqlite:///{db_path}")) as s:
+        s.add(_doc(1, "parsed"))
+        s.flush()
+        s.add(
+            DocumentError(
+                document_id=1,
+                stage="enrich",
+                reason="TransientHTTPError",
+                attempts=1,
+                last_at=NOW,
+                message="https://api.openalex.org/works?api_key=SECRET asked to retry after 3600s",
+            )
+        )
+        s.commit()
+    error = _client(db_path).get("/api/problems").json()["rows"][0]["error"]
+    assert "SECRET" not in error["message"]
+    assert error["title"] == "Rate limit reached."
+    assert error["hint"].startswith("The service allows only so many requests")
+
+
+def test_too_large_uses_the_configured_limit(db_path: Path) -> None:
+    with Session(make_engine(f"sqlite:///{db_path}")) as s:
+        s.add(_doc(1, "skipped"))
+        s.flush()
+        s.add(
+            DocumentError(document_id=1, stage="parse", reason="too_large", attempts=1, last_at=NOW)
+        )
+        s.commit()
+    url = f"sqlite:///{db_path}"
+    app = create_app(make_readonly_engine(url), database="t", clock=lambda: NOW, max_file_mb=7)
+    error = TestClient(app).get("/api/problems").json()["rows"][0]["error"]
+    assert error["title"] == "The file is over the 7 MB limit."
+
+
+def _finished_run(stage: str, minutes: int, items: int, errors: int, meta: dict[str, Any]) -> Any:
+    return PipelineRun(
+        stage=stage,
+        started_at=NOW - timedelta(minutes=minutes + 1),
+        finished_at=NOW - timedelta(minutes=minutes),
+        items_processed=items,
+        errors_count=errors,
+        meta_json=meta,
+    )
+
+
+def test_summary_last_runs_are_latest_per_stage_in_pipeline_order(db_path: Path) -> None:
+    with Session(make_engine(f"sqlite:///{db_path}")) as s:
+        s.add_all(
+            [
+                _finished_run("enrich", 30, 9, 0, {"stopped_early": False}),
+                _finished_run(
+                    "enrich",
+                    5,
+                    0,
+                    0,
+                    {
+                        "stopped_early": True,
+                        "stop_reason": "lookup_unavailable",
+                        "stop_detail": "api.openalex.org?api_key=SECRET asked to retry after 3600s",
+                    },
+                ),
+                _finished_run("ingest", 10, 4, 0, {"stopped_early": False}),
+                _finished_run("lease", 1, 0, 0, {}),
+            ]
+        )
+        s.commit()
+    runs = _client(db_path).get("/api/summary").json()["last_runs"]
+    assert [r["stage"] for r in runs] == ["ingest", "enrich"]
+    assert runs[0] == {
+        "stage": "ingest",
+        "finished_at": (NOW - timedelta(minutes=10)).isoformat(),
+        "items_processed": 4,
+        "errors_count": 0,
+        "stopped_early": False,
+        "stop_reason": None,
+        "title": None,
+        "hint": None,
+        "detail": None,
+    }
+    enrich = runs[1]
+    assert enrich["stopped_early"] is True
+    assert enrich["stop_reason"] == "lookup_unavailable"
+    assert enrich["title"] == "Crossref/OpenAlex lookups failed."
+    assert enrich["hint"].startswith("OpenAlex daily limit used up")
+    assert "SECRET" not in enrich["detail"]
+
+
+def test_unhandled_error_returns_generic_500_and_logs_traceback(db_path: Path, capsys) -> None:
+    from forrt_notify.logging import configure_logging
+
+    configure_logging(json=True)
+    app = create_app(make_readonly_engine(f"sqlite:///{db_path}"), database="test.db")
+
+    @app.get("/api/boom")
+    def boom() -> None:
+        raise RuntimeError("secret detail api_key=SECRET")
+
+    response = TestClient(app, raise_server_exceptions=False).get("/api/boom")
+    assert response.status_code == 500
+    assert response.json() == {"detail": "Internal error"}
+    err = capsys.readouterr().err
+    assert "Traceback" in err and "boom" in err
+    assert "SECRET" not in err

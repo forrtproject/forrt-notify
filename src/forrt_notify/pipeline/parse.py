@@ -4,6 +4,7 @@ from collections import Counter
 from collections.abc import Callable, Collection
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 
 import httpx
@@ -11,7 +12,8 @@ import structlog
 from sqlalchemy.orm import Session, sessionmaker
 
 from forrt_notify.config import ParsingSettings
-from forrt_notify.logging import get_logger
+from forrt_notify.http import TransientHTTPError
+from forrt_notify.logging import get_logger, log_failure
 from forrt_notify.models.repositories import (
     ArtifactRepo,
     DocumentRepo,
@@ -22,17 +24,35 @@ from forrt_notify.models.repositories import (
 from forrt_notify.models.schemas import SourceDocument
 from forrt_notify.parsing import (
     CONVERTIBLE_MIME_TYPES,
+    DownloadSkipped,
     GrobidClient,
     Skip,
     TeiCache,
     prepare_file,
 )
 from forrt_notify.parsing.document import extract_references
-from forrt_notify.pipeline.problems import record_problem
+from forrt_notify.pipeline.activity import ActivityReporter, Reporter
+from forrt_notify.pipeline.problems import failure_message, record_problem
 
 STAGE = "parse"
+_EXPECTED_ERRORS = (httpx.HTTPError, TransientHTTPError, DownloadSkipped)
 KEEP_INGESTED = {"conversion_unavailable"}
 UNSUPPORTED = "unsupported_format"
+_EXTRACTORS = {"pdf": "GROBID", "jats": "JATS", "tei": "TEI"}
+
+Progress = Callable[[str, str | None], None]
+
+
+def _report_step(
+    reporter: Reporter,
+    document_id: int,
+    step: str,
+    detail: str | None,
+    *,
+    position: int,
+    total: int,
+) -> None:
+    reporter.report(step, document_id=document_id, detail=detail, position=position, total=total)
 
 
 @dataclass(frozen=True)
@@ -107,11 +127,13 @@ def _run_parse(
 
     with session_factory.begin() as session:
         run_pk = PipelineRunRepo(session).start(stage=STAGE, source=None, run_id=run_id)
+    reporter = ActivityReporter(session_factory, run_pk)
 
     parsed = references = cache_hits = errors = 0
     skipped: Counter[str] = Counter()
     stopped_early = False
     stop_reason: str | None = None
+    stop_detail: str | None = None
     in_flight = False
 
     def result() -> ParseResult:
@@ -189,14 +211,27 @@ def _run_parse(
                         settings=settings,
                         soffice_bin=soffice_bin,
                         sleep=sleep,
+                        progress=partial(
+                            _report_step,
+                            reporter,
+                            document_id,
+                            position=index + 1,
+                            total=len(queue),
+                        ),
                     )
                 except Exception as exc:
                     errors += 1
                     stopped_early = True
                     stop_reason = "parse_failed"
-                    log.error("parse_failed", error=repr(exc))
+                    stop_detail = failure_message(exc)
+                    log_failure(log, "parse_failed", exc, expected=_EXPECTED_ERRORS)
                     record_problem(
-                        session_factory, document_id, STAGE, type(exc).__name__[:64], now()
+                        session_factory,
+                        document_id,
+                        STAGE,
+                        type(exc).__name__[:64],
+                        now(),
+                        failure_message(exc),
                     )
                     break
                 if isinstance(outcome, str):
@@ -208,7 +243,7 @@ def _run_parse(
     except BaseException as exc:
         errors += 1
         in_flight = True
-        log.error("parse_failed", error=repr(exc))
+        log_failure(log, "parse_failed", exc)
         raise
     finally:
         final_result = result()
@@ -225,12 +260,13 @@ def _run_parse(
                         "references": references,
                         "stopped_early": stopped_early,
                         "stop_reason": stop_reason,
+                        "stop_detail": stop_detail,
                     },
                 )
         except Exception as finish_exc:
             if not in_flight:
                 raise
-            log.error("finish_failed", error=repr(finish_exc))
+            log.exception("finish_failed", error_type=type(finish_exc).__name__)
 
     log.info("parse_done", **asdict(final_result))
     return final_result
@@ -261,9 +297,11 @@ def _parse_one(
     settings: ParsingSettings,
     soffice_bin: str | None,
     sleep: Callable[[float], None],
+    progress: Progress,
 ) -> str | tuple[int, int]:
     """Return a skip reason, or (reference count, cache hits) once persisted."""
     assert doc.file_url is not None
+    progress("downloading", doc.file_mime or "file")
     with tempfile.TemporaryDirectory(prefix="forrt_parse_") as workdir:
         prepared = prepare_file(
             download_client,
@@ -272,15 +310,18 @@ def _parse_one(
             settings,
             soffice_bin=soffice_bin,
             sleep=sleep,
+            on_convert=lambda: progress("converting", f"{doc.file_mime or 'file'} → PDF"),
         )
         if isinstance(prepared, Skip):
             return prepared.reason
         hit = prepared.kind == "pdf" and cache.get(document_id, prepared.file_sha256) is not None
+        progress("extracting", _EXTRACTORS.get(prepared.kind, prepared.kind))
         extracted = extract_references(prepared, grobid, cache, document_id)
         if isinstance(extracted, str):
             return extracted
         refs, doc_text, fmt = extracted
 
+    progress("saving_references", f"{len(refs)} references")
     with session_factory.begin() as session:
         ReferenceRepo(session).replace(document_id, refs)
         # GROBID 204 yields no TEI, so there is nothing to reference.

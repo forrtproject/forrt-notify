@@ -8,7 +8,7 @@ import structlog
 from sqlalchemy.orm import Session, sessionmaker
 
 from forrt_notify.http import TransientHTTPError
-from forrt_notify.logging import get_logger
+from forrt_notify.logging import get_logger, log_failure
 from forrt_notify.models.repositories import (
     ArtifactRepo,
     DocumentRepo,
@@ -26,7 +26,9 @@ from forrt_notify.parsing import (
     enrich_reference,
     parse_cached_references,
 )
-from forrt_notify.pipeline.problems import record_problem
+from forrt_notify.parsing.lookup_cache import CachedLookup
+from forrt_notify.pipeline.activity import ActivityReporter
+from forrt_notify.pipeline.problems import failure_message, record_problem
 
 STAGE = "enrich"
 LOOKUP_SOURCES = ("crossref", "openalex")
@@ -89,11 +91,14 @@ def _run_enrich(
 
     with session_factory.begin() as session:
         run_pk = PipelineRunRepo(session).start(stage=STAGE, source=None, run_id=run_id)
+    reporter = ActivityReporter(session_factory, run_pk)
 
+    cache_before = _cache_counts(lookups)
     enriched = references = distances = errors = 0
     dois_found: Counter[str] = Counter()
     stopped_early = False
     stop_reason: str | None = None
+    stop_detail: str | None = None
     in_flight = False
 
     def result() -> EnrichResult:
@@ -122,9 +127,16 @@ def _run_enrich(
             with structlog.contextvars.bound_contextvars(document_id=document_id):
                 try:
                     stored = _load_references(session_factory, document_id, cache)
-                    out = [
-                        enrich_reference(r, lookups=lookups, citations=citations) for r in stored
-                    ]
+                    out: list[ExtractedReference] = []
+                    for i, ref in enumerate(stored, 1):
+                        reporter.report(
+                            "looking_up",
+                            document_id=document_id,
+                            detail=f"Reference {i} of {len(stored)}: {ref.raw_citation}",
+                            position=index + 1,
+                            total=len(queue),
+                        )
+                        out.append(enrich_reference(ref, lookups=lookups, citations=citations))
                     with session_factory.begin() as session:
                         ReferenceRepo(session).update_enrichment(document_id, out)
                         DocumentRepo(session).set_status(document_id, "enriched")
@@ -132,13 +144,19 @@ def _run_enrich(
                 except TransientHTTPError as exc:
                     stopped_early = True
                     stop_reason = "lookup_unavailable"
+                    stop_detail = failure_message(exc)
                     log.warning("enrich_transient_error", error=repr(exc))
                     break
                 except Exception as exc:
                     errors += 1
-                    log.error("enrich_failed", error=repr(exc))
+                    log_failure(log, "enrich_failed", exc)
                     record_problem(
-                        session_factory, document_id, STAGE, type(exc).__name__[:64], now()
+                        session_factory,
+                        document_id,
+                        STAGE,
+                        type(exc).__name__[:64],
+                        now(),
+                        failure_message(exc),
                     )
                     continue
             enriched += 1
@@ -150,7 +168,7 @@ def _run_enrich(
     except BaseException as exc:
         errors += 1
         in_flight = True
-        log.error("enrich_failed", error=repr(exc))
+        log_failure(log, "enrich_failed", exc)
         raise
     finally:
         final_result = result()
@@ -167,15 +185,27 @@ def _run_enrich(
                         "distances": distances,
                         "stopped_early": stopped_early,
                         "stop_reason": stop_reason,
+                        "stop_detail": stop_detail,
+                        "lookup_cache": {
+                            k: v - cache_before[k] for k, v in _cache_counts(lookups).items()
+                        },
                     },
                 )
         except Exception as finish_exc:
             if not in_flight:
                 raise
-            log.error("finish_failed", error=repr(finish_exc))
+            log.exception("finish_failed", error_type=type(finish_exc).__name__)
 
     log.info("enrich_done", **asdict(final_result))
     return final_result
+
+
+def _cache_counts(lookups: Sequence[DoiLookup]) -> dict[str, int]:
+    cached = [lookup for lookup in lookups if isinstance(lookup, CachedLookup)]
+    return {
+        "hits": sum(lookup.hits for lookup in cached),
+        "misses": sum(lookup.misses for lookup in cached),
+    }
 
 
 def _load_references(

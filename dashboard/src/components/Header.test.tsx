@@ -31,3 +31,9 @@ test("shows Read-only only when actions are off", () => {
   rerender(<Header lease={null} updatedAt={now} actions={false} />);
   expect(screen.getByText("Read-only")).toBeInTheDocument();
 });
+
+test("the email-off chip is in the header with the full sentence as its title", () => {
+  render(<Header lease={null} updatedAt={now} />);
+  const chip = screen.getByText("Email off · dry run");
+  expect(chip).toHaveAttribute("title", "Email is off: notifications are written to files, never sent.");
+});

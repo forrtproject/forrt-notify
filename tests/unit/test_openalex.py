@@ -6,7 +6,7 @@ import pytest
 import respx
 
 from forrt_notify.http import TransientHTTPError
-from forrt_notify.parsing.matching import ReferenceQuery
+from forrt_notify.parsing.matching import LookupFailed, ReferenceQuery
 from forrt_notify.parsing.openalex import OpenAlexLookup
 
 FIXTURES = Path(__file__).parent.parent / "fixtures" / "enrich"
@@ -113,9 +113,10 @@ def test_api_key_and_mailto_only_when_set():
 
 
 @respx.mock
-def test_non_200_is_no_candidates():
+def test_non_200_raises_lookup_failed():
     respx.get(f"{API}/works").respond(400, text="bad")
-    assert _lookup().find_doi(MORSE_QUERY) is None
+    with pytest.raises(LookupFailed):
+        _lookup().find_doi(MORSE_QUERY)
 
 
 @respx.mock
@@ -142,9 +143,14 @@ def test_sleep_called_before_every_request():
 
 
 @respx.mock
-def test_non_json_200_is_none():
+def test_non_json_200_raises_lookup_failed():
     respx.get(f"{API}/works").respond(200, text="<html>nope</html>")
-    assert _lookup().find_doi(MORSE_QUERY) is None
+    with pytest.raises(LookupFailed):
+        _lookup().find_doi(MORSE_QUERY)
+
+
+def test_cache_tag_encodes_threshold_and_page_size():
+    assert _lookup().cache_tag() == "v1:t78:p5"
 
 
 @respx.mock

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from forrt_notify.config import GatingSettings, NotificationSettings
 from forrt_notify.delivery.base import DeliveryAborted, NotificationSink
 from forrt_notify.gating.send_rule import find_ready
-from forrt_notify.logging import get_logger
+from forrt_notify.logging import get_logger, log_failure
 from forrt_notify.models.repositories import (
     DocumentRepo,
     ErrorRepo,
@@ -19,6 +19,7 @@ from forrt_notify.models.repositories import (
     PipelineRunRepo,
 )
 from forrt_notify.models.schemas import DeliveryResult, DeliveryStatus
+from forrt_notify.pipeline.activity import ActivityReporter
 from forrt_notify.pipeline.problems import record_problem
 from forrt_notify.rendering.renderer import render
 
@@ -83,11 +84,13 @@ def _run_deliver(
 
     with session_factory.begin() as session:
         run_pk = PipelineRunRepo(session).start(stage=STAGE, source=None, run_id=run_id)
+    reporter = ActivityReporter(session_factory, run_pk)
 
     delivered = errors = 0
     statuses: Counter[str] = Counter()
     stopped_early = False
     stop_reason: str | None = None
+    stop_detail: str | None = None
     in_flight = False
 
     def result() -> DeliverResult:
@@ -138,6 +141,13 @@ def _run_deliver(
                 break
             with structlog.contextvars.bound_contextvars(document_id=document_id):
                 try:
+                    reporter.report(
+                        "delivering",
+                        document_id=document_id,
+                        detail=f"{len(decision.finding_ids)} findings",
+                        position=index + 1,
+                        total=len(ready),
+                    )
                     with session_factory() as session:
                         doc = DocumentRepo(session).get(document_id)
                         attempts = NotificationRepo(session).failed_count(document_id)
@@ -173,6 +183,7 @@ def _run_deliver(
                     errors += 1
                     stopped_early = True
                     stop_reason = "delivery_aborted"
+                    stop_detail = type(exc).__name__
                     log.error("delivery_aborted", error_type=type(exc).__name__)
                     record(
                         document_id,
@@ -183,11 +194,15 @@ def _run_deliver(
                     break
                 except Exception as exc:
                     errors += 1
-                    log.error("deliver_failed", error_type=type(exc).__name__)
+                    log_failure(log, "deliver_failed", exc)
                     outcome = DeliveryResult(status=DeliveryStatus.FAILED)
                     record(document_id, decision.finding_ids, outcome, final_status="gated")
                     record_problem(
-                        session_factory, document_id, STAGE, type(exc).__name__[:64], now()
+                        session_factory,
+                        document_id,
+                        STAGE,
+                        type(exc).__name__[:64],
+                        now(),
                     )
                     continue
                 failed = outcome.status is DeliveryStatus.FAILED
@@ -201,13 +216,19 @@ def _run_deliver(
                     final_status="gated" if failed else "notified",
                 )
                 if failed:
-                    record_problem(session_factory, document_id, STAGE, "delivery_failed", now())
+                    record_problem(
+                        session_factory,
+                        document_id,
+                        STAGE,
+                        "delivery_failed",
+                        now(),
+                    )
                 if not failed:
                     delivered += 1
     except BaseException as exc:
         errors += 1
         in_flight = True
-        log.error("deliver_failed", error_type=type(exc).__name__)
+        log_failure(log, "deliver_failed", exc)
         raise
     finally:
         final_result = result()
@@ -222,12 +243,13 @@ def _run_deliver(
                         "statuses": dict(statuses),
                         "stopped_early": stopped_early,
                         "stop_reason": stop_reason,
+                        "stop_detail": stop_detail,
                     },
                 )
         except Exception as finish_exc:
             if not in_flight:
                 raise
-            log.error("finish_failed", error_type=type(finish_exc).__name__)
+            log.exception("finish_failed", error_type=type(finish_exc).__name__)
 
     log.info("deliver_done", **asdict(final_result))
     return final_result

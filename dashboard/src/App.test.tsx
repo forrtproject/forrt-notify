@@ -99,36 +99,178 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-test("tiles show counts and problem badges, defaulting to the first non-empty status", async () => {
-  await renderApp();
-  const parsed = screen.getByRole("button", { name: /Parsed/ });
-  expect(parsed).toHaveTextContent("25");
-  expect(parsed).toHaveTextContent("2 problems");
-  expect(parsed).toHaveAttribute("aria-pressed", "true");
-  expect(screen.getByRole("button", { name: /Ingested/ })).toHaveAttribute("aria-pressed", "false");
-  expect(screen.getByRole("button", { name: /Delivery failed/ })).toBeInTheDocument();
-  expect(screen.getByText("Email is off: notifications are written to files, never sent.")).toBeInTheDocument();
+const run = (over: Record<string, unknown> = {}) => ({
+  stage: "enrich",
+  finished_at: new Date(Date.now() - 5 * 60_000).toISOString(),
+  items_processed: 12,
+  errors_count: 0,
+  stopped_early: false,
+  stop_reason: null,
+  title: null,
+  hint: null,
+  detail: null,
+  ...over,
 });
 
-test("clicking a tile writes the hash and loads that status", async () => {
+const stageCard = (name: string) => screen.getByRole("heading", { level: 3, name }).closest("li")!;
+const queue = (stage: string, count: number) =>
+  screen.getByRole("button", { name: `${stage} queue, ${count} ${count === 1 ? "paper" : "papers"}` });
+
+test("the first non-empty queue is selected by default and written to the hash", async () => {
+  await renderApp();
+  expect(queue("Enrich", 25)).toHaveAttribute("aria-pressed", "true");
+  expect(queue("Parse", 0)).toHaveAttribute("aria-pressed", "false");
+  expect(screen.getByRole("heading", { name: "Enrich queue · 25 papers" })).toBeInTheDocument();
+  expect(window.location.hash).toBe("#status=parsed");
+});
+
+test("a stage card shows its description, queue count, last run and problems", async () => {
+  await renderApp({ summary: summary({ last_runs: [run()] }) });
+  const card = stageCard("Enrich");
+  expect(card).toHaveTextContent("Resolve reference DOIs via Crossref and OpenAlex");
+  expect(within(card).getByRole("button", { name: "Enrich queue, 25 papers" })).toHaveTextContent("Queue");
+  expect(card).toHaveTextContent("Last run 5 min ago · 12 done");
+  expect(within(card).getByRole("link", { name: "2 problems" })).toHaveAttribute("href", "#problems-enrich");
+  expect(stageCard("Parse")).toHaveTextContent("Not run yet");
+  expect(stageCard("Ingest")).toHaveTextContent("Source: OSF");
+  expect(within(stageCard("Ingest")).queryByRole("button")).toBeNull();
+});
+
+test("clicking a queue selects it: pressed, heading and hash change", async () => {
   const calls = await renderApp();
-  fireEvent.click(screen.getByRole("button", { name: /Notified/ }));
+  fireEvent.click(queue("Check", 3));
   await settle();
-  expect(window.location.hash).toBe("#status=notified");
-  expect(screen.getByRole("button", { name: /Notified/ })).toHaveAttribute("aria-pressed", "true");
-  expect(calls.some((c) => c.url.includes("status=notified"))).toBe(true);
+  expect(window.location.hash).toBe("#status=enriched");
+  expect(queue("Check", 3)).toHaveAttribute("aria-pressed", "true");
+  expect(queue("Enrich", 25)).toHaveAttribute("aria-pressed", "false");
+  expect(screen.getByRole("heading", { name: "Check queue · 3 papers" })).toBeInTheDocument();
+  expect(calls.some((c) => c.url.includes("status=enriched"))).toBe(true);
+});
+
+const gatedSummary = (over: Record<string, unknown> = {}) =>
+  summary({
+    documents: { parsed: 5, gated: 4, notified: 2, skipped: 1 },
+    progress: { enriched: 7, notified: 2, nothing_to_send: 3, completed: 5 },
+    problems_by_status: { skipped: 1 },
+    ...over,
+  });
+
+test("the deliver queue uses ready and the Done tile uses done", async () => {
+  const calls = await renderApp({ summary: gatedSummary() });
+  fireEvent.click(queue("Deliver", 1));
+  await settle();
+  expect(window.location.hash).toBe("#status=ready");
+  expect(calls.some((c) => c.url.includes("status=ready"))).toBe(true);
+  expect(screen.getByRole("heading", { name: "Deliver queue · 1 paper" })).toBeInTheDocument();
+  const outcomes = screen.getByRole("region", { name: "Finished and stopped" });
+  const done = within(outcomes).getByRole("button", { name: /^Done/ });
+  expect(done).toHaveTextContent("5 papers");
+  expect(done).toHaveTextContent("2 notified · 3 nothing to send");
+  fireEvent.click(done);
+  await settle();
+  expect(window.location.hash).toBe("#status=done");
+  expect(done).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("heading", { name: "Done · 5 papers" })).toBeInTheDocument();
+  expect(calls.some((c) => c.url.includes("status=done"))).toBe(true);
+});
+
+test("outcome tiles carry their problem counts", async () => {
+  await renderApp({ summary: gatedSummary() });
+  const outcomes = screen.getByRole("region", { name: "Finished and stopped" });
+  expect(within(outcomes).getByRole("button", { name: /^Skipped/ })).toHaveTextContent("1 problem");
+  expect(within(outcomes).getByRole("button", { name: /^Unsupported/ })).not.toHaveTextContent("problem");
+  expect(within(outcomes).getByRole("button", { name: /^Delivery failed/ })).toBeInTheDocument();
+});
+
+test("a last run that stopped early shows title, hint and technical detail", async () => {
+  await renderApp({
+    summary: summary({
+      last_runs: [
+        run({ stopped_early: true, errors_count: 1, stop_reason: "lookup_unavailable", title: "Crossref/OpenAlex lookups failed.", hint: "OpenAlex daily limit used up.", detail: "429 Too Many Requests" }),
+      ],
+    }),
+  });
+  const card = stageCard("Enrich");
+  expect(card).toHaveTextContent("Crossref/OpenAlex lookups failed.");
+  expect(card).toHaveTextContent("OpenAlex daily limit used up.");
+  const details = within(card).getByText("Technical detail").closest("details")!;
+  expect(details).not.toHaveAttribute("open");
+  expect(details).toHaveTextContent("lookup_unavailable");
+  expect(details).toHaveTextContent("429 Too Many Requests");
+});
+
+test("a run with errors but no stop points to Problems", async () => {
+  await renderApp({ summary: summary({ last_runs: [run({ errors_count: 2 })] }) });
+  expect(stageCard("Enrich")).toHaveTextContent("Finished with errors");
+  expect(stageCard("Enrich")).toHaveTextContent("See Problems.");
+});
+
+test("the running stage is marked as the current step with its position", async () => {
+  await renderApp({
+    summary: summary({
+      running: { stage: "enrich", started_at: new Date().toISOString(), step: "looking_up", detail: null, position: 2, total: 8, updated_at: new Date().toISOString(), paper: null },
+    }),
+  });
+  const card = stageCard("Enrich");
+  expect(card).toHaveAttribute("aria-current", "step");
+  const status = within(card).getByRole("status");
+  expect(status).toHaveTextContent("Running: Looking up references");
+  expect(status).not.toHaveTextContent("paper");
+  expect(card).toHaveTextContent("Paper 2 of 8");
+  expect(stageCard("Parse")).not.toHaveAttribute("aria-current");
+  expect(screen.getAllByRole("status")).toHaveLength(1);
+  const pipeline = screen.getByRole("region", { name: "Pipeline" });
+  const now = screen.getByRole("region", { name: "Now running" });
+  expect(pipeline.compareDocumentPosition(now) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test("nothing running means no Now running panel", async () => {
+  await renderApp({ summary: summary({ running: null }) });
+  expect(screen.queryByRole("region", { name: "Now running" })).toBeNull();
+});
+
+test("the overview shows totals, enriched share, completed split and links", async () => {
+  await renderApp({
+    review: [reviewItem(1)],
+    summary: summary({ documents: { parsed: 25, enriched: 3, notified: 4, skipped: 2, unsupported: 1 } }),
+  });
+  const overview = screen.getByRole("region", { name: "Overview" });
+  const stat = (label: string) => within(overview).getByText(label).closest("div")!;
+  expect(stat("Papers")).toHaveTextContent("35");
+  expect(stat("Enriched")).toHaveTextContent("7 of 32");
+  expect(stat("Completed")).toHaveTextContent("5");
+  expect(stat("Completed")).toHaveTextContent("4 notified · 1 nothing to send");
+  expect(within(stat("Problems")).getByRole("link", { name: "2" })).toHaveAttribute("href", "#problems");
+  expect(within(stat("Needs review")).getByRole("link", { name: "1" })).toHaveAttribute("href", "#review");
+});
+
+test("the overview has no links when nothing needs attention", async () => {
+  await renderApp({ summary: summary({ problems: {} }) });
+  const overview = screen.getByRole("region", { name: "Overview" });
+  expect(within(overview).queryByRole("link")).toBeNull();
+});
+
+test("the email-off chip is in the header, not a page banner", async () => {
+  await renderApp();
+  expect(within(screen.getByRole("banner")).getByText("Email off · dry run")).toBeInTheDocument();
+  expect(screen.queryByText(/never sent/)).toBeNull();
 });
 
 test("the hash picks the selected status", async () => {
   window.location.hash = "#status=enriched";
   await renderApp();
-  expect(screen.getByRole("button", { name: /Enriched/ })).toHaveAttribute("aria-pressed", "true");
-  expect(screen.getByRole("heading", { name: "Enriched papers" })).toBeInTheDocument();
+  expect(queue("Check", 3)).toHaveAttribute("aria-pressed", "true");
+});
+
+test("an unknown hash falls back to the default selection", async () => {
+  window.location.hash = "#status=nope";
+  await renderApp();
+  expect(queue("Enrich", 25)).toHaveAttribute("aria-pressed", "true");
 });
 
 test("papers table links DOIs and pages 10 at a time", async () => {
   await renderApp();
-  const papers = screen.getByRole("region", { name: "Parsed papers" });
+  const papers = screen.getByRole("region", { name: /^Enrich queue/ });
   expect(within(papers).getAllByRole("row")).toHaveLength(11);
   expect(within(papers).getByRole("link", { name: "Paper 1" })).toHaveAttribute("href", "https://doi.org/10.1/1");
   expect(within(papers).queryByRole("link", { name: "Paper 2" })).toBeNull();
@@ -139,7 +281,7 @@ test("papers table links DOIs and pages 10 at a time", async () => {
 
 test("problems blocks show the failure line and Retry all", async () => {
   const calls = await renderApp();
-  const block = screen.getByRole("region", { name: /^Enrich/ });
+  const block = screen.getByRole("region", { name: /^Enrich\s*\d+$/ });
   expect(within(block).getByText("Enrich failed: ReadTimeout · 3 tries · 2 h ago")).toBeInTheDocument();
   fireEvent.click(within(block).getByRole("button", { name: "Retry all enrich problems" }));
   await settle();
@@ -160,7 +302,7 @@ test("retrying one paper shows Queued, and a busy pipeline shows the server's de
   await renderApp({
     post: () => (busy ? { status: 409, body: { detail: "A pipeline run is in progress" } } : { status: 202, body: { stage: "enrich" } }),
   });
-  const papers = screen.getByRole("region", { name: "Parsed papers" });
+  const papers = screen.getByRole("region", { name: /^Enrich queue/ });
   fireEvent.click(within(papers).getByRole("button", { name: "Retry Paper 1" }));
   await settle();
   expect(within(papers).getByText("Queued")).toBeInTheDocument();
@@ -268,19 +410,13 @@ test("keeps the last data and alerts when a later poll fails", async () => {
     await vi.advanceTimersByTimeAsync(2000);
   });
   expect(screen.getByRole("alert")).toHaveTextContent(/Couldn't load data\. Showing data from \d\d:\d\d\./);
-  expect(screen.getByRole("button", { name: /Parsed/ })).toBeInTheDocument();
+  expect(queue("Enrich", 25)).toBeInTheDocument();
   vi.useRealTimers();
-});
-
-test("problem badges sit on the tile the papers are on", async () => {
-  await renderApp({ summary: summary({ problems: { parse: 3 }, problems_by_status: { skipped: 3 } }) });
-  expect(screen.getByRole("button", { name: /Skipped/ })).toHaveTextContent("3 problems");
-  expect(screen.getByRole("button", { name: /Ingested/ })).not.toHaveTextContent("problem");
 });
 
 test("Show 10 more keeps paging past 100 rows by offset", async () => {
   const calls = await renderApp({ total: 150 });
-  const papers = screen.getByRole("region", { name: "Parsed papers" });
+  const papers = screen.getByRole("region", { name: /^Enrich queue/ });
   for (let i = 0; i < 10; i++) {
     fireEvent.click(within(papers).getByRole("button", { name: "Show 10 more" }));
     await settle();
@@ -292,7 +428,7 @@ test("Show 10 more keeps paging past 100 rows by offset", async () => {
 
 test("a failing papers list shows its error inline", async () => {
   await renderApp({ papersStatus: 500 });
-  const papers = screen.getByRole("region", { name: "Parsed papers" });
+  const papers = screen.getByRole("region", { name: /^Enrich queue/ });
   expect(within(papers).getByRole("alert")).toHaveTextContent("Couldn't load papers: HTTP 500");
 });
 
@@ -302,12 +438,7 @@ test("the skip link keeps the selected status", async () => {
   fireEvent.click(screen.getByRole("link", { name: "Skip to content" }));
   await settle();
   expect(window.location.hash).toBe("#status=enriched");
-  expect(screen.getByRole("button", { name: /Enriched/ })).toHaveAttribute("aria-pressed", "true");
-});
-
-test("the default selection is written to the hash and stays put when its count drains", async () => {
-  await renderApp();
-  expect(window.location.hash).toBe("#status=parsed");
+  expect(queue("Check", 3)).toHaveAttribute("aria-pressed", "true");
 });
 
 test("problemText words skips, parks and failures differently", () => {
@@ -316,13 +447,4 @@ test("problemText words skips, parks and failures differently", () => {
   expect(at("skipped", "parse", "no_file", 1)).toMatch(/^Skipped: no_file · /);
   expect(at("parked", "deliver", "parked")).toMatch(/^Delivery parked after 3 tries · /);
   expect(at("failed", "enrich", "ReadTimeout")).toMatch(/^Enrich failed: ReadTimeout · 3 tries · /);
-});
-
-test("progress shows how many papers are enriched and completed", async () => {
-  await renderApp();
-  const progress = screen.getByRole("region", { name: "Progress" });
-  expect(within(progress).getByText("7")).toBeInTheDocument();
-  expect(progress).toHaveTextContent("of 32 papers enriched");
-  expect(within(progress).getByText("5")).toBeInTheDocument();
-  expect(progress).toHaveTextContent("4 notified · 1 nothing to send");
 });

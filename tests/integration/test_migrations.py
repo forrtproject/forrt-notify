@@ -215,3 +215,49 @@ def test_0005_downgrade_roundtrip(db_url: str):
     indexes = {i["name"] for i in sa.inspect(sa.create_engine(db_url)).get_indexes("pipeline_runs")}
     assert "uq_pipeline_runs_active_lease" not in indexes
     command.upgrade(_cfg(), "head")
+
+
+def test_error_message_column_migrates_both_ways(db_url: str):
+    command.upgrade(_cfg(), "0007")
+    engine = sa.create_engine(db_url)
+    with engine.begin() as conn:
+        conn.execute(
+            sa.text(
+                "INSERT INTO documents (id, source, source_id, work_family_id, work_type, title, "
+                "landing_url, metadata_json, status, published_at, ingested_at) "
+                "VALUES (1, 's', 'sid', 'fam', 'preprint', 't', 'u', '{}', 'ingested', "
+                "'2026-10-01 00:00:00', '2026-10-01 00:00:00')"
+            )
+        )
+        conn.execute(
+            sa.text(
+                "INSERT INTO document_errors (document_id, stage, reason, attempts, last_at) "
+                "VALUES (1, 'parse', 'no_file', 1, '2026-10-01 00:00:00')"
+            )
+        )
+
+    command.upgrade(_cfg(), "0008")
+    with engine.begin() as conn:
+        assert conn.execute(sa.text("SELECT message FROM document_errors")).scalar_one() is None
+        conn.execute(sa.text("UPDATE document_errors SET message = 'm'"))
+
+    command.downgrade(_cfg(), "0007")
+    with engine.connect() as conn:
+        columns = [c["name"] for c in sa.inspect(conn).get_columns("document_errors")]
+        assert "message" not in columns
+        assert conn.execute(sa.text("SELECT reason FROM document_errors")).scalar_one() == "no_file"
+
+
+def test_lookup_cache_migration_both_ways(db_url: str):
+    command.upgrade(_cfg(), "0009")
+    engine = sa.create_engine(db_url)
+    with engine.begin() as conn:
+        conn.execute(
+            sa.text(
+                "INSERT INTO doi_lookup_cache (source, query_key, doi, looked_up_at) "
+                "VALUES ('crossref', :k, NULL, '2026-10-01 00:00:00')"
+            ),
+            {"k": "a" * 64},
+        )
+    command.downgrade(_cfg(), "0008")
+    assert "doi_lookup_cache" not in sa.inspect(engine).get_table_names()

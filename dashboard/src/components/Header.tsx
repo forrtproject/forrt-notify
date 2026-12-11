@@ -58,6 +58,9 @@ export function Header({ lease, updatedAt, actions }: Props) {
             "Idle"
           )}
         </span>
+        <span className="chip" title="Email is off: notifications are written to files, never sent.">
+          Email off · dry run
+        </span>
         {actions === false && <span className="read-only">Read-only</span>}
         {updatedAt && <span className="updated">Updated {formatAgo(updatedAt, now)}</span>}
         <button

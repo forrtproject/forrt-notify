@@ -16,8 +16,10 @@ from sqlalchemy.orm import Session
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from forrt_notify.gating.review_queue import ReviewError, ReviewQueue
+from forrt_notify.logging import get_logger
 from forrt_notify.models import queries
 from forrt_notify.models.db import Document, FindingRow
+from forrt_notify.pipeline.problems import DEFAULT_MAX_FILE_MB
 from forrt_notify.pipeline.retry import RETRY_STAGES, retry_stage, retryable_problem_ids
 
 GUARD_HEADER = "X-Forrt-Notify"
@@ -58,6 +60,7 @@ def create_app(
     allowed_hosts: list[str] | None = None,
     write_engine: Engine | None = None,
     launcher: Callable[[list[str]], Process] | None = None,
+    max_file_mb: int = DEFAULT_MAX_FILE_MB,
 ) -> FastAPI:
     app = FastAPI(title="FORRT Notify dashboard", docs_url=None, redoc_url=None)
     if allowed_hosts is not None:
@@ -67,8 +70,14 @@ def create_app(
     last_launch: list[Process] = []
 
     @app.exception_handler(SQLAlchemyError)
-    async def _db_unavailable(_: Request, __: SQLAlchemyError) -> JSONResponse:
+    async def _db_unavailable(_: Request, exc: SQLAlchemyError) -> JSONResponse:
+        get_logger().error("dashboard_error", error_type=type(exc).__name__, exc_info=exc)
         return JSONResponse({"detail": "Database unavailable"}, status_code=503)
+
+    @app.exception_handler(Exception)
+    async def _internal_error(_: Request, exc: Exception) -> JSONResponse:
+        get_logger().error("dashboard_error", error_type=type(exc).__name__, exc_info=exc)
+        return JSONResponse({"detail": "Internal error"}, status_code=500)
 
     @app.get("/api/summary")
     def summary() -> Any:
@@ -82,6 +91,8 @@ def create_app(
                 "progress": _progress(queries.progress_counts(session, now)),
                 "review": dataclasses.asdict(queries.review_queue(session)),
                 "lease": _asdict_or_none(queries.active_lease(session, now)),
+                "running": _asdict_or_none(queries.current_activity(session, now)),
+                "last_runs": [dataclasses.asdict(r) for r in queries.last_runs(session)],
                 "actions": actions,
             }
         return jsonable_encoder(body)
@@ -93,7 +104,14 @@ def create_app(
         offset: Annotated[int, Query(ge=0)] = 0,
     ) -> Any:
         with Session(engine) as session:
-            page = queries.papers_page(session, status=status, limit=limit, offset=offset)
+            page = queries.papers_page(
+                session,
+                status=status,
+                limit=limit,
+                offset=offset,
+                now=clock(),
+                max_file_mb=max_file_mb,
+            )
         return jsonable_encoder(dataclasses.asdict(page))
 
     @app.get("/api/problems")
@@ -103,7 +121,9 @@ def create_app(
         offset: Annotated[int, Query(ge=0)] = 0,
     ) -> Any:
         with Session(engine) as session:
-            page = queries.problems_page(session, stage=stage, limit=limit, offset=offset)
+            page = queries.problems_page(
+                session, stage=stage, limit=limit, offset=offset, max_file_mb=max_file_mb
+            )
         return jsonable_encoder(dataclasses.asdict(page))
 
     @app.get("/api/review")

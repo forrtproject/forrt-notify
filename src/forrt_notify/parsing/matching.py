@@ -47,10 +47,16 @@ class ReferenceQuery:
     page: str | None = None
 
 
+class LookupFailed(Exception):
+    pass
+
+
 class DoiLookup(Protocol):
     name: str
 
     def find_doi(self, query: ReferenceQuery) -> str | None: ...
+
+    def cache_tag(self) -> str: ...
 
 
 def year_within_window(

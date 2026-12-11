@@ -13,13 +13,16 @@ from forrt_notify.models.db import (
     FindingRow,
     PipelineRun,
     Reference,
+    RunActivity,
     database_label,
     make_engine,
     make_readonly_engine,
 )
 from forrt_notify.models.queries import (
     LeaseInfo,
+    PaperPage,
     active_lease,
+    current_activity,
     document_counts,
     papers_page,
     problem_counts,
@@ -222,7 +225,7 @@ def test_papers_page_filters_status_and_counts_references_and_findings(
         ]
     )
     seed.commit()
-    page = papers_page(ro, status="checked", limit=10, offset=0)
+    page = papers_page(ro, status="checked", limit=10, offset=0, now=NOW)
     assert page.total == 2
     first, second = page.rows
     assert (first.source_id, first.references, first.findings) == ("osf:1", 2, 2)
@@ -236,9 +239,9 @@ def test_papers_page_paginates_in_id_order_and_unknown_status_is_empty(
 ) -> None:
     seed.add_all(_doc(n, "parsed") for n in range(1, 6))
     seed.commit()
-    page = papers_page(ro, status="parsed", limit=2, offset=2)
+    page = papers_page(ro, status="parsed", limit=2, offset=2, now=NOW)
     assert (page.total, [r.source_id for r in page.rows]) == (5, ["osf:3", "osf:4"])
-    empty = papers_page(ro, status="nope", limit=10, offset=0)
+    empty = papers_page(ro, status="nope", limit=10, offset=0, now=NOW)
     assert (empty.total, empty.rows) == (0, [])
 
 
@@ -313,3 +316,125 @@ def test_progress_counts_enriched_and_completed(seed: Session, ro: Session) -> N
     assert progress.notified == 1
     assert progress.nothing_to_send == 2
     assert progress.completed == 3
+
+
+def _seed_gated(seed: Session) -> None:
+    statuses = ["gated", "gated", "gated", "gated", "notified", "parsed"]
+    docs = [_doc(n, status) for n, status in enumerate(statuses, 1)]
+    seed.add_all(docs)
+    seed.flush()
+    to_send, no_findings, in_review, review_expired, _, _ = docs
+    ref = Reference(document_id=to_send.id, ref_index=0, raw_citation="r")
+    seed.add(ref)
+    seed.flush()
+    via_reference = _finding("retractions", "auto_pass", to_send.id)
+    via_reference.document_id = None
+    via_reference.original_doi = None
+    via_reference.reference_id = ref.id
+    seed.add_all(
+        [
+            via_reference,
+            _finding("flora", "rejected", no_findings.id),
+            _finding("flora", "pending_review", in_review.id, NOW + timedelta(days=1)),
+            _finding("flora", "pending_review", review_expired.id, NOW - timedelta(days=1)),
+        ]
+    )
+    seed.commit()
+
+
+def _sources(page: PaperPage) -> list[str]:
+    return [r.source_id for r in page.rows]
+
+
+def test_papers_page_ready_is_gated_and_still_waiting(seed: Session, ro: Session) -> None:
+    _seed_gated(seed)
+    page = papers_page(ro, status="ready", limit=10, offset=0, now=NOW)
+    assert (page.total, _sources(page)) == (2, ["osf:1", "osf:3"])
+
+
+def test_papers_page_done_is_notified_or_nothing_to_send(seed: Session, ro: Session) -> None:
+    _seed_gated(seed)
+    page = papers_page(ro, status="done", limit=10, offset=0, now=NOW)
+    assert (page.total, _sources(page)) == (3, ["osf:2", "osf:4", "osf:5"])
+
+
+def _lease_row() -> PipelineRun:
+    return PipelineRun(
+        stage="lease",
+        started_at=NOW - timedelta(minutes=5),
+        meta_json={"holder": "me", "expires_at": (NOW + timedelta(hours=1)).isoformat()},
+    )
+
+
+def _run(stage: str, minutes_ago: int, *, finished: bool = False) -> PipelineRun:
+    return PipelineRun(
+        stage=stage,
+        started_at=NOW - timedelta(minutes=minutes_ago),
+        finished_at=NOW if finished else None,
+        meta_json={},
+    )
+
+
+def test_current_activity_none_without_lease(seed: Session, ro: Session) -> None:
+    seed.add(_run("parse", 1))
+    seed.commit()
+    assert current_activity(ro, NOW) is None
+
+
+def test_current_activity_between_stages_has_no_stage(seed: Session, ro: Session) -> None:
+    seed.add_all([_lease_row(), _run("parse", 1, finished=True)])
+    seed.commit()
+    found = current_activity(ro, NOW)
+    assert found is not None and found.stage is None
+
+
+def test_current_activity_picks_latest_unfinished_non_lease_run(seed: Session, ro: Session) -> None:
+    doc = _doc(1, "parsed")
+    older, newer = _run("parse", 4), _run("check", 1)
+    seed.add_all([_lease_row(), doc, older, newer])
+    seed.flush()
+    seed.add_all(
+        [
+            RunActivity(run_pk=older.id, step="extracting", updated_at=NOW),
+            RunActivity(
+                run_pk=newer.id,
+                document_id=doc.id,
+                step="checking",
+                detail="flora",
+                position=2,
+                total=5,
+                updated_at=NOW,
+            ),
+        ]
+    )
+    seed.commit()
+    found = current_activity(ro, NOW)
+    assert found is not None
+    assert (found.stage, found.step, found.detail, found.position, found.total) == (
+        "check",
+        "checking",
+        "flora",
+        2,
+        5,
+    )
+    assert found.paper is not None and found.paper.source_id == "osf:1"
+
+
+def test_current_activity_before_first_report_has_null_step(seed: Session, ro: Session) -> None:
+    seed.add_all([_lease_row(), _run("gate", 1)])
+    seed.commit()
+    found = current_activity(ro, NOW)
+    assert found is not None and found.stage == "gate"
+    assert (found.step, found.detail, found.updated_at, found.paper) == (None, None, None, None)
+
+
+def test_current_activity_ignores_unfinished_runs_older_than_the_lease(
+    seed: Session, ro: Session
+) -> None:
+    seed.add_all([_lease_row(), _run("enrich", 2 * 24 * 60)])
+    seed.commit()
+    found = current_activity(ro, NOW)
+    assert found is not None
+    assert found.stage is None
+    assert found.started_at == NOW - timedelta(minutes=5)
+    assert (found.step, found.paper) == (None, None)

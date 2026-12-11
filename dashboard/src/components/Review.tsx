@@ -91,7 +91,7 @@ export function Review({ items, actions }: { items: ReviewItem[] | null; actions
   const open = (items ?? []).filter((item) => !decided.has(item.finding_id));
 
   return (
-    <section className="block" aria-labelledby="review-h">
+    <section className="block" id="review" aria-labelledby="review-h">
       <h2 className="block-h" id="review-h">
         Needs review <span className="count">{open.length}</span>
       </h2>

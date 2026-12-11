@@ -1,4 +1,4 @@
-import type { Paper } from "../api";
+import type { Paper, PaperError } from "../api";
 import { retryPaper } from "../api";
 import { formatDate, formatRelative } from "../format";
 import { stageLabel } from "../statuses";
@@ -11,6 +11,34 @@ export function problemText({ error }: Paper, now: Date = new Date()): string {
   if (error.kind === "skipped") return `Skipped: ${error.reason} · ${ago}`;
   if (error.kind === "parked") return `Delivery parked after ${tries} · ${ago}`;
   return `${stageLabel(error.stage)} failed: ${error.reason} · ${tries} · ${ago}`;
+}
+
+function tries(error: PaperError) {
+  return `${error.attempts} ${error.attempts === 1 ? "try" : "tries"}`;
+}
+
+export function ProblemCell({ error, now = new Date() }: { error: PaperError; now?: Date }) {
+  if (!error.title) return <>{problemText({ error } as Paper, now)}</>;
+  return (
+    <>
+      <strong>{error.title}</strong>
+      {error.hint && <span className="problem-hint">{error.hint}</span>}
+      <span className="problem-meta">{stageLabel(error.stage)} · {tries(error)} · {formatRelative(error.last_at, now)}</span>
+      <details className="problem-detail">
+        <summary>Technical detail</summary>
+        <dl>
+          <dt>Reason</dt>
+          <dd className="mono">{error.reason}</dd>
+          {error.message && (
+            <>
+              <dt>Message</dt>
+              <dd className="mono">{error.message}</dd>
+            </>
+          )}
+        </dl>
+      </details>
+    </>
+  );
 }
 
 export function PaperTable({ rows, actions }: { rows: Paper[]; actions: boolean }) {
@@ -40,7 +68,7 @@ export function PaperTable({ rows, actions }: { rows: Paper[]; actions: boolean 
               <td>{formatDate(paper.published_at)}</td>
               <td className="num">{paper.references}</td>
               <td className="num">{paper.findings}</td>
-              <td className="problem-cell">{problemText(paper)}</td>
+              <td className={`problem-cell is-${paper.error?.kind ?? "failed"}`}>{paper.error && <ProblemCell error={paper.error} />}</td>
               {actions && (
                 <td>
                   {paper.retry_stage && (
