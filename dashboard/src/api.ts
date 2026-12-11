@@ -12,7 +12,6 @@ export interface Lease {
 
 export interface Summary {
   database: string;
-  generated_at: string;
   documents: Record<string, number>;
   findings: FindingCount[];
   review: { pending: number; next_expiry: string | null };
@@ -42,16 +41,40 @@ export interface DocumentRow {
   published_at: string;
 }
 
+export interface ActivityDay {
+  date: string;
+  statuses: Record<string, number>;
+}
+
+export interface Activity {
+  days: ActivityDay[];
+  providers: Record<string, number>;
+}
+
 async function get<T>(url: string): Promise<T> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return (await response.json()) as T;
 }
 
-export const getSummary = () => get<Summary>("/api/summary");
+// generated_at changes on every request, so drop it or every poll would look like new data.
+export const getSummary = async (): Promise<Summary> => {
+  const { generated_at: _ignored, ...summary } = await get<Summary & { generated_at?: string }>("/api/summary");
+  return summary;
+};
 
-export const getRuns = async (limit = 50) =>
-  (await get<{ runs: Run[] }>(`/api/runs?limit=${limit}`)).runs;
+export const getRuns = async (limit = 50, stage?: string) =>
+  (await get<{ runs: Run[] }>(`/api/runs?${stage ? `stage=${stage}&` : ""}limit=${limit}`)).runs;
+
+export interface StepPage {
+  step: string;
+  total: number;
+  columns: string[];
+  rows: (string | number | null)[][];
+}
+
+export const getStepItems = (step: string, limit = 10, offset = 0) =>
+  get<StepPage>(`/api/steps/${step}?limit=${limit}&offset=${offset}`);
 
 export const getDocuments = async (status: string, limit = 100) =>
   (
@@ -59,3 +82,5 @@ export const getDocuments = async (status: string, limit = 100) =>
       `/api/documents?status=${encodeURIComponent(status)}&limit=${limit}`,
     )
   ).documents;
+
+export const getActivity = (days = 30) => get<Activity>(`/api/activity?days=${days}`);

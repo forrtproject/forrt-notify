@@ -2,9 +2,9 @@ import dataclasses
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any, Literal
 
-from fastapi import FastAPI, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -14,6 +14,8 @@ from sqlalchemy.orm import Session
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from forrt_notify.models import queries
+
+StepName = Literal["ingest", "parse", "enrich", "check", "gate", "deliver"]
 
 
 def _utc_now() -> datetime:
@@ -52,10 +54,32 @@ def create_app(
         return jsonable_encoder(body)
 
     @app.get("/api/runs")
-    def runs(limit: int = Query(50, ge=1, le=200)) -> Any:
+    def runs(limit: int = Query(50, ge=1, le=200), stage: StepName | None = None) -> Any:
         with Session(engine) as session:
-            rows = queries.recent_runs(session, limit)
+            rows = queries.recent_runs(session, limit, stage)
         return jsonable_encoder({"runs": [dataclasses.asdict(r) for r in rows]})
+
+    @app.get("/api/steps/{step}")
+    def step(
+        step: str,
+        limit: Annotated[int, Query(ge=1, le=100)] = 10,
+        offset: Annotated[int, Query(ge=0)] = 0,
+    ) -> Any:
+        if step not in queries.STEPS:
+            raise HTTPException(status_code=404, detail="Unknown step")
+        with Session(engine) as session:
+            page = queries.step_items(session, step, limit=limit, offset=offset)
+        return jsonable_encoder({"step": step, **dataclasses.asdict(page)})
+
+    @app.get("/api/activity")
+    def activity(days: int = Query(30, ge=1, le=365)) -> Any:
+        now = clock()
+        with Session(engine) as session:
+            rows = queries.ingest_activity(session, days=days, now=now)
+            providers = queries.provider_counts(session)
+        return jsonable_encoder(
+            {"days": [dataclasses.asdict(r) for r in rows], "providers": providers}
+        )
 
     @app.get("/api/documents")
     def documents(status: str, limit: int = Query(100, ge=1, le=500)) -> Any:

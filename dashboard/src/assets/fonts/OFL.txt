@@ -1,0 +1,1 @@
+Domine and Source Sans 3 are licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org). They are self-hosted here so the dashboard makes no external requests.

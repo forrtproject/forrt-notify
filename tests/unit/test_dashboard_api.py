@@ -158,3 +158,46 @@ def test_database_error_is_503(db_path: Path) -> None:
     response = _client(db_path).get("/api/summary")
     assert response.status_code == 503
     assert response.json() == {"detail": "Database unavailable"}
+
+
+def test_activity_shape(seeded: Path) -> None:
+    body = _client(seeded).get("/api/activity?days=2").json()
+    assert [d["date"] for d in body["days"]] == ["2026-12-08", "2026-12-09", "2026-12-10"]
+    assert all(isinstance(d["statuses"], dict) for d in body["days"])
+    assert body["providers"] == {"psyarxiv": 1}
+
+
+@pytest.mark.parametrize("days", [0, 366])
+def test_activity_days_bounds(db_path: Path, days: int) -> None:
+    assert _client(db_path).get(f"/api/activity?days={days}").status_code == 422
+
+
+def test_runs_filter_by_stage(seeded: Path) -> None:
+    client = _client(seeded)
+    stages = [
+        r["stage"] for r in client.get("/api/runs", params={"stage": "ingest"}).json()["runs"]
+    ]
+    assert stages == ["ingest"]
+    assert client.get("/api/runs", params={"stage": "parse"}).json() == {"runs": []}
+    assert client.get("/api/runs", params={"stage": "bogus"}).status_code == 422
+
+
+def test_step_items_shape_and_paging(seeded: Path) -> None:
+    client = _client(seeded)
+    body = client.get("/api/steps/ingest", params={"limit": 1}).json()
+    assert body["step"] == "ingest"
+    assert body["total"] == 1
+    assert body["columns"] == ["Title", "Server", "Published", "Status"]
+    assert body["rows"][0][0] == "Title 1"
+    assert client.get("/api/steps/ingest", params={"offset": 1}).json()["rows"] == []
+
+
+def test_step_items_unknown_step_is_404(db_path: Path) -> None:
+    response = _client(db_path).get("/api/steps/nope")
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Unknown step"}
+
+
+@pytest.mark.parametrize("params", [{"limit": 0}, {"limit": 101}, {"offset": -1}])
+def test_step_items_bounds(db_path: Path, params: dict[str, int]) -> None:
+    assert _client(db_path).get("/api/steps/parse", params=params).status_code == 422

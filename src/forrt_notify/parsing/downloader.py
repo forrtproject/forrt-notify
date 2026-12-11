@@ -276,10 +276,16 @@ def pdf_length_status(
     return "ok" if word_count >= min_words else "too_short"
 
 
+MACOS_SOFFICE = Path("/Applications/LibreOffice.app/Contents/MacOS/soffice")
+
+
 def find_soffice(configured: str) -> str | None:
     if configured:
         return configured
-    return shutil.which("soffice") or shutil.which("libreoffice")
+    found = shutil.which("soffice") or shutil.which("libreoffice")
+    if found is None and MACOS_SOFFICE.is_file():
+        return str(MACOS_SOFFICE)
+    return found
 
 
 def _kill_process_tree(proc: subprocess.Popen[bytes]) -> None:
