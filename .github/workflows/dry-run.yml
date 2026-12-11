@@ -49,6 +49,7 @@ jobs:
         shell: bash
         env:
           OSF__API_TOKEN: ${{ secrets.OSF_API_TOKEN }}
+          ENRICHMENT__OPENALEX_API_KEY: ${{ secrets.OPENALEX_API_KEY }}
           LIMIT: ${{ inputs.limit || '20' }}
         run: uv run forrt-notify run-all --limit "${LIMIT}" --max-seconds 5400 | tee "$RUNNER_TEMP/run-all.json"
       - name: Summarise run
