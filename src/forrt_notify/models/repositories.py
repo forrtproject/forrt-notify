@@ -1,21 +1,28 @@
-from collections.abc import Collection
-from datetime import UTC, datetime
+from collections.abc import Collection, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import ColumnElement, and_, delete, func, or_, select, true
 from sqlalchemy.orm import Session
 
 from forrt_notify.doi import normalize_doi
+from forrt_notify.gating.validator import GateDecision, GateStatus
 from forrt_notify.models.db import (
     Document,
     DocumentArtifact,
     DocumentRelatedDoi,
     FindingRow,
+    Notification,
+    NotificationFinding,
     PipelineRun,
     Reference,
+    SentFamily,
     SyncState,
 )
 from forrt_notify.models.schemas import (
+    DeliveryResult,
+    DeliveryStatus,
     ExtractedReference,
     Finding,
     FindingCategory,
@@ -71,6 +78,12 @@ class DocumentRepo:
         )
         self._session.flush()
 
+    def get(self, document_id: int) -> SourceDocument:
+        row = self._session.get(Document, document_id)
+        if row is None:
+            raise LookupError(f"document {document_id} not found")
+        return self._to_source_document(row)
+
     def get_by_source_id(self, source_id: str) -> SourceDocument | None:
         row = self._session.scalar(select(Document).where(Document.source_id == source_id))
         return None if row is None else self._to_source_document(row)
@@ -111,6 +124,9 @@ class DocumentRepo:
 
     def pending_for_check(self, limit: int) -> list[tuple[int, SourceDocument]]:
         return self._with_status(("enriched",), true(), limit)
+
+    def pending_for_gate(self, limit: int) -> list[tuple[int, SourceDocument]]:
+        return self._with_status(("checked",), true(), limit)
 
     def without_file(self, limit: int) -> list[tuple[int, SourceDocument]]:
         return self._ingested(Document.file_url.is_(None), limit)
@@ -253,7 +269,20 @@ class ReferenceRepo:
 
 
 # Reserved payload key holding Finding fields that have no column of their own.
-_STORED = "_stored"
+STORED_KEY = "_stored"
+
+
+def finding_match_distance(row: FindingRow, ref: Reference | None) -> float | None:
+    if ref is not None:
+        return ref.match_distance
+    return row.payload_json.get(STORED_KEY, {}).get("match_distance")  # type: ignore[no-any-return]
+
+
+@dataclass(frozen=True)
+class GateInput:
+    finding_id: int
+    doi_source: str | None
+    match_distance: float | None
 
 
 class FindingRepo:
@@ -291,7 +320,7 @@ class FindingRepo:
                 evidence_doi=f.evidence_doi,
                 confidence=f.confidence,
                 gate_status="ungated",
-                payload_json={**f.payload, _STORED: stored},
+                payload_json={**f.payload, STORED_KEY: stored},
             )
             reference_raw = raw_citations.get(reference_id) if reference_id is not None else None
             if f.original_citation != reference_raw:
@@ -315,32 +344,126 @@ class FindingRepo:
                 or_(FindingRow.document_id == document_id, Reference.document_id == document_id)
             ).order_by(FindingRow.id)
         ).all()
-        findings = []
-        for row, ref in rows:
-            payload = dict(row.payload_json)
-            stored = payload.pop(_STORED, {})
-            if ref is not None and ref.doi_source is not None:
-                payload["doi_source"] = ref.doi_source
-            original_doi = ref.doi if ref is not None else row.original_doi
-            match_distance = ref.match_distance if ref is not None else stored.get("match_distance")
-            citation = stored.get("original_citation")
-            if citation is None and ref is not None:
-                citation = ref.raw_citation
-            findings.append(
-                Finding(
-                    check_module=row.check_module,
-                    category=FindingCategory(row.category),
-                    original_doi=original_doi or "",
-                    original_citation=citation or "",
-                    evidence_doi=row.evidence_doi,
-                    evidence_url=stored.get("evidence_url"),
-                    summary=stored.get("summary") or "",
-                    confidence=row.confidence,
-                    match_distance=match_distance,
-                    payload=payload,
+        return [self._to_finding(row, ref) for row, ref in rows]
+
+    def get_many(self, finding_ids: Sequence[int]) -> list[Finding]:
+        rows = self._session.execute(
+            select(FindingRow, Reference)
+            .outerjoin(Reference, FindingRow.reference_id == Reference.id)
+            .where(FindingRow.id.in_(finding_ids))
+            .order_by(FindingRow.id)
+        ).all()
+        missing = set(finding_ids) - {row.id for row, _ in rows}
+        if missing:
+            raise LookupError(f"findings not found: {sorted(missing)}")
+        return [self._to_finding(row, ref) for row, ref in rows]
+
+    @staticmethod
+    def _to_finding(row: FindingRow, ref: Reference | None) -> Finding:
+        payload = dict(row.payload_json)
+        stored = payload.pop(STORED_KEY, {})
+        if ref is not None and ref.doi_source is not None:
+            payload["doi_source"] = ref.doi_source
+        original_doi = ref.doi if ref is not None else row.original_doi
+        citation = stored.get("original_citation")
+        if citation is None and ref is not None:
+            citation = ref.raw_citation
+        return Finding(
+            check_module=row.check_module,
+            category=FindingCategory(row.category),
+            original_doi=original_doi or "",
+            original_citation=citation or "",
+            evidence_doi=row.evidence_doi,
+            evidence_url=stored.get("evidence_url"),
+            summary=stored.get("summary") or "",
+            confidence=row.confidence,
+            match_distance=finding_match_distance(row, ref),
+            payload=payload,
+        )
+
+    def ungated_for_document(self, document_id: int) -> list[GateInput]:
+        rows = self._session.execute(
+            select(FindingRow, Reference)
+            .outerjoin(Reference, FindingRow.reference_id == Reference.id)
+            .where(
+                FindingRow.gate_status == GateStatus.UNGATED,
+                or_(FindingRow.document_id == document_id, Reference.document_id == document_id),
+            )
+            .order_by(FindingRow.id)
+        ).all()
+        return [
+            GateInput(
+                row.id,
+                ref.doi_source if ref is not None else None,
+                finding_match_distance(row, ref),
+            )
+            for row, ref in rows
+        ]
+
+    def apply_gate(
+        self, finding_id: int, decision: GateDecision, *, now: datetime, review_ttl: timedelta
+    ) -> None:
+        row = self._session.get(FindingRow, finding_id)
+        if row is None:
+            raise LookupError(f"finding {finding_id} not found")
+        if row.gate_status != GateStatus.UNGATED:
+            raise ValueError(f"finding {finding_id} is {row.gate_status}, not ungated")
+        row.gate_status = decision.status.value
+        row.confidence = decision.confidence
+        row.gated_at = now
+        row.expires_at = now + review_ttl if decision.status is GateStatus.PENDING_REVIEW else None
+        self._session.flush()
+
+
+class NotificationRepo:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def family_sent(self, work_family_id: str) -> bool:
+        return self._session.get(SentFamily, work_family_id) is not None
+
+    def failed_count(self, document_id: int) -> int:
+        return (
+            self._session.scalar(
+                select(func.count())
+                .select_from(Notification)
+                .where(
+                    Notification.document_id == document_id,
+                    Notification.status == DeliveryStatus.FAILED.value,
                 )
             )
-        return findings
+            or 0
+        )
+
+    def record(
+        self,
+        document_id: int,
+        finding_ids: Sequence[int],
+        result: DeliveryResult,
+        *,
+        recipient_policy: str,
+        now: datetime,
+    ) -> int:
+        doc = self._session.get(Document, document_id)
+        if doc is None:
+            raise LookupError(f"document {document_id} not found")
+        sent = result.status is DeliveryStatus.SENT
+        row = Notification(
+            document_id=document_id,
+            recipient_policy=recipient_policy,
+            status=result.status.value,
+            provider_msg_id=result.provider_msg_id,
+            sent_at=now if sent else None,
+        )
+        self._session.add(row)
+        self._session.flush()
+        self._session.add_all(
+            NotificationFinding(notification_id=row.id, finding_id=fid) for fid in finding_ids
+        )
+        if sent:
+            self._session.add(SentFamily(work_family_id=doc.work_family_id, notification_id=row.id))
+        self._session.flush()
+        return row.id
 
 
 class SyncStateRepo:

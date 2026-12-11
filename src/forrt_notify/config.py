@@ -2,7 +2,7 @@ import os
 from datetime import date
 from pathlib import Path
 
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, Field, SecretStr, model_validator
 from pydantic_settings import (
     BaseSettings,
     PydanticBaseSettingsSource,
@@ -81,6 +81,34 @@ class RetractionsSettings(BaseModel):
     download_timeout_seconds: float = 300
 
 
+class GatingSettings(BaseModel):
+    auto_pass_max: float = Field(default=0.22, ge=0)
+    review_max: float = Field(default=0.35, ge=0)
+    review_ttl_days: float = Field(default=14, gt=0)
+    mixed_hold_hours: float = Field(default=48, ge=0)
+
+    @model_validator(mode="after")
+    def _bands_ordered(self) -> "GatingSettings":
+        if self.auto_pass_max > self.review_max:
+            raise ValueError("auto_pass_max must not exceed review_max")
+        return self
+
+
+class DeliverySettings(BaseModel):
+    sink: str = "dry_run"
+    outbox_dir: str = "data/outbox"
+    recipient_policy: str = "none"
+    max_attempts: int = 3
+
+
+class NotificationSettings(BaseModel):
+    greeting: str = "Dear Author,"
+    feedback_base_url: str = ""
+    unsubscribe_url: str = ""
+    privacy_url: str = "https://forrt.org/marco/privacy"
+    project_url: str = "https://forrt.org/marco"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_nested_delimiter="__",
@@ -100,6 +128,9 @@ class Settings(BaseSettings):
     checks: ChecksSettings = Field(default_factory=ChecksSettings)
     flora: FloraSettings = Field(default_factory=FloraSettings)
     retractions: RetractionsSettings = Field(default_factory=RetractionsSettings)
+    gating: GatingSettings = Field(default_factory=GatingSettings)
+    delivery: DeliverySettings = Field(default_factory=DeliverySettings)
+    notification: NotificationSettings = Field(default_factory=NotificationSettings)
 
     @classmethod
     def settings_customise_sources(

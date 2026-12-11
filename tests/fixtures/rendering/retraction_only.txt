@@ -1,0 +1,38 @@
+Dear Author,
+
+Thank you for sharing My title openly. Our automated checks of the references in your PsyArXiv preprint found information about some of the works you cite.
+
+Retractions and expressions of concern
+
+Cited: Cited et al. (2019). Paper 10.3/o (https://doi.org/10.3/o)
+
+Retracted (2024-05-01): notice 10.4/n (https://doi.org/10.4/n)
+
+A retraction means the publisher has withdrawn the work. An expression of concern means the publisher has flagged possible problems with it. You may wish to check these notices and consider whether they affect how the work is used in your PsyArXiv preprint.
+
+This message is informational and was generated automatically from publicly available bibliographic metadata.
+
+One-click feedback: Was this email helpful?
+
+Helpful (https://feedback.example.org/form?email_choice=helpful_singular&server_id=psyarxiv) | Not helpful (https://feedback.example.org/form?email_choice=not_helpful_singular&server_id=psyarxiv) | Already aware (https://feedback.example.org/form?email_choice=already_aware&server_id=psyarxiv) | Report data error/concern (https://feedback.example.org/form?email_choice=report_error_singular&server_id=psyarxiv)
+
+(You will be able to provide additional feedback after clicking. By clicking, you consent for your response to be included in our analysis.)
+
+If you have any questions or comments, please reply directly to this email.
+
+Sincerely,
+
+The FORRT Notify Team
+
+Dr Lukas Wallrich, Birkbeck, University of London
+Dr Lukas Röseler, Münster Center for Open Science, University of Münster
+Dr Josefina Weinerova, Birkbeck, University of London
+Keegan Vaz, Technical University Dortmund
+for the FORRT Notify Collaboration
+
+This message is part of the UKRI-funded project Making Replications Count. Further information is available at: https://forrt.org/marco (https://forrt.org/marco)
+
+We may contact you about future work you share. If you do not want to receive such messages, please unsubscribe here (mailto:unsubscribe@example.org?subject=Unsubscribe&body=Please%20unsubscribe%20me%20from%20FORRT%20Notify%20emails).
+
+Data protection notice
+We use publicly accessible bibliographic information from PsyArXiv and related databases. We process only your name and email address associated with your work to send this message. Your data will not be shared. If you choose to provide feedback via the links above, that information will be used for research purposes. Full details are available in our privacy notice (https://forrt.org/marco/privacy). We will send at most one notification per work.

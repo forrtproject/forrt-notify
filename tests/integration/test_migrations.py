@@ -178,3 +178,32 @@ def test_parse_constraints_round_trip(db_url: str):
     with engine.connect() as conn:
         diff = compare_metadata(MigrationContext.configure(conn), Base.metadata)
     assert diff == []
+
+
+def test_gate_status_check_rejects_unknown_value(db_url: str):
+    command.upgrade(_cfg(), "head")
+    engine = sa.create_engine(db_url)
+    with pytest.raises(sa.exc.IntegrityError), engine.begin() as conn:
+        conn.execute(
+            sa.text(
+                "INSERT INTO documents (id, source, source_id, work_family_id, work_type, title, "
+                "landing_url, metadata_json, status, published_at, ingested_at) "
+                "VALUES (1, 's', 'sid', 'fam', 'preprint', 't', 'u', '{}', 'ingested', "
+                "'2026-10-01 00:00:00', '2026-10-01 00:00:00')"
+            )
+        )
+        conn.execute(
+            sa.text(
+                "INSERT INTO findings (document_id, original_doi, check_module, category, "
+                "confidence, gate_status, payload_json) "
+                "VALUES (1, '10.1/o', 'm', 'c', 'high', 'bogus', '{}')"
+            )
+        )
+
+
+def test_0004_downgrade_roundtrip(db_url: str):
+    command.upgrade(_cfg(), "head")
+    command.downgrade(_cfg(), "0003")
+    columns = {c["name"] for c in sa.inspect(sa.create_engine(db_url)).get_columns("findings")}
+    assert not columns & {"gated_at", "reviewed_at", "review_note"}
+    command.upgrade(_cfg(), "head")

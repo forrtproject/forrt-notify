@@ -48,3 +48,22 @@ csv_path = "data/retractions/retraction_watch.csv"
 csv_ttl_hours = 24
 max_csv_mb = 200
 download_timeout_seconds = 300
+
+[gating]
+auto_pass_max = 0.22
+review_max = 0.35
+review_ttl_days = 14
+mixed_hold_hours = 48
+
+[delivery]
+sink = "dry_run"
+outbox_dir = "data/outbox"
+recipient_policy = "none"
+max_attempts = 3
+
+[notification]
+greeting = "Dear Author,"
+feedback_base_url = ""
+unsubscribe_url = ""
+privacy_url = "https://forrt.org/marco/privacy"
+project_url = "https://forrt.org/marco"

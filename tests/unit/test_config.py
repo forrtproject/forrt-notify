@@ -1,7 +1,10 @@
 from datetime import date
 from pathlib import Path
 
-from forrt_notify.config import load_settings
+import pytest
+from pydantic import ValidationError
+
+from forrt_notify.config import GatingSettings, load_settings
 
 DEFAULT_TOML = Path(__file__).resolve().parents[2] / "config" / "default.toml"
 
@@ -122,3 +125,71 @@ def test_default_toml_has_enrichment_without_secrets(monkeypatch, tmp_path):
     assert s.request_delay_seconds == 0.2
     assert s.mailto == ""
     assert s.openalex_api_key == ""
+
+
+def test_gating_defaults_from_default_toml(monkeypatch, tmp_path):
+    monkeypatch.setenv("FORRT_NOTIFY_ENV_FILE", str(tmp_path / "none.env"))
+    g = load_settings(DEFAULT_TOML).gating
+    assert (g.auto_pass_max, g.review_max, g.review_ttl_days, g.mixed_hold_hours) == (
+        0.22,
+        0.35,
+        14,
+        48,
+    )
+
+
+def test_gating_env_override(monkeypatch, tmp_path):
+    monkeypatch.setenv("FORRT_NOTIFY_ENV_FILE", str(tmp_path / "none.env"))
+    monkeypatch.setenv("GATING__AUTO_PASS_MAX", "0.29")
+    assert load_settings(DEFAULT_TOML).gating.auto_pass_max == 0.29
+
+
+def test_gating_rejects_auto_pass_above_review():
+    with pytest.raises(ValidationError):
+        GatingSettings(auto_pass_max=0.4, review_max=0.35)
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("auto_pass_max", -0.1),
+        ("review_max", -0.1),
+        ("review_ttl_days", 0),
+        ("review_ttl_days", -1),
+        ("mixed_hold_hours", -1),
+    ],
+)
+def test_gating_rejects_out_of_range_values(field, value):
+    with pytest.raises(ValidationError):
+        GatingSettings(**{field: value})
+
+
+def test_gating_accepts_zero_hold_and_zero_bands():
+    s = GatingSettings(auto_pass_max=0, review_max=0, mixed_hold_hours=0)
+    assert s.mixed_hold_hours == 0
+
+
+def test_delivery_and_notification_defaults(tmp_path):
+    s = load_settings(tmp_path / "missing.toml")
+    assert s.delivery.sink == "dry_run"
+    assert s.delivery.outbox_dir == "data/outbox"
+    assert s.delivery.recipient_policy == "none"
+    assert s.delivery.max_attempts == 3
+    assert s.notification.greeting == "Dear Author,"
+    assert s.notification.feedback_base_url == ""
+    assert s.notification.unsubscribe_url == ""
+    assert s.notification.privacy_url == "https://forrt.org/marco/privacy"
+    assert s.notification.project_url == "https://forrt.org/marco"
+
+
+def test_delivery_sink_env_override(tmp_path, monkeypatch):
+    monkeypatch.setenv("DELIVERY__SINK", "json_file")
+    assert load_settings(tmp_path / "missing.toml").delivery.sink == "json_file"
+
+
+def test_default_toml_matches_delivery_defaults():
+    from forrt_notify.config import DeliverySettings, NotificationSettings
+
+    s = load_settings(DEFAULT_TOML)
+    assert s.delivery == DeliverySettings()
+    assert s.notification == NotificationSettings()

@@ -1,3 +1,6 @@
+from datetime import UTC, datetime
+from typing import Any
+
 import typer
 
 from forrt_notify import __version__
@@ -54,6 +57,12 @@ def run(
         return
     if stage == "check":
         _run_check_stage(limit, max_seconds)
+        return
+    if stage == "gate":
+        _run_gate_stage(limit, max_seconds)
+        return
+    if stage == "deliver":
+        _run_deliver_stage(limit, max_seconds)
         return
     if stage != "ingest":
         typer.echo("stage not implemented yet", err=True)
@@ -245,3 +254,170 @@ def _run_check_stage(limit: int, max_seconds: float | None) -> None:
             raise typer.Exit(1) from exc
     typer.echo(json.dumps(dataclasses.asdict(result)))
     raise typer.Exit(1 if result.errors else 0)
+
+
+def _run_gate_stage(limit: int, max_seconds: float | None) -> None:
+    import dataclasses
+    import json
+
+    from forrt_notify.config import load_settings
+    from forrt_notify.logging import configure_logging, new_run_id
+    from forrt_notify.models.db import make_engine, make_session_factory
+    from forrt_notify.pipeline.gate import run_gate
+
+    settings = load_settings()
+    configure_logging(json=settings.log_json)
+    session_factory = make_session_factory(make_engine(settings.database_url))
+    try:
+        result = run_gate(
+            session_factory,
+            settings=settings.gating,
+            limit=limit,
+            max_seconds=max_seconds,
+            run_id=new_run_id(),
+        )
+    except Exception as exc:
+        typer.echo(f"gate failed: {exc}", err=True)
+        raise typer.Exit(1) from exc
+    typer.echo(json.dumps(dataclasses.asdict(result)))
+    raise typer.Exit(1 if result.errors else 0)
+
+
+def _run_deliver_stage(limit: int, max_seconds: float | None) -> None:
+    import dataclasses
+    import json
+
+    from forrt_notify.config import load_settings
+    from forrt_notify.delivery.base import load_sink
+    from forrt_notify.logging import configure_logging, new_run_id
+    from forrt_notify.models.db import make_engine, make_session_factory
+    from forrt_notify.pipeline.deliver import run_deliver
+
+    settings = load_settings()
+    configure_logging(json=settings.log_json)
+    session_factory = make_session_factory(make_engine(settings.database_url))
+    try:
+        result = run_deliver(
+            session_factory,
+            sink=load_sink(settings.delivery.sink, settings),
+            gating=settings.gating,
+            notification=settings.notification,
+            recipient_policy=settings.delivery.recipient_policy,
+            max_attempts=settings.delivery.max_attempts,
+            limit=limit,
+            max_seconds=max_seconds,
+            run_id=new_run_id(),
+        )
+    except Exception as exc:
+        typer.echo(f"deliver failed: {type(exc).__name__}", err=True)
+        raise typer.Exit(1) from exc
+    typer.echo(json.dumps(dataclasses.asdict(result)))
+    raise typer.Exit(1 if result.errors else 0)
+
+
+review_app = typer.Typer(help="Review queue commands.", no_args_is_help=True)
+app.add_typer(review_app, name="review")
+
+_STATUS_ALIASES = {"pending": "pending_review"}
+_PAST = {"approve": "approved", "reject": "rejected"}
+
+
+def _review_session_factory() -> Any:
+    from forrt_notify.config import load_settings
+    from forrt_notify.models.db import make_engine, make_session_factory
+
+    return make_session_factory(make_engine(load_settings().database_url))
+
+
+def _iso(value: datetime | None) -> str:
+    return value.isoformat() if value else "-"
+
+
+@review_app.command("list")
+def review_list(
+    status: str = typer.Option("pending", "--status", help="Gate status to list."),
+    limit: int = typer.Option(100, "--limit"),
+) -> None:
+    from forrt_notify.gating import GateStatus
+    from forrt_notify.gating.review_queue import ReviewQueue
+
+    try:
+        gate_status = GateStatus(_STATUS_ALIASES.get(status, status))
+    except ValueError as exc:
+        typer.echo(f"unknown status: {status}", err=True)
+        raise typer.Exit(2) from exc
+    with _review_session_factory().begin() as session:
+        items = ReviewQueue(session).list(gate_status, limit=limit, now=datetime.now(UTC))
+    if not items:
+        typer.echo("no findings")
+        return
+    for item in items:
+        distance = "-" if item.match_distance is None else f"{item.match_distance:.3f}"
+        typer.echo(
+            "\t".join(
+                [
+                    str(item.finding_id),
+                    item.source_id,
+                    item.check_module,
+                    item.category,
+                    item.original_doi or "-",
+                    item.doi_source or "-",
+                    distance,
+                    _iso(item.expires_at),
+                ]
+            )
+        )
+
+
+@review_app.command("show")
+def review_show(finding_id: int) -> None:
+    import dataclasses
+    import json
+
+    from forrt_notify.gating.review_queue import ReviewError, ReviewQueue
+
+    with _review_session_factory().begin() as session:
+        try:
+            detail = ReviewQueue(session).show(finding_id, now=datetime.now(UTC))
+        except ReviewError as exc:
+            typer.echo(str(exc), err=True)
+            raise typer.Exit(1) from exc
+    typer.echo(json.dumps(dataclasses.asdict(detail), indent=2, default=lambda v: v.isoformat()))
+
+
+def _decide(finding_id: int, action: str, note: str | None) -> None:
+    from forrt_notify.gating.review_queue import ReviewError, ReviewQueue
+
+    error: str | None = None
+    with _review_session_factory().begin() as session:
+        try:
+            getattr(ReviewQueue(session), action)(finding_id, now=datetime.now(UTC), note=note)
+        except ReviewError as exc:
+            error = str(exc)
+    if error is not None:
+        typer.echo(error, err=True)
+        raise typer.Exit(1)
+    typer.echo(f"finding {finding_id} {_PAST[action]}")
+
+
+@review_app.command("approve")
+def review_approve(
+    finding_id: int, note: str | None = typer.Option(None, "--note", help="Reviewer note.")
+) -> None:
+    _decide(finding_id, "approve", note)
+
+
+@review_app.command("reject")
+def review_reject(
+    finding_id: int, note: str | None = typer.Option(None, "--note", help="Reviewer note.")
+) -> None:
+    _decide(finding_id, "reject", note)
+
+
+@review_app.command("expire")
+def review_expire() -> None:
+    from forrt_notify.gating.review_queue import ReviewQueue
+
+    with _review_session_factory().begin() as session:
+        count = ReviewQueue(session).expire(now=datetime.now(UTC))
+    typer.echo(f"expired {count}")
