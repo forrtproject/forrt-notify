@@ -41,6 +41,7 @@ def env(tmp_path, monkeypatch):
         "FORRT_NOTIFY_ENV_FILE": str(tmp_path / "missing.env"),
         "DATABASE_URL": url,
         "FLORA__CSV_PATH": str(flora),
+        "FLORA__USE_API": "false",
         "RETRACTIONS__CSV_PATH": str(retractions),
         "PARSING__CACHE_DIR": str(tmp_path / "tei"),
         "PARSING__MIN_PDF_PAGES": "2",

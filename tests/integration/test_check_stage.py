@@ -245,7 +245,7 @@ def test_real_cache_without_file_and_http_500_stops_stage(session_factory, tmp_p
             ttl_hours=48,
             timeout_seconds=5,
         )
-        module = FloraReplicationsCheck(settings=FloraSettings(), cache=cache)
+        module = FloraReplicationsCheck(settings=FloraSettings(use_api=False), cache=cache)
         result = run(session_factory, modules=[module])
     assert result.stopped_early and result.checked == 0 and result.errors == 1
     assert status(session_factory, doc_id) == "enriched"

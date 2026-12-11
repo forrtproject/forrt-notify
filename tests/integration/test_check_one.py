@@ -24,6 +24,7 @@ def env(tmp_path, monkeypatch):
     retractions = tmp_path / "rw.csv"
     shutil.copy(FIXTURES / "retractions" / "retraction_watch_slice.csv", retractions)
     monkeypatch.setenv("FLORA__CSV_PATH", str(flora))
+    monkeypatch.setenv("FLORA__USE_API", "false")
     monkeypatch.setenv("RETRACTIONS__CSV_PATH", str(retractions))
     monkeypatch.setenv("PARSING__MIN_PDF_PAGES", "2")
     monkeypatch.setenv("PARSING__MIN_PDF_WORDS", "20")

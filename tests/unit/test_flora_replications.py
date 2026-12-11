@@ -94,6 +94,7 @@ def test_kidd_cited_without_replications_gives_five_findings():
             "atlas_url",
             "some_replications_cited",
             "type",
+            "source",
         }
         assert f.payload["atlas_url"] == FloraSettings().atlas_url
 
@@ -214,7 +215,7 @@ def test_match_distance_copied_from_reference():
 
 
 def test_check_before_data_loaded_raises(tmp_path):
-    settings = FloraSettings(csv_path=str(tmp_path / "flora.csv"))
+    settings = FloraSettings(csv_path=str(tmp_path / "flora.csv"), use_api=False)
     check = FloraReplicationsCheck(settings=settings)
     with pytest.raises(FloraDataUnavailable):
         check.check(make_doc(), [ORIG])
@@ -231,7 +232,7 @@ def test_refresh_loads_from_cache(tmp_path):
         def ensure_fresh(self) -> Path:
             return FIXTURE
 
-    check = FloraReplicationsCheck(settings=FloraSettings(), cache=StubCache())  # type: ignore[arg-type]
+    check = FloraReplicationsCheck(settings=FloraSettings(use_api=False), cache=StubCache())  # type: ignore[arg-type]
     check.refresh_reference_data()
     assert len(check.check(make_doc(), [ref(1, KIDD)])) == 5
 
@@ -263,7 +264,7 @@ def test_refresh_with_zero_pairs_raises(tmp_path):
         def ensure_fresh(self) -> Path:
             return empty
 
-    check = FloraReplicationsCheck(settings=FloraSettings(), cache=EmptyCache())  # type: ignore[arg-type]
+    check = FloraReplicationsCheck(settings=FloraSettings(use_api=False), cache=EmptyCache())  # type: ignore[arg-type]
     with pytest.raises(FloraDataUnavailable):
         check.refresh_reference_data()
 
@@ -276,7 +277,7 @@ def test_owned_client_follows_redirect_to_valid_csv(tmp_path):
     )
     respx.get("https://cdn.example.org/f.csv").mock(return_value=httpx.Response(200, content=body))
     settings = FloraSettings(
-        csv_url="https://example.org/flora.csv", csv_path=str(tmp_path / "f.csv")
+        csv_url="https://example.org/flora.csv", csv_path=str(tmp_path / "f.csv"), use_api=False
     )
     check = FloraReplicationsCheck(settings=settings)
     check.refresh_reference_data()
@@ -292,7 +293,7 @@ def test_client_built_with_build_client_follows_redirect(tmp_path):
         return_value=httpx.Response(200, content=FIXTURE.read_bytes())
     )
     settings = FloraSettings(
-        csv_url="https://example.org/flora.csv", csv_path=str(tmp_path / "f.csv")
+        csv_url="https://example.org/flora.csv", csv_path=str(tmp_path / "f.csv"), use_api=False
     )
     with build_client(timeout=5) as client:
         check = FloraReplicationsCheck(settings=settings, client=client)

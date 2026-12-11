@@ -70,6 +70,10 @@ class FloraSettings(BaseModel):
     title_guard_ratio: int = 90
     download_timeout_seconds: float = 180
     max_csv_mb: int = 100
+    api_url: str = "https://rep-api.forrt.org/v1"
+    use_api: bool = True
+    api_batch_size: int = 50
+    api_timeout_seconds: float = 30
 
 
 class RetractionsSettings(BaseModel):

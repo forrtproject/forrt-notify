@@ -1,9 +1,12 @@
+from dataclasses import replace
 from pathlib import Path
 
 import httpx
 from thefuzz import fuzz
 
 from forrt_notify.checks.common import self_dois
+from forrt_notify.checks.csv_cache import CsvDataUnavailable
+from forrt_notify.checks.flora_api import FloraApiSource, FloraApiUnavailable
 from forrt_notify.checks.flora_data import (
     FloraCsvCache,
     FloraDataUnavailable,
@@ -12,7 +15,8 @@ from forrt_notify.checks.flora_data import (
 )
 from forrt_notify.config import FloraSettings, Settings
 from forrt_notify.doi import normalize_doi
-from forrt_notify.http import build_client
+from forrt_notify.http import TransientHTTPError, build_client
+from forrt_notify.logging import get_logger, log_failure
 from forrt_notify.models.schemas import (
     ExtractedReference,
     Finding,
@@ -38,12 +42,15 @@ class FloraReplicationsCheck:
         cache: FloraCsvCache | None = None,
         client: httpx.Client | None = None,
         pairs: dict[str, list[FloraPair]] | None = None,
+        api: FloraApiSource | None = None,
     ) -> None:
         self._settings = settings
         self._pairs = pairs
         self._injected = pairs is not None
         self._cache = cache
         self._client = client
+        self._api = api
+        self._api_down = False
 
     def _build_cache(self, client: httpx.Client) -> FloraCsvCache:
         return FloraCsvCache(
@@ -58,6 +65,19 @@ class FloraReplicationsCheck:
     def refresh_reference_data(self) -> None:
         if self._injected:
             return
+        try:
+            self._pairs = self._load_csv_pairs()
+        except Exception as exc:
+            if not self._settings.use_api:
+                raise
+            log_failure(
+                get_logger(component="flora"),
+                "flora_csv_unavailable",
+                exc,
+                expected=(CsvDataUnavailable, OSError, httpx.HTTPError, TransientHTTPError),
+            )
+
+    def _load_csv_pairs(self) -> dict[str, list[FloraPair]]:
         if self._cache is not None:
             path = self._cache.ensure_fresh()
         elif self._client is not None:
@@ -68,13 +88,65 @@ class FloraReplicationsCheck:
         pairs = load_flora_csv(path, replications_only=self._settings.replications_only)
         if not pairs:
             raise FloraDataUnavailable(f"no usable FLoRA pairs in {path}")
-        self._pairs = pairs
+        return pairs
+
+    def _lookup_api(self, dois: set[str]) -> dict[str, list[FloraPair]]:
+        if self._api is not None:
+            return self._api.lookup(dois)
+        if self._client is not None:
+            return self._build_api(self._client).lookup(dois)
+        with build_client(timeout=self._settings.api_timeout_seconds) as client:
+            return self._build_api(client).lookup(dois)
+
+    def _build_api(self, client: httpx.Client) -> FloraApiSource:
+        return FloraApiSource(
+            client,
+            api_url=self._settings.api_url,
+            batch_size=self._settings.api_batch_size,
+            timeout=self._settings.api_timeout_seconds,
+            replications_only=self._settings.replications_only,
+        )
+
+    def _pairs_for_check(self, cited: set[str]) -> tuple[dict[str, list[FloraPair]], str]:
+        if not self._injected and self._settings.use_api and not self._api_down:
+            if not cited:
+                return {}, "api"
+            try:
+                return self._with_csv_urls(self._lookup_api(cited)), "api"
+            except FloraApiUnavailable as exc:
+                self._api_down = True
+                get_logger(component="flora").warning(
+                    "flora_api_unavailable", error_type=type(exc).__name__
+                )
+        if self._pairs is None:
+            if self._api_down:
+                raise FloraDataUnavailable("FLoRA API and CSV are both unavailable")
+            raise FloraDataUnavailable("FLoRA data not loaded; call refresh_reference_data()")
+        return self._pairs, "csv"
+
+    def _with_csv_urls(self, api_pairs: dict[str, list[FloraPair]]) -> dict[str, list[FloraPair]]:
+        if not self._pairs:
+            return api_pairs
+        urls = {
+            (pair.doi_o, pair.doi_r): pair.oa_url_r
+            for group in self._pairs.values()
+            for pair in group
+            if pair.oa_url_r
+        }
+        return {
+            doi: [
+                pair
+                if pair.oa_url_r
+                else replace(pair, oa_url_r=urls.get((pair.doi_o, pair.doi_r)))
+                for pair in group
+            ]
+            for doi, group in api_pairs.items()
+        }
 
     def check(self, doc: SourceDocument, refs: list[ExtractedReference]) -> list[Finding]:
-        if self._pairs is None:
-            raise FloraDataUnavailable("FLoRA data not loaded; call refresh_reference_data()")
         normalised = [(ref, normalize_doi(ref.doi)) for ref in refs]
         cited = {doi for _, doi in normalised if doi}
+        pairs_by_doi, source = self._pairs_for_check(cited)
         excluded = self_dois(doc)
         findings: list[Finding] = []
         seen: set[str] = set()
@@ -82,14 +154,14 @@ class FloraReplicationsCheck:
             if not doi or doi in seen:
                 continue
             seen.add(doi)
-            candidates = self._screen(doc, self._pairs.get(doi, []), excluded)
+            candidates = self._screen(doc, pairs_by_doi.get(doi, []), excluded)
             if not candidates:
                 continue
             uncited = [pair for pair in candidates if pair.doi_r not in cited]
             if not uncited:
                 continue
             some_cited = len(uncited) < len(candidates)
-            findings.extend(self._finding(ref, pair, some_cited) for pair in uncited)
+            findings.extend(self._finding(ref, pair, some_cited, source) for pair in uncited)
         return findings
 
     def _screen(
@@ -109,7 +181,9 @@ class FloraReplicationsCheck:
             return False
         return bool(fuzz.token_set_ratio(title, other) >= self._settings.title_guard_ratio)
 
-    def _finding(self, ref: ExtractedReference, pair: FloraPair, some_cited: bool) -> Finding:
+    def _finding(
+        self, ref: ExtractedReference, pair: FloraPair, some_cited: bool, source: str
+    ) -> Finding:
         assert pair.doi_r is not None
         return Finding(
             check_module=self.name,
@@ -129,6 +203,7 @@ class FloraReplicationsCheck:
                 "atlas_url": self._settings.atlas_url,
                 "some_replications_cited": some_cited,
                 "type": pair.type,
+                "source": source,
             },
         )
 
