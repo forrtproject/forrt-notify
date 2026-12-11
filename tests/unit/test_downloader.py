@@ -226,6 +226,20 @@ def test_find_soffice_falls_back_to_path(monkeypatch):
     assert find_soffice("") == "/bin/libreoffice"
 
 
+def test_find_soffice_falls_back_to_macos_app(monkeypatch, tmp_path):
+    app = tmp_path / "soffice"
+    app.touch()
+    monkeypatch.setattr("forrt_notify.parsing.downloader.shutil.which", lambda name: None)
+    monkeypatch.setattr("forrt_notify.parsing.downloader.MACOS_SOFFICE", app)
+    assert find_soffice("") == str(app)
+
+
+def test_find_soffice_none_when_missing(monkeypatch, tmp_path):
+    monkeypatch.setattr("forrt_notify.parsing.downloader.shutil.which", lambda name: None)
+    monkeypatch.setattr("forrt_notify.parsing.downloader.MACOS_SOFFICE", tmp_path / "missing")
+    assert find_soffice("") is None
+
+
 @respx.mock
 def test_prepare_file_html_needs_conversion(tmp_path):
     respx.get(URL).mock(return_value=httpx.Response(200, content=b"<!DOCTYPE html><html>"))

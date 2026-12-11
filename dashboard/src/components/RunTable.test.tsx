@@ -1,6 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import type { Run } from "../api";
-import { RunsTable } from "./RunsTable";
+import { RunTable } from "./RunTable";
 
 const run: Run = {
   id: 1,
@@ -17,23 +17,31 @@ const run: Run = {
 
 const unfinished: Run = { ...run, finished_at: null, stopped_early: null, errors_count: 0 };
 
-test("shows errors and the stopped-early reason", () => {
-  render(<RunsTable runs={[run]} running={false} />);
-  expect(screen.getByText("2")).toBeInTheDocument();
+test("shows errors with a problem word and the stopped-early reason", () => {
+  render(<RunTable runs={[run]} running={false} />);
+  const row = screen.getByRole("row", { name: /ingest/ });
+  expect(within(row).getByText("Problem")).toBeInTheDocument();
+  expect(within(row).getByText("2")).toBeInTheDocument();
   expect(screen.getByText(/Stopped early/)).toHaveTextContent("Stopped early: time budget");
 });
 
+test("lists run details", () => {
+  render(<RunTable runs={[run]} running={false} />);
+  expect(screen.getByText("run_id").nextSibling).toHaveTextContent("1");
+  expect(screen.getByText("stop_reason").nextSibling).toHaveTextContent("time_budget");
+});
+
 test("marks unfinished runs as running while the lease is held", () => {
-  render(<RunsTable runs={[unfinished]} running={true} />);
+  render(<RunTable runs={[unfinished]} running={true} />);
   expect(screen.getByText("Running")).toBeInTheDocument();
 });
 
 test("marks unfinished runs as unfinished when nothing is running", () => {
-  render(<RunsTable runs={[unfinished]} running={false} />);
+  render(<RunTable runs={[unfinished]} running={false} />);
   expect(screen.getByText("Unfinished")).toBeInTheDocument();
 });
 
 test("says so when there are no runs", () => {
-  render(<RunsTable runs={[]} running={false} />);
+  render(<RunTable runs={[]} running={false} />);
   expect(screen.getByText("No runs yet")).toBeInTheDocument();
 });
