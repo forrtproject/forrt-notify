@@ -1,0 +1,73 @@
+name: Dry run
+
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: Maximum preprints to process
+        default: "20"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dry-run
+  cancel-in-progress: false
+
+jobs:
+  dry-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    services:
+      grobid:
+        image: grobid/grobid:0.8.2.1-full
+        env:
+          JAVA_OPTS: "-Xms512m -Xmx2g -Djava.awt.headless=true"
+        ports:
+          - 8070:8070
+    env:
+      DATABASE_URL: sqlite:///${{ runner.temp }}/notify.db
+      GROBID_URL: http://localhost:8070
+      DELIVERY__SINK: json_file
+      DELIVERY__OUTBOX_DIR: ${{ runner.temp }}/outbox
+      PARSING__CACHE_DIR: ${{ runner.temp }}/tei
+      FLORA__CSV_PATH: ${{ runner.temp }}/flora/flora_filtered.csv
+      RETRACTIONS__CSV_PATH: ${{ runner.temp }}/retractions/retraction_watch.csv
+      ENRICHMENT__MAILTO: ${{ vars.CONTACT_MAILTO }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv sync
+      - name: Wait for GROBID
+        run: curl -fsS --retry 60 --retry-delay 5 --retry-all-errors http://localhost:8070/api/isalive
+      - run: uv run forrt-notify db upgrade
+      - name: Run pipeline
+        shell: bash
+        env:
+          OSF__API_TOKEN: ${{ secrets.OSF_API_TOKEN }}
+          LIMIT: ${{ inputs.limit || '20' }}
+        run: uv run forrt-notify run-all --limit "${LIMIT}" --max-seconds 5400 | tee "$RUNNER_TEMP/run-all.json"
+      - name: Summarise run
+        if: always()
+        run: |
+          {
+            echo '```json'
+            if [ -f "$RUNNER_TEMP/run-all.json" ]; then
+              cat "$RUNNER_TEMP/run-all.json"
+            else
+              echo "run-all produced no output"
+            fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dry-run-outbox
+          path: |
+            ${{ runner.temp }}/run-all.json
+            ${{ runner.temp }}/outbox
+          retention-days: 14

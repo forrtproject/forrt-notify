@@ -34,3 +34,11 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t forrt-notify:ci .
+      - run: docker run --rm forrt-notify:ci --help
+      - run: docker run --rm forrt-notify:ci db upgrade
