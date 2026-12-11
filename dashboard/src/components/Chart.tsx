@@ -15,10 +15,11 @@ interface Props {
   onClick?: (event: ChartClick) => void;
 }
 
-/** One ECharts instance, created once and updated by merge so polls animate values. */
+/** One ECharts instance, created once; only the first draw animates. */
 function ChartImpl({ build, height, label, onClick }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const inst = useRef<ReturnType<typeof echarts.init> | null>(null);
+  const drawn = useRef(false);
   const [visible, setVisible] = useState(false);
   const colors = useColors();
 
@@ -47,15 +48,20 @@ function ChartImpl({ build, height, label, onClick }: Props) {
       ro.disconnect();
       chart.dispose();
       inst.current = null;
+      drawn.current = false;
     };
   }, [visible]);
 
   useEffect(() => {
-    // Layout components are replaced wholesale so merged settings never outlive the option that set them.
-    inst.current?.setOption(build(colors) as ChartOption, {
+    const chart = inst.current;
+    if (!chart) return;
+    // Entry animation plays once; later updates redraw in place so polls don't replay it.
+    const option = drawn.current ? { ...build(colors), animation: false } : build(colors);
+    chart.setOption(option as ChartOption, {
       notMerge: false,
       replaceMerge: ["series", "grid", "xAxis", "yAxis", "legend"],
     });
+    drawn.current = true;
   }, [build, colors, visible]);
 
   useEffect(() => {

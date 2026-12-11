@@ -12,7 +12,6 @@ export interface Lease {
 
 export interface Summary {
   database: string;
-  generated_at: string;
   documents: Record<string, number>;
   findings: FindingCount[];
   review: { pending: number; next_expiry: string | null };
@@ -58,7 +57,11 @@ async function get<T>(url: string): Promise<T> {
   return (await response.json()) as T;
 }
 
-export const getSummary = () => get<Summary>("/api/summary");
+// generated_at changes on every request, so drop it or every poll would look like new data.
+export const getSummary = async (): Promise<Summary> => {
+  const { generated_at: _ignored, ...summary } = await get<Summary & { generated_at?: string }>("/api/summary");
+  return summary;
+};
 
 export const getRuns = async (limit = 50, stage?: string) =>
   (await get<{ runs: Run[] }>(`/api/runs?${stage ? `stage=${stage}&` : ""}limit=${limit}`)).runs;
