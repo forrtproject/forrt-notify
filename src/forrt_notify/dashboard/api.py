@@ -79,6 +79,7 @@ def create_app(
                 "documents": queries.document_counts(session),
                 "problems": queries.problem_counts(session),
                 "problems_by_status": queries.problem_counts_by_status(session),
+                "progress": _progress(queries.progress_counts(session, now)),
                 "review": dataclasses.asdict(queries.review_queue(session)),
                 "lease": _asdict_or_none(queries.active_lease(session, now)),
                 "actions": actions,
@@ -183,6 +184,10 @@ def create_app(
         app.mount("/", StaticFiles(directory=static_dir, html=True), name="static")
 
     return app
+
+
+def _progress(progress: queries.Progress) -> dict[str, int]:
+    return {**dataclasses.asdict(progress), "completed": progress.completed}
 
 
 def _asdict_or_none(obj: Any) -> dict[str, Any] | None:

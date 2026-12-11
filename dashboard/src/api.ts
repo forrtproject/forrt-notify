@@ -4,11 +4,19 @@ export interface Lease {
   expires_at: string;
 }
 
+export interface Progress {
+  enriched: number;
+  notified: number;
+  nothing_to_send: number;
+  completed: number;
+}
+
 export interface Summary {
   database: string;
   documents: Record<string, number>;
   problems: Record<string, number>;
   problems_by_status: Record<string, number>;
+  progress: Progress;
   review: { pending: number; next_expiry: string | null };
   lease: Lease | null;
   actions: boolean;
