@@ -3,14 +3,12 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 import structlog.testing
-from sqlalchemy import create_engine, func, select
-from sqlalchemy.pool import StaticPool
+from sqlalchemy import func, select
 
 from forrt_notify.config import GatingSettings, NotificationSettings
 from forrt_notify.delivery.base import DeliveryAborted
 from forrt_notify.delivery.sinks import DryRunSink, JsonFileSink
 from forrt_notify.models.db import (
-    Base,
     Document,
     DocumentError,
     FindingRow,
@@ -18,7 +16,6 @@ from forrt_notify.models.db import (
     NotificationFinding,
     PipelineRun,
     RunActivity,
-    make_session_factory,
 )
 from forrt_notify.models.repositories import (
     DocumentRepo,
@@ -52,10 +49,8 @@ class RecordingSink:
 
 
 @pytest.fixture
-def sf():
-    engine = create_engine("sqlite://", poolclass=StaticPool)
-    Base.metadata.create_all(engine)
-    return make_session_factory(engine)
+def sf(session_factory):
+    return session_factory
 
 
 def make_doc(i: int, version: int = 1) -> SourceDocument:

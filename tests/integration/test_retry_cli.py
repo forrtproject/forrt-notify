@@ -2,10 +2,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
-from alembic.config import Config
 from typer.testing import CliRunner
 
-from alembic import command
 from forrt_notify.cli import app
 from forrt_notify.models.db import Document, make_engine, make_session_factory
 from forrt_notify.models.repositories import DocumentRepo, ErrorRepo
@@ -17,13 +15,10 @@ NOW = datetime(2026, 11, 1, tzinfo=UTC)
 
 
 @pytest.fixture
-def sf(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    url = f"sqlite:///{tmp_path / 'notify.db'}"
-    monkeypatch.setenv("DATABASE_URL", url)
+def sf(migrated_url: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("FORRT_NOTIFY_ENV_FILE", str(tmp_path / "missing.env"))
     monkeypatch.chdir(REPO_ROOT)
-    command.upgrade(Config(str(REPO_ROOT / "alembic.ini")), "head")
-    return make_session_factory(make_engine(url))
+    return make_session_factory(make_engine(migrated_url))
 
 
 def add(sf, i: int, status: str, *, problem: tuple[str, str] | None = None) -> int:

@@ -1,11 +1,9 @@
 from datetime import UTC, datetime
 
 import pytest
-from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
-from sqlalchemy.pool import StaticPool
 
-from forrt_notify.models.db import Base, Document
+from forrt_notify.models.db import Document
 from forrt_notify.models.repositories import DocumentRepo, ErrorRepo
 from forrt_notify.pipeline.retry import (
     RETRY_STAGES,
@@ -43,9 +41,7 @@ def test_retry_stages_are_in_pipeline_order():
 
 
 @pytest.fixture
-def session():
-    engine = create_engine("sqlite://", poolclass=StaticPool)
-    Base.metadata.create_all(engine)
+def session(engine):
     with Session(engine) as s:
         yield s
 

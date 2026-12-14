@@ -7,7 +7,7 @@ from sqlalchemy import update
 from typer.testing import CliRunner
 
 from forrt_notify.cli import app
-from forrt_notify.models.db import Base, FindingRow, Reference, make_engine, make_session_factory
+from forrt_notify.models.db import FindingRow, Reference
 from forrt_notify.models.repositories import DocumentRepo, FindingRepo, ReferenceRepo
 from forrt_notify.models.schemas import (
     ExtractedReference,
@@ -23,14 +23,11 @@ PAST = datetime(2020, 1, 1, tzinfo=UTC)
 
 
 @pytest.fixture
-def factory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    url = f"sqlite:///{tmp_path / 'notify.db'}"
-    monkeypatch.setenv("DATABASE_URL", url)
+def factory(session_factory, database_url: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("DATABASE_URL", database_url)
     monkeypatch.setenv("FORRT_NOTIFY_ENV_FILE", str(tmp_path / "missing.env"))
     monkeypatch.chdir(REPO_ROOT)
-    engine = make_engine(url)
-    Base.metadata.create_all(engine)
-    return make_session_factory(engine)
+    return session_factory
 
 
 def _seed(factory, expires_at: datetime | None = FUTURE) -> int:

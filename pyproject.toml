@@ -59,6 +59,10 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "sqlite_only: inherently about SQLite; skipped on Postgres",
+    "postgres_only: needs Postgres; skipped on SQLite",
+]
 
 [tool.mypy]
 python_version = "3.12"

@@ -9,11 +9,9 @@ from forrt_notify.cli import app
 
 
 @pytest.fixture
-def db_path(tmp_path, monkeypatch):
-    path = tmp_path / "notify.db"
-    path.touch()
-    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{path}")
-    return path
+def db_path(engine, database_url, monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    return database_url
 
 
 @pytest.fixture
@@ -40,6 +38,7 @@ def test_dashboard_warns_on_public_host(db_path, served):
     assert served[0]["host"] == "0.0.0.0"
 
 
+@pytest.mark.sqlite_only
 def test_dashboard_missing_db_exits_1_and_creates_nothing(tmp_path, monkeypatch, served):
     missing = tmp_path / "missing.db"
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{missing}")

@@ -5,7 +5,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from forrt_notify.gating import GateDecision, GateStatus
-from forrt_notify.models.db import Base, FindingRow, Reference, make_engine, make_session_factory
+from forrt_notify.models.db import FindingRow, Reference
 from forrt_notify.models.repositories import (
     DocumentRepo,
     FindingRepo,
@@ -25,10 +25,8 @@ TTL = timedelta(days=14)
 
 
 @pytest.fixture
-def session():
-    engine = make_engine("sqlite://")
-    Base.metadata.create_all(engine)
-    with make_session_factory(engine)() as s:
+def session(session_factory):
+    with session_factory() as s:
         yield s
 
 

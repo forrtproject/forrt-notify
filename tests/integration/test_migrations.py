@@ -16,11 +16,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture
-def db_url(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
-    url = f"sqlite:///{tmp_path / 'notify.db'}"
-    monkeypatch.setenv("DATABASE_URL", url)
+def db_url(database_url: str, monkeypatch: pytest.MonkeyPatch) -> str:
+    monkeypatch.setenv("DATABASE_URL", database_url)
     monkeypatch.chdir(REPO_ROOT)
-    return url
+    return database_url
 
 
 def test_upgrade_head_matches_models(db_url: str):
@@ -63,7 +62,7 @@ def test_related_dois_data_migrates_both_ways(db_url: str):
     command.downgrade(_cfg(), "0001")
     with engine.connect() as conn:
         raw = conn.execute(sa.text("SELECT related_dois FROM documents")).scalar_one()
-    assert json.loads(raw) == ["x", "y"]
+    assert (json.loads(raw) if isinstance(raw, str) else raw) == ["x", "y"]
 
 
 def test_sent_notifications_migrate_to_sent_families(db_url: str):
@@ -118,10 +117,8 @@ def test_findings_survive_migration_both_ways(db_url: str):
             sa.text("SELECT document_id, original_doi, reference_id FROM findings")
         ).one()
         assert tuple(row) == (1, "10.1/o", None)
-        ddl = conn.execute(
-            sa.text("SELECT sql FROM sqlite_master WHERE name='findings'")
-        ).scalar_one()
-    assert "ck_findings_reference_xor_document" in ddl
+        checks = {c["name"] for c in sa.inspect(conn).get_check_constraints("findings")}
+    assert "ck_findings_reference_xor_document" in checks
 
     command.downgrade(_cfg(), "0001")
     with engine.connect() as conn:

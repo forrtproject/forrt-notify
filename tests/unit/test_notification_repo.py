@@ -1,16 +1,13 @@
 from datetime import UTC, datetime
 
 import pytest
-from sqlalchemy import create_engine, select
-from sqlalchemy.pool import StaticPool
+from sqlalchemy import select
 
 from forrt_notify.models.db import (
-    Base,
     FindingRow,
     Notification,
     NotificationFinding,
     SentFamily,
-    make_session_factory,
 )
 from forrt_notify.models.repositories import DocumentRepo, FindingRepo, NotificationRepo
 from forrt_notify.models.schemas import (
@@ -26,10 +23,8 @@ NOW = datetime(2026, 11, 1, tzinfo=UTC)
 
 
 @pytest.fixture
-def session():
-    engine = create_engine("sqlite://", poolclass=StaticPool)
-    Base.metadata.create_all(engine)
-    with make_session_factory(engine)() as s:
+def session(session_factory):
+    with session_factory() as s:
         yield s
 
 

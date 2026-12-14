@@ -65,6 +65,16 @@ docker compose --profile pipeline up pipeline   # Postgres + GROBID + db upgrade
 
 The image runs as a non-root user and delivery stays dry-run only; no live sending is configured.
 
+## Running the tests on Postgres
+
+The tests run on SQLite by default. Set `TEST_DATABASE_URL` to run them on Postgres; the database name must contain `test`, and each test uses its own `t_…` schema.
+
+```
+docker compose up -d postgres
+docker compose exec postgres createdb -U notify notify_test
+TEST_DATABASE_URL=postgresql+psycopg://notify:notify@localhost:5432/notify_test uv run pytest -q
+```
+
 ## Calibrating thresholds
 
 ```bash

@@ -4,7 +4,7 @@ import pytest
 
 from forrt_notify.gating import GateStatus
 from forrt_notify.gating.send_rule import GatedFinding, find_ready, send_decision
-from forrt_notify.models.db import Base, Document, FindingRow, make_engine, make_session_factory
+from forrt_notify.models.db import Document, FindingRow
 
 G = datetime(2026, 11, 1, tzinfo=UTC)
 HOLD = timedelta(hours=48)
@@ -97,10 +97,8 @@ def test_regression_70_never_includes_rejected_expired_pending_or_ungated():
 
 
 @pytest.fixture
-def session():
-    engine = make_engine("sqlite://")
-    Base.metadata.create_all(engine)
-    with make_session_factory(engine)() as s:
+def session(session_factory):
+    with session_factory() as s:
         yield s
 
 

@@ -1,19 +1,15 @@
 from datetime import UTC, datetime, timedelta
 
-import pytest
-from sqlalchemy import create_engine, func, select
-from sqlalchemy.pool import StaticPool
+from sqlalchemy import func, select
 
 from forrt_notify.config import GatingSettings
 from forrt_notify.gating.review_queue import ReviewQueue
 from forrt_notify.models.db import (
-    Base,
     Document,
     FindingRow,
     PipelineRun,
     Reference,
     RunActivity,
-    make_session_factory,
 )
 from forrt_notify.models.repositories import DocumentRepo, ErrorRepo, FindingRepo, ReferenceRepo
 from forrt_notify.models.schemas import (
@@ -41,13 +37,6 @@ def make_doc(i: int) -> SourceDocument:
         landing_url=f"https://example.org/d{i}",
         published_at=datetime(2026, 10, i, tzinfo=UTC),
     )
-
-
-@pytest.fixture
-def session_factory():
-    engine = create_engine("sqlite://", poolclass=StaticPool)
-    Base.metadata.create_all(engine)
-    return make_session_factory(engine)
 
 
 def seed(sf, i: int, refs: list[tuple[str, float]]) -> int:

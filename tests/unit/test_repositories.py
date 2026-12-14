@@ -6,7 +6,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from forrt_notify.models.db import (
-    Base,
     Document,
     DocumentArtifact,
     DocumentRelatedDoi,
@@ -15,8 +14,6 @@ from forrt_notify.models.db import (
     NotificationFinding,
     Reference,
     SentFamily,
-    make_engine,
-    make_session_factory,
 )
 from forrt_notify.models.repositories import (
     ArtifactRepo,
@@ -30,10 +27,8 @@ from forrt_notify.models.schemas import ExtractedReference, SourceDocument, Work
 
 
 @pytest.fixture
-def session():
-    engine = make_engine("sqlite://")
-    Base.metadata.create_all(engine)
-    with make_session_factory(engine)() as s:
+def session(session_factory):
+    with session_factory() as s:
         yield s
 
 

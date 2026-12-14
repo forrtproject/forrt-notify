@@ -6,21 +6,17 @@ import httpx
 import pytest
 import respx
 import structlog
-from sqlalchemy import create_engine, func, select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.pool import StaticPool
 from typer.testing import CliRunner
 
 from forrt_notify.cli import app
 from forrt_notify.http import TransientHTTPError
 from forrt_notify.logging import configure_logging, get_logger
 from forrt_notify.models.db import (
-    Base,
     Document,
     PipelineRun,
     RunActivity,
-    make_engine,
-    make_session_factory,
 )
 from forrt_notify.models.repositories import DocumentRepo, PipelineRunRepo, SyncStateRepo
 from forrt_notify.models.schemas import SourceDocument, WorkType
@@ -70,13 +66,6 @@ class FakeAdapter:
 
     def fetch_one(self, identifier):
         return None
-
-
-@pytest.fixture
-def session_factory():
-    engine = create_engine("sqlite://", poolclass=StaticPool)
-    Base.metadata.create_all(engine)
-    return make_session_factory(engine)
 
 
 def ingest(adapter, sf, **kw):
@@ -298,13 +287,9 @@ def test_error_outside_upsert_still_finishes_run(session_factory):
         assert run.errors_count == 1
 
 
-def test_cli_run_ingest_with_osf_fixtures(tmp_path, monkeypatch):
-    url = f"sqlite:///{tmp_path / 'notify.db'}"
-    monkeypatch.setenv("DATABASE_URL", url)
+def test_cli_run_ingest_with_osf_fixtures(migrated_url, monkeypatch):
     monkeypatch.setenv("OSF__REQUEST_DELAY_SECONDS", "0")
-    monkeypatch.chdir(REPO_ROOT)
     runner = CliRunner()
-    assert runner.invoke(app, ["db", "upgrade"]).exit_code == 0
     with respx.mock(assert_all_called=False) as router:
         router.get(
             f"{API}/preprints/",
@@ -332,10 +317,8 @@ def test_cli_unknown_stage_exits_2():
     assert "stage not implemented yet" in result.stderr
 
 
-def test_cli_unknown_source_exits_2_without_traceback(tmp_path, monkeypatch):
-    url = f"sqlite:///{tmp_path / 'notify.db'}"
-    monkeypatch.setenv("DATABASE_URL", url)
-    Base.metadata.create_all(make_engine(url))
+def test_cli_unknown_source_exits_2_without_traceback(engine, database_url, monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", database_url)
     result = CliRunner().invoke(app, ["run", "--stage", "ingest", "--source", "nope"])
     assert result.exit_code == 2
     assert "unknown source 'nope'" in result.stderr

@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from forrt_notify.gating import GateStatus
 from forrt_notify.gating.review_queue import ReviewError, ReviewItem, ReviewQueue
-from forrt_notify.models.db import Base, FindingRow, Reference, make_engine, make_session_factory
+from forrt_notify.models.db import FindingRow, Reference
 from forrt_notify.models.repositories import DocumentRepo, FindingRepo, ReferenceRepo
 from forrt_notify.models.schemas import (
     ExtractedReference,
@@ -20,10 +20,8 @@ NOW = datetime(2026, 11, 10, tzinfo=UTC)
 
 
 @pytest.fixture
-def session():
-    engine = make_engine("sqlite://")
-    Base.metadata.create_all(engine)
-    with make_session_factory(engine)() as s:
+def session(session_factory):
+    with session_factory() as s:
         yield s
 
 

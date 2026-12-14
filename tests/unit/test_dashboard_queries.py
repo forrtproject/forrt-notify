@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from forrt_notify.models.db import (
@@ -36,10 +36,8 @@ NOW = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
 
 
 @pytest.fixture
-def db_url(tmp_path: Path) -> str:
-    url = f"sqlite:///{tmp_path / 't.db'}"
-    Base.metadata.create_all(make_engine(url))
-    return url
+def db_url(engine: sa.Engine, database_url: str) -> str:
+    return database_url
 
 
 @pytest.fixture
@@ -82,6 +80,7 @@ def _finding(module: str, gate: str, doc_id: int, expires: datetime | None = Non
     )
 
 
+@pytest.mark.sqlite_only
 def test_readonly_engine_missing_file_raises_and_creates_nothing(tmp_path: Path) -> None:
     path = tmp_path / "missing.db"
     with pytest.raises(FileNotFoundError):
@@ -91,15 +90,17 @@ def test_readonly_engine_missing_file_raises_and_creates_nothing(tmp_path: Path)
 
 def test_readonly_engine_rejects_writes(db_url: str) -> None:
     engine = make_readonly_engine(db_url)
-    with engine.connect() as conn, pytest.raises(OperationalError):
+    with engine.connect() as conn, pytest.raises(DBAPIError):
         conn.execute(sa.text("INSERT INTO sync_state (source, cursor_json) VALUES ('a', '{}')"))
 
 
+@pytest.mark.sqlite_only
 def test_readonly_engine_rejects_memory() -> None:
     with pytest.raises(ValueError):
         make_readonly_engine("sqlite://")
 
 
+@pytest.mark.sqlite_only
 def test_readonly_engine_handles_hash_in_path(tmp_path: Path) -> None:
     url = f"sqlite:///{tmp_path / 'a#b.db'}"
     engine = make_engine(url)

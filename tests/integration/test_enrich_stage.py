@@ -5,17 +5,14 @@ from pathlib import Path
 import httpx
 import pytest
 import respx
-from sqlalchemy import create_engine, func, select
-from sqlalchemy.pool import StaticPool
+from sqlalchemy import func, select
 
 from forrt_notify.http import TransientHTTPError, build_client
 from forrt_notify.models.db import (
-    Base,
     Document,
     PipelineRun,
     Reference,
     RunActivity,
-    make_session_factory,
 )
 from forrt_notify.models.repositories import (
     ArtifactRepo,
@@ -55,13 +52,6 @@ def make_doc(i: int = 1) -> SourceDocument:
         file_url=f"https://files.test/d{i}.pdf",
         published_at=datetime(2026, 10, i, tzinfo=UTC),
     )
-
-
-@pytest.fixture
-def session_factory():
-    engine = create_engine("sqlite://", poolclass=StaticPool)
-    Base.metadata.create_all(engine)
-    return make_session_factory(engine)
 
 
 @pytest.fixture
