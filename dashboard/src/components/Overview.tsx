@@ -31,10 +31,9 @@ function Stat({ label, tone, href, sub, children }: StatProps) {
 interface Props {
   summary: Summary;
   counts: Counts;
-  reviewCount: number;
 }
 
-export function Overview({ summary, counts, reviewCount }: Props) {
+export function Overview({ summary, counts }: Props) {
   const { documents, progress } = summary;
   const excluded = NEVER_ENRICHED.reduce((a, s) => a + (documents[s] ?? 0), 0);
   const eligible = counts.papers - excluded;
@@ -52,9 +51,6 @@ export function Overview({ summary, counts, reviewCount }: Props) {
         </Stat>
         <Stat label="Problems" tone={problems > 0 ? "bad" : undefined} href={problems > 0 ? "#problems" : undefined}>
           {problems}
-        </Stat>
-        <Stat label="Needs review" tone={reviewCount > 0 ? "warn" : undefined} href={reviewCount > 0 ? "#review" : undefined}>
-          {reviewCount}
         </Stat>
       </dl>
     </section>

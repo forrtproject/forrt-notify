@@ -1,11 +1,11 @@
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 import pytest
 import structlog.testing
 from sqlalchemy import func, select
 
-from forrt_notify.config import GatingSettings, NotificationSettings
+from forrt_notify.config import NotificationSettings
 from forrt_notify.delivery.base import DeliveryAborted
 from forrt_notify.delivery.sinks import DryRunSink, JsonFileSink
 from forrt_notify.models.db import (
@@ -94,8 +94,6 @@ def seed(sf, i, gate_statuses=("auto_pass",), version=1, citations=None, gated_a
         for row, status in zip(rows, gate_statuses, strict=True):
             row.gate_status = status
             row.gated_at = gated_at
-            if status == "pending_review":
-                row.expires_at = gated_at + timedelta(days=30)
         DocumentRepo(s).set_status(doc_id, "gated")
     return doc_id
 
@@ -108,7 +106,6 @@ def deliver(sf, sink, **kw):
     return run_deliver(
         sf,
         sink=sink,
-        gating=GatingSettings(),
         notification=NotificationSettings(),
         recipient_policy="none",
         run_id="r1",
@@ -127,7 +124,7 @@ def notifications(sf):
 
 
 def test_deliver_dry_run_marks_notified_and_links_findings(sf):
-    doc_id = seed(sf, 1, ("auto_pass", "approved"))
+    doc_id = seed(sf, 1, ("auto_pass", "auto_pass"))
     sink = DryRunSink()
     result = deliver(sf, sink)
     assert (result.delivered, result.statuses, result.errors) == (1, {"dry_run": 1}, 0)
@@ -220,15 +217,6 @@ def test_delivery_aborted_stops_run(sf):
     assert status(sf, first) == "gated"
     assert status(sf, second) == "gated"
     assert notifications(sf) == [(first, "failed")]
-
-
-def test_held_document_not_delivered(sf):
-    doc_id = seed(sf, 1, ("auto_pass", "pending_review"), gated_at=NOW)
-    sink = RecordingSink()
-    result = deliver(sf, sink, now=lambda: NOW + timedelta(hours=1))
-    assert sink.payloads == []
-    assert result.delivered == 0
-    assert status(sf, doc_id) == "gated"
 
 
 def test_budget_stops_between_documents(sf):
@@ -412,7 +400,7 @@ def test_suppressed_delivery_clears_problem(sf):
 
 
 def test_deliver_reports_each_document_and_clears_row_on_finish(sf, reports):
-    doc_id = seed(sf, 1, ("auto_pass", "approved"))
+    doc_id = seed(sf, 1, ("auto_pass", "auto_pass"))
     deliver(sf, DryRunSink())
     assert reports == [
         (

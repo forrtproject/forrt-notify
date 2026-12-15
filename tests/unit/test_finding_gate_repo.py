@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import select, update
@@ -21,7 +21,6 @@ from forrt_notify.models.schemas import (
 )
 
 NOW = datetime(2026, 11, 1, tzinfo=UTC)
-TTL = timedelta(days=14)
 
 
 @pytest.fixture
@@ -84,32 +83,17 @@ def test_ungated_for_document_reference_and_document_level(session: Session):
         GateInput(id1, "crossref", 0.3),
         GateInput(id2, None, 0.1),
     ]
-    repo.apply_gate(id1, GateDecision(GateStatus.AUTO_PASS, "high", "r"), now=NOW, review_ttl=TTL)
+    repo.apply_gate(id1, GateDecision(GateStatus.AUTO_PASS, "high", "r"), now=NOW)
     assert repo.ungated_for_document(doc_id) == [GateInput(id2, None, 0.1)]
 
 
-def test_apply_gate_pending_sets_expiry(session: Session):
+def test_apply_gate_stores_the_decision(session: Session):
     _seed(session)
     fid = _ids(session)[0]
-    decision = GateDecision(GateStatus.PENDING_REVIEW, "borderline", "r")
-    FindingRepo(session).apply_gate(fid, decision, now=NOW, review_ttl=TTL)
+    FindingRepo(session).apply_gate(fid, GateDecision(GateStatus.REJECTED, "low", "r"), now=NOW)
     row = session.get(FindingRow, fid)
     assert row is not None
-    assert row.gate_status == "pending_review"
-    assert row.confidence == "borderline"
-    assert row.gated_at == NOW
-    assert row.expires_at == datetime(2026, 11, 15, tzinfo=UTC)
-
-
-def test_apply_gate_auto_pass_has_no_expiry(session: Session):
-    _seed(session)
-    fid = _ids(session)[0]
-    FindingRepo(session).apply_gate(
-        fid, GateDecision(GateStatus.AUTO_PASS, "high", "r"), now=NOW, review_ttl=TTL
-    )
-    row = session.get(FindingRow, fid)
-    assert row is not None
-    assert (row.gate_status, row.confidence, row.expires_at) == ("auto_pass", "high", None)
+    assert (row.gate_status, row.confidence, row.gated_at) == ("rejected", "low", NOW)
 
 
 def test_apply_gate_twice_raises(session: Session):
@@ -117,13 +101,13 @@ def test_apply_gate_twice_raises(session: Session):
     fid = _ids(session)[0]
     decision = GateDecision(GateStatus.AUTO_PASS, "high", "r")
     repo = FindingRepo(session)
-    repo.apply_gate(fid, decision, now=NOW, review_ttl=TTL)
+    repo.apply_gate(fid, decision, now=NOW)
     with pytest.raises(ValueError):
-        repo.apply_gate(fid, decision, now=NOW, review_ttl=TTL)
+        repo.apply_gate(fid, decision, now=NOW)
 
 
 def test_apply_gate_unknown_id_raises(session: Session):
     with pytest.raises(LookupError):
         FindingRepo(session).apply_gate(
-            999, GateDecision(GateStatus.AUTO_PASS, "high", "r"), now=NOW, review_ttl=TTL
+            999, GateDecision(GateStatus.AUTO_PASS, "high", "r"), now=NOW
         )

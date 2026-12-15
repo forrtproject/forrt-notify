@@ -2,12 +2,12 @@ import time
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 import structlog
 from sqlalchemy.orm import Session, sessionmaker
 
-from forrt_notify.config import GatingSettings, NotificationSettings
+from forrt_notify.config import NotificationSettings
 from forrt_notify.delivery.base import DeliveryAborted, NotificationSink
 from forrt_notify.gating.send_rule import find_ready
 from forrt_notify.logging import get_logger, log_failure
@@ -40,7 +40,6 @@ def run_deliver(
     session_factory: sessionmaker[Session],
     *,
     sink: NotificationSink,
-    gating: GatingSettings,
     notification: NotificationSettings,
     recipient_policy: str,
     max_attempts: int,
@@ -54,7 +53,6 @@ def run_deliver(
         return _run_deliver(
             session_factory,
             sink=sink,
-            gating=gating,
             notification=notification,
             recipient_policy=recipient_policy,
             max_attempts=max_attempts,
@@ -70,7 +68,6 @@ def _run_deliver(
     session_factory: sessionmaker[Session],
     *,
     sink: NotificationSink,
-    gating: GatingSettings,
     notification: NotificationSettings,
     recipient_policy: str,
     max_attempts: int,
@@ -125,14 +122,9 @@ def _run_deliver(
 
     try:
         with session_factory() as session:
-            ready = find_ready(
-                session,
-                now=now(),
-                mixed_hold=timedelta(hours=gating.mixed_hold_hours),
-                limit=limit,
-            )
+            ready = find_ready(session, limit=limit)
         started = clock()
-        for index, (document_id, decision) in enumerate(ready):
+        for index, (document_id, finding_ids) in enumerate(ready):
             # index > 0 ensures progress; budget is checked between documents only.
             if index and max_seconds is not None and clock() - started >= max_seconds:
                 stopped_early = True
@@ -144,7 +136,7 @@ def _run_deliver(
                     reporter.report(
                         "delivering",
                         document_id=document_id,
-                        detail=f"{len(decision.finding_ids)} findings",
+                        detail=f"{len(finding_ids)} findings",
                         position=index + 1,
                         total=len(ready),
                     )
@@ -152,11 +144,7 @@ def _run_deliver(
                         doc = DocumentRepo(session).get(document_id)
                         attempts = NotificationRepo(session).failed_count(document_id)
                         family_sent = NotificationRepo(session).family_sent(doc.work_family_id)
-                        findings = (
-                            []
-                            if family_sent
-                            else FindingRepo(session).get_many(decision.finding_ids)
-                        )
+                        findings = [] if family_sent else FindingRepo(session).get_many(finding_ids)
                     if attempts >= max_attempts:
                         with session_factory.begin() as session:
                             DocumentRepo(session).set_status(document_id, "delivery_failed")
@@ -167,7 +155,7 @@ def _run_deliver(
                     if family_sent:
                         record(
                             document_id,
-                            decision.finding_ids,
+                            finding_ids,
                             DeliveryResult(status=DeliveryStatus.SUPPRESSED, detail="family_sent"),
                             final_status="notified",
                         )
@@ -187,7 +175,7 @@ def _run_deliver(
                     log.error("delivery_aborted", error_type=type(exc).__name__)
                     record(
                         document_id,
-                        decision.finding_ids,
+                        finding_ids,
                         DeliveryResult(status=DeliveryStatus.FAILED),
                         final_status="gated",
                     )
@@ -196,7 +184,7 @@ def _run_deliver(
                     errors += 1
                     log_failure(log, "deliver_failed", exc)
                     outcome = DeliveryResult(status=DeliveryStatus.FAILED)
-                    record(document_id, decision.finding_ids, outcome, final_status="gated")
+                    record(document_id, finding_ids, outcome, final_status="gated")
                     record_problem(
                         session_factory,
                         document_id,
@@ -211,7 +199,7 @@ def _run_deliver(
                     log.error("deliver_failed")
                 record(
                     document_id,
-                    decision.finding_ids,
+                    finding_ids,
                     outcome,
                     final_status="gated" if failed else "notified",
                 )

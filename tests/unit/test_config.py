@@ -129,13 +129,7 @@ def test_default_toml_has_enrichment_without_secrets(monkeypatch, tmp_path):
 
 def test_gating_defaults_from_default_toml(monkeypatch, tmp_path):
     monkeypatch.setenv("FORRT_NOTIFY_ENV_FILE", str(tmp_path / "none.env"))
-    g = load_settings(DEFAULT_TOML).gating
-    assert (g.auto_pass_max, g.review_max, g.review_ttl_days, g.mixed_hold_hours) == (
-        0.22,
-        0.35,
-        14,
-        48,
-    )
+    assert load_settings(DEFAULT_TOML).gating.auto_pass_max == 0.22
 
 
 def test_gating_env_override(monkeypatch, tmp_path):
@@ -144,29 +138,9 @@ def test_gating_env_override(monkeypatch, tmp_path):
     assert load_settings(DEFAULT_TOML).gating.auto_pass_max == 0.29
 
 
-def test_gating_rejects_auto_pass_above_review():
+def test_gating_rejects_negative_cutoff():
     with pytest.raises(ValidationError):
-        GatingSettings(auto_pass_max=0.4, review_max=0.35)
-
-
-@pytest.mark.parametrize(
-    "field, value",
-    [
-        ("auto_pass_max", -0.1),
-        ("review_max", -0.1),
-        ("review_ttl_days", 0),
-        ("review_ttl_days", -1),
-        ("mixed_hold_hours", -1),
-    ],
-)
-def test_gating_rejects_out_of_range_values(field, value):
-    with pytest.raises(ValidationError):
-        GatingSettings(**{field: value})
-
-
-def test_gating_accepts_zero_hold_and_zero_bands():
-    s = GatingSettings(auto_pass_max=0, review_max=0, mixed_hold_hours=0)
-    assert s.mixed_hold_hours == 0
+        GatingSettings(auto_pass_max=-0.1)
 
 
 def test_delivery_and_notification_defaults(tmp_path):

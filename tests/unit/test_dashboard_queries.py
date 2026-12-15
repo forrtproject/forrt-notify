@@ -20,7 +20,6 @@ from forrt_notify.models.db import (
 )
 from forrt_notify.models.queries import (
     LeaseInfo,
-    PaperPage,
     active_lease,
     current_activity,
     document_counts,
@@ -28,8 +27,6 @@ from forrt_notify.models.queries import (
     problem_counts,
     problems_page,
     progress_counts,
-    review_cards,
-    review_queue,
 )
 
 NOW = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
@@ -68,7 +65,7 @@ def _doc(n: int, status: str, published_day: int = 1) -> Document:
     )
 
 
-def _finding(module: str, gate: str, doc_id: int, expires: datetime | None = None) -> FindingRow:
+def _finding(module: str, gate: str, doc_id: int) -> FindingRow:
     return FindingRow(
         document_id=doc_id,
         original_doi="10.1/x",
@@ -76,7 +73,6 @@ def _finding(module: str, gate: str, doc_id: int, expires: datetime | None = Non
         category="c",
         confidence="high",
         gate_status=gate,
-        expires_at=expires,
     )
 
 
@@ -135,28 +131,6 @@ def test_document_counts_include_zero_statuses(seed: Session, ro: Session) -> No
     assert counts["skipped"] == 1
     assert counts["notified"] == 0
     assert counts["weird"] == 1
-
-
-def test_review_queue_pending_and_next_expiry(seed: Session, ro: Session) -> None:
-    seed.add(_doc(1, "gated"))
-    seed.flush()
-    early, late = NOW + timedelta(days=1), NOW + timedelta(days=3)
-    seed.add_all(
-        [
-            _finding("flora", "pending_review", 1, late),
-            _finding("flora", "pending_review", 1, early),
-            _finding("flora", "approved", 1, NOW),
-        ]
-    )
-    seed.commit()
-    summary = review_queue(ro)
-    assert summary.pending == 2
-    assert summary.next_expiry == early
-
-
-def test_review_queue_empty(ro: Session) -> None:
-    summary = review_queue(ro)
-    assert (summary.pending, summary.next_expiry) == (0, None)
 
 
 def test_active_lease_ignores_expired_and_finished(seed: Session, ro: Session) -> None:
@@ -226,7 +200,7 @@ def test_papers_page_filters_status_and_counts_references_and_findings(
         ]
     )
     seed.commit()
-    page = papers_page(ro, status="checked", limit=10, offset=0, now=NOW)
+    page = papers_page(ro, status="checked", limit=10, offset=0)
     assert page.total == 2
     first, second = page.rows
     assert (first.source_id, first.references, first.findings) == ("osf:1", 2, 2)
@@ -240,9 +214,9 @@ def test_papers_page_paginates_in_id_order_and_unknown_status_is_empty(
 ) -> None:
     seed.add_all(_doc(n, "parsed") for n in range(1, 6))
     seed.commit()
-    page = papers_page(ro, status="parsed", limit=2, offset=2, now=NOW)
+    page = papers_page(ro, status="parsed", limit=2, offset=2)
     assert (page.total, [r.source_id for r in page.rows]) == (5, ["osf:3", "osf:4"])
-    empty = papers_page(ro, status="nope", limit=10, offset=0, now=NOW)
+    empty = papers_page(ro, status="nope", limit=10, offset=0)
     assert (empty.total, empty.rows) == (0, [])
 
 
@@ -264,99 +238,14 @@ def test_problems_page_newest_first_and_filtered(seed: Session, ro: Session) -> 
     assert problem_counts(ro) == {"enrich": 2, "parse": 1}
 
 
-def test_review_cards_only_pending_and_unexpired(seed: Session, ro: Session) -> None:
-    doc = _doc(1, "gated")
-    doc.doi = "10.31234/x"
-    seed.add(doc)
-    seed.flush()
-    live = _finding("flora", "pending_review", 1, NOW + timedelta(days=2))
-    live.gated_at = NOW - timedelta(days=1)
-    live.evidence_doi = "10.9/m"
-    live.payload_json = {"_stored": {"summary": "looks close", "match_distance": 0.4}}
-    seed.add_all(
-        [
-            live,
-            _finding("flora", "pending_review", 1, NOW - timedelta(hours=1)),
-            _finding("flora", "approved", 1),
-        ]
-    )
-    seed.commit()
-    [card] = review_cards(ro, NOW)
-    assert card.preprint_title == "Title 1"
-    assert card.preprint_doi == "10.31234/x"
-    assert (card.cited_doi, card.matched_doi) == ("10.1/x", "10.9/m")
-    assert (card.distance, card.evidence) == (0.4, "looks close")
-    assert card.created_at == NOW - timedelta(days=1)
-    assert card.expires_at == NOW + timedelta(days=2)
-
-
 def test_progress_counts_enriched_and_completed(seed: Session, ro: Session) -> None:
-    statuses = ["parsed", "enriched", "checked", "gated", "gated", "gated", "gated", "notified"]
-    docs = [_doc(n, status) for n, status in enumerate(statuses, 1)]
-    seed.add_all([*docs, _doc(9, "delivery_failed"), _doc(10, "skipped")])
-    seed.flush()
-    _, _, _, no_findings, to_send, in_review, review_expired, _ = docs
-    ref = Reference(document_id=to_send.id, ref_index=0, raw_citation="r")
-    seed.add(ref)
-    seed.flush()
-    passed_via_reference = _finding("retractions", "auto_pass", to_send.id)
-    passed_via_reference.document_id = None
-    passed_via_reference.original_doi = None
-    passed_via_reference.reference_id = ref.id
-    seed.add_all(
-        [
-            passed_via_reference,
-            _finding("flora", "rejected", no_findings.id),
-            _finding("flora", "pending_review", in_review.id, NOW + timedelta(days=1)),
-            _finding("flora", "pending_review", review_expired.id, NOW - timedelta(days=1)),
-        ]
-    )
+    statuses = ["parsed", "enriched", "checked", "gated", "nothing_to_send", "nothing_to_send"]
+    statuses += ["notified", "delivery_failed", "skipped"]
+    seed.add_all(_doc(n, status) for n, status in enumerate(statuses, 1))
     seed.commit()
-    progress = progress_counts(ro, NOW)
-    assert progress.enriched == 8
-    assert progress.notified == 1
-    assert progress.nothing_to_send == 2
-    assert progress.completed == 3
-
-
-def _seed_gated(seed: Session) -> None:
-    statuses = ["gated", "gated", "gated", "gated", "notified", "parsed"]
-    docs = [_doc(n, status) for n, status in enumerate(statuses, 1)]
-    seed.add_all(docs)
-    seed.flush()
-    to_send, no_findings, in_review, review_expired, _, _ = docs
-    ref = Reference(document_id=to_send.id, ref_index=0, raw_citation="r")
-    seed.add(ref)
-    seed.flush()
-    via_reference = _finding("retractions", "auto_pass", to_send.id)
-    via_reference.document_id = None
-    via_reference.original_doi = None
-    via_reference.reference_id = ref.id
-    seed.add_all(
-        [
-            via_reference,
-            _finding("flora", "rejected", no_findings.id),
-            _finding("flora", "pending_review", in_review.id, NOW + timedelta(days=1)),
-            _finding("flora", "pending_review", review_expired.id, NOW - timedelta(days=1)),
-        ]
-    )
-    seed.commit()
-
-
-def _sources(page: PaperPage) -> list[str]:
-    return [r.source_id for r in page.rows]
-
-
-def test_papers_page_ready_is_gated_and_still_waiting(seed: Session, ro: Session) -> None:
-    _seed_gated(seed)
-    page = papers_page(ro, status="ready", limit=10, offset=0, now=NOW)
-    assert (page.total, _sources(page)) == (2, ["osf:1", "osf:3"])
-
-
-def test_papers_page_done_is_notified_or_nothing_to_send(seed: Session, ro: Session) -> None:
-    _seed_gated(seed)
-    page = papers_page(ro, status="done", limit=10, offset=0, now=NOW)
-    assert (page.total, _sources(page)) == (3, ["osf:2", "osf:4", "osf:5"])
+    progress = progress_counts(ro)
+    assert (progress.enriched, progress.notified) == (7, 1)
+    assert (progress.nothing_to_send, progress.completed) == (2, 3)
 
 
 def _lease_row() -> PipelineRun:

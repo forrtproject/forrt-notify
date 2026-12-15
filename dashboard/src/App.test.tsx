@@ -5,11 +5,10 @@ import { problemText } from "./components/PaperTable";
 
 const summary = (over: Record<string, unknown> = {}) => ({
   database: "forrt.db",
-  documents: { ingested: 0, parsed: 25, enriched: 3, notified: 4 },
+  documents: { ingested: 0, parsed: 25, enriched: 3, notified: 4, nothing_to_send: 1 },
   problems: { enrich: 2 },
   problems_by_status: { parsed: 2 },
   progress: { enriched: 7, notified: 4, nothing_to_send: 1, completed: 5 },
-  review: { pending: 1, next_expiry: null },
   lease: null,
   actions: true,
   ...over,
@@ -29,24 +28,8 @@ const paper = (n: number, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-const reviewItem = (id: number) => ({
-  finding_id: id,
-  preprint_title: `Preprint ${id}`,
-  preprint_doi: "10.1/pre",
-  check_module: "retraction",
-  category: "retracted",
-  reference_text: "Smith 2020. A study.",
-  cited_doi: "10.1/cited",
-  matched_doi: "10.1/matched",
-  distance: 0.12,
-  evidence: "Title matches a retracted paper",
-  created_at: null,
-  expires_at: new Date(Date.now() + 3 * 86400_000).toISOString(),
-});
-
 interface Setup {
   summary?: unknown;
-  review?: unknown[];
   post?: (url: string, init: RequestInit) => { status: number; body: unknown };
   papers?: (status: string, limit: number) => unknown;
   total?: number;
@@ -66,7 +49,6 @@ function mockFetch(setup: Setup = {}) {
       }
       const u = new URL(url, "http://x");
       if (u.pathname === "/api/summary") return reply(200, setup.summary ?? summary());
-      if (u.pathname === "/api/review") return reply(200, { items: setup.review ?? [] });
       if (u.pathname === "/api/problems") {
         return reply(200, { total: 2, rows: [paper(1, { error: { stage: "enrich", reason: "ReadTimeout", attempts: 3, last_at: new Date(Date.now() - 2 * 3600_000).toISOString() } }), paper(2)] });
       }
@@ -149,29 +131,27 @@ test("clicking a queue selects it: pressed, heading and hash change", async () =
 
 const gatedSummary = (over: Record<string, unknown> = {}) =>
   summary({
-    documents: { parsed: 5, gated: 4, notified: 2, skipped: 1 },
+    documents: { parsed: 5, gated: 1, notified: 2, nothing_to_send: 3, skipped: 1 },
     progress: { enriched: 7, notified: 2, nothing_to_send: 3, completed: 5 },
     problems_by_status: { skipped: 1 },
     ...over,
   });
 
-test("the deliver queue uses ready and the Done tile uses done", async () => {
+test("nothing to send is its own outcome, separate from the deliver queue and notified", async () => {
   const calls = await renderApp({ summary: gatedSummary() });
   fireEvent.click(queue("Deliver", 1));
   await settle();
-  expect(window.location.hash).toBe("#status=ready");
-  expect(calls.some((c) => c.url.includes("status=ready"))).toBe(true);
+  expect(window.location.hash).toBe("#status=gated");
   expect(screen.getByRole("heading", { name: "Deliver queue · 1 paper" })).toBeInTheDocument();
   const outcomes = screen.getByRole("region", { name: "Finished and stopped" });
-  const done = within(outcomes).getByRole("button", { name: /^Done/ });
-  expect(done).toHaveTextContent("5 papers");
-  expect(done).toHaveTextContent("2 notified · 3 nothing to send");
-  fireEvent.click(done);
+  expect(within(outcomes).getByRole("button", { name: /^Notified/ })).toHaveTextContent("2 papers");
+  const nothing = within(outcomes).getByRole("button", { name: /^Nothing to send/ });
+  expect(nothing).toHaveTextContent("3 papers");
+  fireEvent.click(nothing);
   await settle();
-  expect(window.location.hash).toBe("#status=done");
-  expect(done).toHaveAttribute("aria-pressed", "true");
-  expect(screen.getByRole("heading", { name: "Done · 5 papers" })).toBeInTheDocument();
-  expect(calls.some((c) => c.url.includes("status=done"))).toBe(true);
+  expect(window.location.hash).toBe("#status=nothing_to_send");
+  expect(nothing).toHaveAttribute("aria-pressed", "true");
+  expect(calls.some((c) => c.url.includes("status=nothing_to_send"))).toBe(true);
 });
 
 test("outcome tiles carry their problem counts", async () => {
@@ -231,7 +211,6 @@ test("nothing running means no Now running panel", async () => {
 
 test("the overview shows totals, enriched share, completed split and links", async () => {
   await renderApp({
-    review: [reviewItem(1)],
     summary: summary({ documents: { parsed: 25, enriched: 3, notified: 4, skipped: 2, unsupported: 1 } }),
   });
   const overview = screen.getByRole("region", { name: "Overview" });
@@ -241,7 +220,6 @@ test("the overview shows totals, enriched share, completed split and links", asy
   expect(stat("Completed")).toHaveTextContent("5");
   expect(stat("Completed")).toHaveTextContent("4 notified · 1 nothing to send");
   expect(within(stat("Problems")).getByRole("link", { name: "2" })).toHaveAttribute("href", "#problems");
-  expect(within(stat("Needs review")).getByRole("link", { name: "1" })).toHaveAttribute("href", "#review");
 });
 
 test("the overview has no links when nothing needs attention", async () => {
@@ -328,64 +306,10 @@ test("a retry button is disabled while its request is in flight", async () => {
   expect(button).toBeEnabled();
 });
 
-test("review cards show the evidence and Approve removes the card", async () => {
-  const calls = await renderApp({ review: [reviewItem(1), reviewItem(2)], post: () => ({ status: 200, body: { status: "approved" } }) });
-  expect(screen.getByRole("heading", { name: /Needs review\s*2/ })).toBeInTheDocument();
-  const card = screen.getByRole("heading", { name: "Preprint 1" }).closest("li")!;
-  expect(within(card).getByText("Smith 2020. A study.")).toBeInTheDocument();
-  expect(within(card).getByRole("link", { name: "10.1/matched" })).toHaveAttribute("href", "https://doi.org/10.1/matched");
-  expect(within(card).getByText(/Expires in 3 days/)).toBeInTheDocument();
-  fireEvent.change(within(card).getByLabelText("Note (optional)"), { target: { value: "ok" } });
-  fireEvent.click(within(card).getByRole("button", { name: /^Approve/ }));
-  await settle();
-  expect(screen.queryByRole("heading", { name: "Preprint 1" })).toBeNull();
-  expect(screen.getByRole("heading", { name: "Preprint 2" })).toBeInTheDocument();
-  const post = calls.find((c) => c.init?.method === "POST")!;
-  expect(post.url).toBe("/api/review/1/approve");
-  expect(post.init!.body).toBe('{"note":"ok"}');
-});
-
-test("Reject removes the card too", async () => {
-  const calls = await renderApp({ review: [reviewItem(5)], post: () => ({ status: 200, body: { status: "rejected" } }) });
-  fireEvent.click(screen.getByRole("button", { name: /^Reject/ }));
-  await settle();
-  expect(screen.getByText("Nothing waiting for review")).toBeInTheDocument();
-  expect(calls.find((c) => c.init?.method === "POST")!.url).toBe("/api/review/5/reject");
-});
-
-test("a 409 on a decision says Already decided and keeps the card until the next poll", async () => {
-  await renderApp({ review: [reviewItem(3)], post: () => ({ status: 409, body: { detail: "finding 3 is approved, not pending_review" } }) });
-  fireEvent.click(screen.getByRole("button", { name: /^Approve/ }));
-  await settle();
-  expect(screen.getByText("Already decided")).toBeInTheDocument();
-  expect(screen.getByRole("heading", { name: "Preprint 3" })).toBeInTheDocument();
-});
-
-test("an expired finding says Expired, not Already decided", async () => {
-  await renderApp({ review: [reviewItem(3)], post: () => ({ status: 409, body: { detail: "finding 3 expired at 2026-12-01T00:00:00" } }) });
-  fireEvent.click(screen.getByRole("button", { name: /^Approve/ }));
-  await settle();
-  expect(screen.getByText("Expired")).toBeInTheDocument();
-});
-
-test("decision buttons are named after their preprint", async () => {
-  await renderApp({ review: [reviewItem(1), reviewItem(2)] });
-  expect(screen.getByRole("button", { name: "Approve: Preprint 2" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Reject: Preprint 1" })).toBeInTheDocument();
-});
-
-test("the review count ignores summary.review.pending", async () => {
-  await renderApp({ summary: summary({ review: { pending: 9, next_expiry: null } }) });
-  expect(screen.getByRole("heading", { name: /Needs review\s*0/ })).toBeInTheDocument();
-});
-
 test("read-only mode hides every action but keeps the data", async () => {
-  await renderApp({ summary: summary({ actions: false }), review: [reviewItem(1)] });
+  await renderApp({ summary: summary({ actions: false }) });
   expect(screen.getByText("Read-only")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /Retry/ })).toBeNull();
-  expect(screen.queryByRole("button", { name: /^Approve/ })).toBeNull();
-  expect(screen.queryByRole("button", { name: /^Reject/ })).toBeNull();
-  expect(screen.getByRole("heading", { name: "Preprint 1" })).toBeInTheDocument();
   expect(screen.getAllByText("Paper 1").length).toBeGreaterThan(0);
 });
 

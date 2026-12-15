@@ -147,7 +147,7 @@ def test_reference_findings_get_document_and_doi_on_downgrade(db_url: str):
         conn.execute(
             sa.text(
                 "INSERT INTO findings (id, reference_id, check_module, category, confidence, "
-                "gate_status, payload_json) VALUES (5, 3, 'm', 'c', 'high', 'pending_review', '{}')"
+                "gate_status, payload_json) VALUES (5, 3, 'm', 'c', 'high', 'auto_pass', '{}')"
             )
         )
     command.downgrade(_cfg(), "0001")
@@ -203,6 +203,86 @@ def test_0004_downgrade_roundtrip(db_url: str):
     command.downgrade(_cfg(), "0003")
     columns = {c["name"] for c in sa.inspect(sa.create_engine(db_url)).get_columns("findings")}
     assert not columns & {"gated_at", "reviewed_at", "review_note"}
+    command.upgrade(_cfg(), "head")
+
+
+def test_0010_settles_reviews_and_moves_papers_with_nothing_to_send(db_url: str):
+    command.upgrade(_cfg(), "0009")
+    engine = sa.create_engine(db_url)
+    # document id -> (status, gate status of its finding)
+    before = {
+        1: ("gated", "auto_pass"),
+        2: ("gated", "approved"),
+        3: ("gated", "pending_review"),
+        4: ("gated", "expired"),
+        5: ("gated", None),
+        6: ("notified", "rejected"),
+        7: ("gated", "auto_pass"),
+    }
+    with engine.begin() as conn:
+        for n, (status, gate_status) in before.items():
+            conn.execute(
+                sa.text(
+                    "INSERT INTO documents (id, source, source_id, work_family_id, work_type, "
+                    "title, landing_url, metadata_json, status, published_at, ingested_at) "
+                    "VALUES (:n, 's', :sid, :sid, 'preprint', 't', 'u', '{}', :status, "
+                    "'2026-10-01 00:00:00', '2026-10-01 00:00:00')"
+                ),
+                {"n": n, "sid": f"d{n}", "status": status},
+            )
+            if gate_status is None:
+                continue
+            # Document 7's finding belongs to a reference, not to the document.
+            if n == 7:
+                conn.execute(
+                    sa.text(
+                        'INSERT INTO "references" (id, document_id, ref_index, raw_citation, doi) '
+                        "VALUES (1, 7, 0, 'x', '10.1/ref')"
+                    )
+                )
+            conn.execute(
+                sa.text(
+                    "INSERT INTO findings (id, document_id, reference_id, original_doi, "
+                    "check_module, category, confidence, gate_status, payload_json) "
+                    "VALUES (:n, :doc, :ref, :doi, 'm', 'c', 'high', :gate, '{}')"
+                ),
+                {
+                    "n": n,
+                    "doc": None if n == 7 else n,
+                    "ref": 1 if n == 7 else None,
+                    "doi": None if n == 7 else "10.1/o",
+                    "gate": gate_status,
+                },
+            )
+
+    command.upgrade(_cfg(), "0010")
+    with engine.connect() as conn:
+        statuses = dict(conn.execute(sa.text("SELECT id, status FROM documents")).all())
+        gates = dict(conn.execute(sa.text("SELECT id, gate_status FROM findings")).all())
+    assert statuses == {
+        1: "gated",
+        2: "gated",
+        3: "nothing_to_send",
+        4: "nothing_to_send",
+        5: "nothing_to_send",
+        6: "notified",
+        7: "gated",
+    }
+    assert gates == {
+        1: "auto_pass",
+        2: "auto_pass",
+        3: "rejected",
+        4: "rejected",
+        6: "rejected",
+        7: "auto_pass",
+    }
+    columns = {c["name"] for c in sa.inspect(engine).get_columns("findings")}
+    assert not columns & {"expires_at", "reviewed_at", "review_note"}
+
+    command.downgrade(_cfg(), "0009")
+    with engine.connect() as conn:
+        moved_back = conn.execute(sa.text("SELECT status FROM documents WHERE id = 3")).scalar_one()
+    assert moved_back == "gated"
     command.upgrade(_cfg(), "head")
 
 

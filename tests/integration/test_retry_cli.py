@@ -50,7 +50,7 @@ def test_retry_paper_reruns_only_that_paper_and_clears_its_problem(sf):
     bystander = add(sf, 2, "checked")
     result = CliRunner().invoke(app, ["retry", "--paper", "d1"])
     assert result.exit_code == 0, result.output
-    assert state(sf, target) == ("gated", None)
+    assert state(sf, target) == ("nothing_to_send", None)
     assert state(sf, bystander)[0] == "checked"
 
 
@@ -61,8 +61,8 @@ def test_retry_stage_reruns_every_paper_with_a_problem_at_that_stage(sf):
     unflagged = add(sf, 4, "checked")
     result = CliRunner().invoke(app, ["retry", "--stage", "gate"])
     assert result.exit_code == 0, result.output
-    assert state(sf, first) == ("gated", None)
-    assert state(sf, second) == ("gated", None)
+    assert state(sf, first) == ("nothing_to_send", None)
+    assert state(sf, second) == ("nothing_to_send", None)
     assert state(sf, other_stage)[0] == "parsed"
     assert state(sf, unflagged)[0] == "checked"
 

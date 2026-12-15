@@ -1,6 +1,6 @@
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import ColumnElement, and_, delete, func, or_, select, true
@@ -465,9 +465,7 @@ class FindingRepo:
             for row, ref in rows
         ]
 
-    def apply_gate(
-        self, finding_id: int, decision: GateDecision, *, now: datetime, review_ttl: timedelta
-    ) -> None:
+    def apply_gate(self, finding_id: int, decision: GateDecision, *, now: datetime) -> None:
         row = self._session.get(FindingRow, finding_id)
         if row is None:
             raise LookupError(f"finding {finding_id} not found")
@@ -476,7 +474,6 @@ class FindingRepo:
         row.gate_status = decision.status.value
         row.confidence = decision.confidence
         row.gated_at = now
-        row.expires_at = now + review_ttl if decision.status is GateStatus.PENDING_REVIEW else None
         self._session.flush()
 
 

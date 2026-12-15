@@ -20,10 +20,9 @@ class LabelledMatch:
 
 
 @dataclass(frozen=True)
-class BandReport:
+class CutoffReport:
     auto_pass: int
     auto_pass_wrong: int
-    review: int
     rejected: int
     rejected_correct: int
     total: int
@@ -79,38 +78,23 @@ def load_labels(path: Path, *, label_column: str = "correct") -> list[LabelledMa
     return labels
 
 
-def evaluate(labels: list[LabelledMatch], *, auto_pass_max: float, review_max: float) -> BandReport:
+def evaluate(labels: list[LabelledMatch], *, auto_pass_max: float) -> CutoffReport:
     auto = [m for m in labels if m.distance <= auto_pass_max]
-    rejected = [m for m in labels if m.distance > review_max]
-    return BandReport(
+    rejected = [m for m in labels if m.distance > auto_pass_max]
+    return CutoffReport(
         auto_pass=len(auto),
         auto_pass_wrong=sum(not m.correct for m in auto),
-        review=len(labels) - len(auto) - len(rejected),
         rejected=len(rejected),
         rejected_correct=sum(m.correct for m in rejected),
         total=len(labels),
     )
 
 
-def suggest(
-    labels: list[LabelledMatch], *, max_wrong_rate: float = 0.0, max_lost_rate: float = 0.05
-) -> tuple[float, float]:
-    observed = sorted({m.distance for m in labels})
+def suggest(labels: list[LabelledMatch], *, max_wrong_rate: float = 0.0) -> float:
     auto_pass_max = 0.0
-    for t in observed:
+    for t in sorted({m.distance for m in labels}):
         within = [m for m in labels if m.distance <= t]
         if sum(not m.correct for m in within) / len(within) <= max_wrong_rate:
             auto_pass_max = t
-    correct_total = sum(m.correct for m in labels)
-    review_max = observed[-1] if observed else auto_pass_max
-    for r in observed:
-        if r < auto_pass_max:
-            continue
-        lost = sum(m.correct and m.distance > r for m in labels)
-        if correct_total == 0 or lost / correct_total <= max_lost_rate:
-            review_max = r
-            break
-    # Floor/ceil so rounding never moves a labelled item into a riskier band.
-    floor_t = math.floor(round(auto_pass_max * 100, 6)) / 100
-    ceil_r = math.ceil(round(max(review_max, auto_pass_max) * 100, 6)) / 100
-    return floor_t, ceil_r
+    # Floor so rounding never lets an extra labelled item pass.
+    return math.floor(round(auto_pass_max * 100, 6)) / 100

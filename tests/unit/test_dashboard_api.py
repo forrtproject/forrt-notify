@@ -55,7 +55,6 @@ def _client(
         database="test.db",
         static_dir=static_dir,
         clock=lambda: NOW,
-        write_engine=make_engine(url) if actions else None,
         launcher=_launcher(launcher, proc) if launcher is not None and actions else None,
     )
     return TestClient(app)
@@ -121,9 +120,8 @@ def seeded(db_path: str) -> str:
                     check_module="flora",
                     category="replication",
                     confidence="medium",
-                    gate_status="pending_review",
+                    gate_status="auto_pass",
                     gated_at=NOW - timedelta(days=1),
-                    expires_at=NOW + timedelta(days=5),
                     payload_json={"_stored": {"summary": "close", "match_distance": 0.3}},
                 ),
             ]
@@ -147,7 +145,6 @@ def test_summary_shape(seeded: str) -> None:
         "problems",
         "problems_by_status",
         "progress",
-        "review",
         "lease",
         "running",
         "last_runs",
@@ -158,16 +155,14 @@ def test_summary_shape(seeded: str) -> None:
     assert body["problems"] == {"enrich": 1, "parse": 1}
     assert body["problems_by_status"] == {"parsed": 1, "skipped": 1}
     assert set(body["progress"]) == {"enriched", "notified", "nothing_to_send", "completed"}
-    assert body["review"] == {"pending": 1, "next_expiry": (NOW + timedelta(days=5)).isoformat()}
     assert body["lease"]["holder"] == "me"
     assert body["actions"] is True
 
 
-def test_summary_reports_actions_off_without_write_engine(db_path: str) -> None:
+def test_summary_reports_actions_off_without_launcher(db_path: str) -> None:
     body = _client(db_path, actions=False).get("/api/summary").json()
     assert body["actions"] is False
     assert body["lease"] is None
-    assert body["review"] == {"pending": 0, "next_expiry": None}
 
 
 def test_papers_row_shape_and_paging(seeded: str) -> None:
@@ -205,28 +200,6 @@ def test_papers_unknown_status_is_empty(seeded: str) -> None:
     assert body == {"total": 0, "rows": []}
 
 
-def test_papers_accepts_the_ready_and_done_filters(db_path: str) -> None:
-    with Session(make_engine(db_path)) as s:
-        s.add_all([_doc(1, "gated"), _doc(2, "gated"), _doc(3, "notified")])
-        s.flush()
-        s.add(
-            FindingRow(
-                document_id=1,
-                original_doi="10.1/c",
-                check_module="flora",
-                category="c",
-                confidence="high",
-                gate_status="auto_pass",
-            )
-        )
-        s.commit()
-    client = _client(db_path)
-    ready = client.get("/api/papers", params={"status": "ready"}).json()
-    done = client.get("/api/papers", params={"status": "done"}).json()
-    assert [r["source_id"] for r in ready["rows"]] == ["osf:1"]
-    assert [r["source_id"] for r in done["rows"]] == ["osf:2", "osf:3"]
-
-
 @pytest.mark.parametrize("params", [{"limit": 0}, {"limit": 101}, {"offset": -1}, {}])
 def test_papers_bounds(db_path: str, params: dict[str, int]) -> None:
     query = {"status": "parsed", **params} if params else {}
@@ -243,32 +216,7 @@ def test_problems_newest_first_and_filter(seeded: str) -> None:
     assert client.get("/api/problems", params={"limit": 101}).status_code == 422
 
 
-def test_review_items(seeded: str) -> None:
-    [item] = _client(seeded).get("/api/review").json()["items"]
-    assert item == {
-        "finding_id": 1,
-        "preprint_title": "Title 3",
-        "preprint_doi": "10.1/p3",
-        "check_module": "flora",
-        "category": "replication",
-        "reference_text": None,
-        "cited_doi": "10.1/cited",
-        "matched_doi": "10.2/match",
-        "distance": 0.3,
-        "evidence": "close",
-        "created_at": (NOW - timedelta(days=1)).isoformat(),
-        "expires_at": (NOW + timedelta(days=5)).isoformat(),
-    }
-
-
-def test_review_hides_expired(seeded: str) -> None:
-    with Session(make_engine(seeded)) as s:
-        s.get(FindingRow, 1).expires_at = NOW - timedelta(minutes=1)
-        s.commit()
-    assert _client(seeded).get("/api/review").json() == {"items": []}
-
-
-@pytest.mark.parametrize("path", ["runs", "activity", "documents", "steps/parse"])
+@pytest.mark.parametrize("path", ["runs", "activity", "documents", "steps/parse", "review"])
 def test_removed_endpoints_are_gone(db_path: str, path: str) -> None:
     assert _client(db_path).get(f"/api/{path}").status_code in (404, 405)
 
@@ -286,7 +234,7 @@ def _snapshot(url: str) -> list[str]:
 def test_get_does_not_write(seeded: str) -> None:
     client = _client(seeded)
     before = _snapshot(seeded)
-    for url in ("/api/summary", "/api/papers?status=parsed", "/api/problems", "/api/review"):
+    for url in ("/api/summary", "/api/papers?status=parsed", "/api/problems"):
         assert client.get(url).status_code == 200
     assert _snapshot(seeded) == before
 
@@ -354,49 +302,9 @@ def test_retry_stage_while_run_active_is_409(seeded: str) -> None:
     assert response.status_code == 409
 
 
-def test_approve_and_reject_record_decision(seeded: str) -> None:
-    client = _client(seeded, launcher=[])
-    response = client.post("/api/review/1/approve", headers=GUARD, json={"note": "fine"})
-    assert response.status_code == 200
-    assert response.json() == {"status": "approved"}
-    with Session(make_engine(seeded)) as s:
-        row = s.get(FindingRow, 1)
-        assert (row.gate_status, row.review_note, row.reviewed_at) == ("approved", "fine", NOW)
-        row.gate_status = "pending_review"
-        s.commit()
-    response = client.post("/api/review/1/reject", headers=GUARD)
-    assert response.json() == {"status": "rejected"}
-
-
-def test_review_decision_conflicts_and_unknown(seeded: str) -> None:
-    client = _client(seeded, launcher=[])
-    assert client.post("/api/review/99/approve", headers=GUARD).status_code == 404
-    assert client.post("/api/review/1/approve", headers=GUARD).status_code == 200
-    again = client.post("/api/review/1/reject", headers=GUARD)
-    assert again.status_code == 409
-    assert "not pending_review" in again.json()["detail"]
-
-
-def test_review_decision_on_expired_is_409(seeded: str) -> None:
-    with Session(make_engine(seeded)) as s:
-        s.get(FindingRow, 1).expires_at = NOW - timedelta(minutes=1)
-        s.commit()
-    response = _client(seeded, launcher=[]).post("/api/review/1/approve", headers=GUARD)
-    assert response.status_code == 409
-
-
-def test_review_note_over_500_chars_is_422(seeded: str) -> None:
-    response = _client(seeded, launcher=[]).post(
-        "/api/review/1/approve", headers=GUARD, json={"note": "x" * 501}
-    )
-    assert response.status_code == 422
-
-
 WRITES = [
     "/api/papers/osf:1/retry",
     "/api/problems/enrich/retry",
-    "/api/review/1/approve",
-    "/api/review/1/reject",
 ]
 
 
@@ -422,16 +330,6 @@ def test_writes_disabled_in_read_only_mode(seeded: str, url: str) -> None:
     response = _client(seeded, actions=False).post(url, headers=GUARD)
     assert response.status_code == 403
     assert response.json() == {"detail": "Actions are disabled"}
-
-
-def test_writes_disabled_when_only_one_of_engine_and_launcher(seeded: str) -> None:
-    url = seeded
-    app = create_app(
-        make_readonly_engine(url), database="t", write_engine=make_engine(url), clock=lambda: NOW
-    )
-    client = TestClient(app)
-    assert client.get("/api/summary").json()["actions"] is False
-    assert client.post(WRITES[2], headers=GUARD).status_code == 403
 
 
 def test_static_served_when_built(db_path: str, tmp_path: Path) -> None:

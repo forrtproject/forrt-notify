@@ -36,23 +36,21 @@ def test_load_labels_rejects_unknown_label(tmp_path: Path):
         load_labels(path)
 
 
-def test_evaluate_counts_bands():
+def test_evaluate_counts_both_sides_of_the_cutoff():
     report = evaluate(
-        _labels((0.1, True), (0.2, False), (0.3, True), (0.5, True)),
-        auto_pass_max=0.22,
-        review_max=0.35,
+        _labels((0.1, True), (0.2, False), (0.3, True), (0.5, False)), auto_pass_max=0.22
     )
     assert (report.auto_pass, report.auto_pass_wrong) == (2, 1)
-    assert report.review == 1
-    assert (report.rejected, report.rejected_correct) == (1, 1)
+    assert (report.rejected, report.rejected_correct) == (2, 1)
     assert report.total == 4
 
 
-def test_suggest_picks_safe_bands():
+def test_suggest_picks_the_highest_safe_cutoff():
     labels = _labels(
         (0.05, True), (0.1, True), (0.15, False), (0.3, True), (0.4, True), (0.6, False)
     )
-    assert suggest(labels) == (0.1, 0.4)
+    assert suggest(labels) == 0.1
+    assert suggest(labels, max_wrong_rate=0.25) == 0.4
 
 
 def test_calibrate_cli_reports_json(tmp_path: Path):
@@ -63,7 +61,7 @@ def test_calibrate_cli_reports_json(tmp_path: Path):
     data = json.loads(result.output)
     assert data["rows"] == 3
     assert data["current"]["total"] == 3
-    assert set(data["suggested"]) == {"auto_pass_max", "review_max", "report"}
+    assert set(data["suggested"]) == {"auto_pass_max", "report"}
 
 
 def test_calibrate_cli_no_labels_exits_1(tmp_path: Path):
@@ -78,9 +76,8 @@ def test_suggest_rounds_towards_the_safe_side() -> None:
     labels = [
         LabelledMatch(0.146, True),
         LabelledMatch(0.148, False),
-        LabelledMatch(0.301, True),
     ]
-    assert suggest(labels, max_lost_rate=0.0) == (0.14, 0.31)
+    assert suggest(labels) == 0.14
 
 
 @pytest.mark.parametrize("bad", ["nan", "inf", "-inf"])

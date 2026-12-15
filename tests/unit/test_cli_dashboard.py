@@ -117,21 +117,18 @@ def _captured_app_kwargs(monkeypatch):
 def test_dashboard_enables_actions_on_local_host(db_path, monkeypatch):
     seen = _captured_app_kwargs(monkeypatch)
     CliRunner().invoke(app, ["dashboard"])
-    assert seen["write_engine"] is not None
     assert callable(seen["launcher"])
 
 
 def test_dashboard_read_only_flag_disables_actions(db_path, monkeypatch):
     seen = _captured_app_kwargs(monkeypatch)
     CliRunner().invoke(app, ["dashboard", "--read-only"])
-    assert seen["write_engine"] is None
     assert seen["launcher"] is None
 
 
 def test_dashboard_public_host_disables_actions(db_path, monkeypatch):
     seen = _captured_app_kwargs(monkeypatch)
     CliRunner().invoke(app, ["dashboard", "--host", "0.0.0.0"])
-    assert seen["write_engine"] is None
     assert seen["launcher"] is None
 
 

@@ -40,7 +40,6 @@ export interface Summary {
   problems: Record<string, number>;
   problems_by_status: Record<string, number>;
   progress: Progress;
-  review: { pending: number; next_expiry: string | null };
   lease: Lease | null;
   actions: boolean;
   running?: Running | null;
@@ -74,21 +73,6 @@ export interface Paper {
 export interface Page {
   total: number;
   rows: Paper[];
-}
-
-export interface ReviewItem {
-  finding_id: number;
-  preprint_title: string;
-  preprint_doi: string | null;
-  check_module: string;
-  category: string | null;
-  reference_text: string | null;
-  cited_doi: string | null;
-  matched_doi: string | null;
-  distance: number | null;
-  evidence: string | null;
-  created_at: string | null;
-  expires_at: string | null;
 }
 
 export class ApiError extends Error {
@@ -134,13 +118,8 @@ export const getPapers = (status: string, limit: number, offset = 0) =>
 export const getProblems = (stage: string, limit: number, offset = 0) =>
   get<Page>(`/api/problems?stage=${encodeURIComponent(stage)}&limit=${limit}&offset=${offset}`);
 
-export const getReview = async () => (await get<{ items: ReviewItem[] }>("/api/review")).items;
-
 export const retryPaper = (sourceId: string) =>
   post<{ stage: string }>(`/api/papers/${encodeURIComponent(sourceId)}/retry`);
 
 export const retryStage = (stage: string) =>
   post<{ count: number }>(`/api/problems/${encodeURIComponent(stage)}/retry`);
-
-export const decide = (findingId: number, verdict: "approve" | "reject", note: string) =>
-  post<{ status: string }>(`/api/review/${findingId}/${verdict}`, note ? { note } : {});

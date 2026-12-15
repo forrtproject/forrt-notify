@@ -5,7 +5,6 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from forrt_notify.gating.review_queue import ReviewQueue
 from forrt_notify.models.db import (
     Document,
     DocumentError,
@@ -26,13 +25,13 @@ from forrt_notify.redact import redact
 
 PATH_STATUSES: tuple[str, ...] = ("ingested", "parsed", "enriched", "checked", "gated", "notified")
 RUN_STAGES: tuple[str, ...] = ("ingest", "parse", "enrich", "check", "gate", "deliver")
-OFF_PATH_STATUSES: tuple[str, ...] = ("skipped", "unsupported", "delivering", "delivery_failed")
-
-
-@dataclass(frozen=True)
-class ReviewSummary:
-    pending: int
-    next_expiry: datetime | None
+OFF_PATH_STATUSES: tuple[str, ...] = (
+    "nothing_to_send",
+    "skipped",
+    "unsupported",
+    "delivering",
+    "delivery_failed",
+)
 
 
 @dataclass(frozen=True)
@@ -106,22 +105,6 @@ class PaperPage:
     rows: list[PaperRow]
 
 
-@dataclass(frozen=True)
-class ReviewCard:
-    finding_id: int
-    preprint_title: str
-    preprint_doi: str | None
-    check_module: str
-    category: str
-    reference_text: str | None
-    cited_doi: str | None
-    matched_doi: str | None
-    distance: float | None
-    evidence: str
-    created_at: datetime | None
-    expires_at: datetime | None
-
-
 def document_counts(session: Session) -> dict[str, int]:
     rows = session.execute(
         sa.select(Document.status, sa.func.count()).group_by(Document.status)
@@ -151,6 +134,7 @@ ENRICHED_OR_LATER: tuple[str, ...] = (
     "enriched",
     "checked",
     "gated",
+    "nothing_to_send",
     "delivering",
     "notified",
     "delivery_failed",
@@ -168,44 +152,13 @@ class Progress:
         return self.notified + self.nothing_to_send
 
 
-def _gated_waiting_ids(now: datetime) -> sa.Select[Any]:
-    owner = sa.func.coalesce(FindingRow.document_id, Reference.document_id)
-    # Mirrors send_decision: a gated paper waits while it has a passed or live pending finding.
-    return (
-        sa.select(owner.label("document_id"))
-        .select_from(FindingRow)
-        .outerjoin(Reference, FindingRow.reference_id == Reference.id)
-        .join(Document, Document.id == owner)
-        .where(
-            Document.status == "gated",
-            sa.or_(
-                FindingRow.gate_status.in_(("auto_pass", "approved")),
-                sa.and_(
-                    FindingRow.gate_status == "pending_review",
-                    sa.or_(FindingRow.expires_at.is_(None), FindingRow.expires_at > now),
-                ),
-            ),
-        )
-        .distinct()
-    )
-
-
-def progress_counts(session: Session, now: datetime) -> Progress:
+def progress_counts(session: Session) -> Progress:
     counts = document_counts(session)
-    waiting = sa.select(sa.func.count()).select_from(_gated_waiting_ids(now).subquery())
     return Progress(
-        enriched=sum(counts.get(status, 0) for status in ENRICHED_OR_LATER),
-        notified=counts.get("notified", 0),
-        nothing_to_send=counts.get("gated", 0) - (session.scalar(waiting) or 0),
+        enriched=sum(counts[status] for status in ENRICHED_OR_LATER),
+        notified=counts["notified"],
+        nothing_to_send=counts["nothing_to_send"],
     )
-
-
-def review_queue(session: Session) -> ReviewSummary:
-    stmt = sa.select(sa.func.count(), sa.func.min(FindingRow.expires_at)).where(
-        FindingRow.gate_status == "pending_review"
-    )
-    pending, next_expiry = session.execute(stmt).one()
-    return ReviewSummary(pending=pending, next_expiry=next_expiry)
 
 
 def active_lease(session: Session, now: datetime) -> LeaseInfo | None:
@@ -335,20 +288,11 @@ def papers_page(
     status: str,
     limit: int,
     offset: int,
-    now: datetime,
     max_file_mb: int = DEFAULT_MAX_FILE_MB,
 ) -> PaperPage:
-    waiting = Document.id.in_(_gated_waiting_ids(now))
-    where: sa.ColumnElement[bool]
-    if status == "ready":
-        where = sa.and_(Document.status == "gated", waiting)
-    elif status == "done":
-        where = sa.or_(Document.status == "notified", sa.and_(Document.status == "gated", ~waiting))
-    else:
-        where = Document.status == status
     return _paper_page(
         session,
-        where,
+        Document.status == status,
         (Document.id,),
         limit=limit,
         offset=offset,
@@ -375,40 +319,6 @@ def problems_page(
         offset=offset,
         max_file_mb=max_file_mb,
     )
-
-
-def review_cards(session: Session, now: datetime, *, limit: int = 100) -> list[ReviewCard]:
-    details = ReviewQueue(session).list_details(now=now, limit=limit)
-    ids = [d.item.finding_id for d in details]
-    gated_at = dict(
-        session.execute(
-            sa.select(FindingRow.id, FindingRow.gated_at).where(FindingRow.id.in_(ids))
-        ).all()
-    )
-    dois = dict(
-        session.execute(
-            sa.select(Document.id, Document.doi).where(
-                Document.id.in_([d.item.document_id for d in details])
-            )
-        ).all()
-    )
-    return [
-        ReviewCard(
-            finding_id=d.item.finding_id,
-            preprint_title=d.document_title,
-            preprint_doi=dois[d.item.document_id],
-            check_module=d.item.check_module,
-            category=d.item.category,
-            reference_text=d.raw_citation,
-            cited_doi=d.item.original_doi,
-            matched_doi=d.item.evidence_doi,
-            distance=d.item.match_distance,
-            evidence=d.summary,
-            created_at=gated_at[d.item.finding_id],
-            expires_at=d.item.expires_at,
-        )
-        for d in details
-    ]
 
 
 def last_runs(session: Session) -> list[LastRun]:

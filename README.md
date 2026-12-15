@@ -26,7 +26,7 @@ flowchart LR
             RET["Retractions & EoCs"]
             EXT["Future Checks\n(Metacheck, PreCheck, PubPeer)"]
         end
-        GATE["Automated Gating +\nOptional Review Queue"]
+        GATE["Automated Gating"]
         RENDER["Unified Renderer\n(Responsible Framing)"]
         DB[("SQLAlchemy / Alembic\nSQLite dev · Postgres prod")]
         METRICS["Anonymised Metrics Export"]
@@ -48,7 +48,7 @@ This repository intentionally contains only the **open, auditable scientific eng
 
 - Source ingestion adapters, document/reference parsing, and DOI enrichment
 - Pluggable check modules (`flora_replications`, `retractions`, and entry points for future checks)
-- Match validation, confidence gating, and optional review queue CLI
+- Match validation and confidence gating
 - Transparent notification templates and framing (so authors, editors, and platforms can audit exactly what is generated and why)
 - Anonymised operational metrics export (zero PII)
 - Safe local sinks (`DryRunSink`, `JsonFileSink`) and typed plugin protocols for external delivery
@@ -81,7 +81,7 @@ TEST_DATABASE_URL=postgresql+psycopg://notify:notify@localhost:5432/notify_test 
 forrt-notify calibrate sample.csv
 ```
 
-The CSV needs a `correct` column (yes/no) and a distance: `match_distance`, or `raw_reference_grobid` + `apa_reference`, or `raw_citation` + `formatted_citation`. It prints the current gating bands and suggested `auto_pass_max` / `review_max`; use `--label-column` for a different label column.
+The CSV needs a `correct` column (yes/no) and a distance: `match_distance`, or `raw_reference_grobid` + `apa_reference`, or `raw_citation` + `formatted_citation`. It shows how the current cutoff (`auto_pass_max`) sorts them and suggests a new one; use `--label-column` for a different label column.
 
 ## Key documents & links
 

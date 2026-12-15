@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { getPapers, getReview, getSummary } from "./api";
+import { getPapers, getSummary } from "./api";
 import { NowRunning } from "./components/NowRunning";
 import { Outcomes } from "./components/Outcomes";
 import { Overview } from "./components/Overview";
 import { PaperList } from "./components/PaperList";
 import { Pipeline } from "./components/Pipeline";
 import { Problems } from "./components/Problems";
-import { Review } from "./components/Review";
 import { Shell } from "./components/Shell";
 import { ToneIcon } from "./components/Tone";
 import { formatTime } from "./format";
@@ -18,13 +17,12 @@ const DEFAULT_ORDER = [...STAGES.flatMap((s) => (s.queue ? [s.queue] : [])), ...
 
 export function App() {
   const summary = usePoll(getSummary);
-  const review = usePoll(getReview);
   const [hashStatus, select] = useHashStatus();
-  const failed = summary.error ?? review.error;
+  const failed = summary.error;
   const lastGood = summary.clock.get();
   const data = summary.data;
   const actions = data?.actions ?? false;
-  const counts = countsOf(data?.documents ?? {}, data?.progress.nothing_to_send ?? 0);
+  const counts = countsOf(data?.documents ?? {});
 
   const hashValid = hashStatus && SELECTABLE.includes(hashStatus) ? hashStatus : null;
   const [pinned, setPinned] = useState<string | null>(null);
@@ -60,13 +58,11 @@ export function App() {
         )}
         {data && (
           <>
-            <Overview summary={data} counts={counts} reviewCount={review.data?.length ?? 0} />
+            <Overview summary={data} counts={counts} />
             <Pipeline summary={data} counts={counts} selected={selected} onSelect={select} />
             <NowRunning running={data.running} />
             <Outcomes
               counts={counts}
-              notified={data.progress.notified}
-              nothingToSend={data.progress.nothing_to_send}
               problemsByStatus={data.problems_by_status}
               selected={selected}
               onSelect={select}
@@ -78,7 +74,6 @@ export function App() {
               <PaperList key={selected} load={loadPapers} actions={actions} empty="No papers here" />
             </section>
             <Problems problems={data.problems} actions={actions} />
-            <Review items={review.data} actions={actions} />
           </>
         )}
       </div>
