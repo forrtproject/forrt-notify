@@ -12,7 +12,7 @@ from forrt_notify.config import IngestSettings, OsfSettings
 from forrt_notify.doi import normalize_doi
 from forrt_notify.http import TransientHTTPError, get_json
 from forrt_notify.logging import get_logger
-from forrt_notify.models.schemas import SourceDocument, WorkType
+from forrt_notify.models.schemas import RetiredStatus, SourceDocument, WorkType
 from forrt_notify.sources.osf_versions import base_id, parse_version, related_dois
 
 _OSF_ID_RE = re.compile(r"^[a-z0-9]+(?:_v\d+)?$")
@@ -28,6 +28,14 @@ def _parse_datetime(value: Any) -> datetime | None:
     except ValueError:
         return None
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+def _retired_as(attrs: dict[str, Any]) -> RetiredStatus | None:
+    if attrs.get("date_withdrawn"):
+        return RetiredStatus.WITHDRAWN
+    if attrs.get("is_latest_version") is False:
+        return RetiredStatus.OLD_VERSION
+    return None
 
 
 class OsfPreprintsAdapter:
@@ -161,7 +169,10 @@ class OsfPreprintsAdapter:
         if modified_at is None:
             self._log.warning("osf_record_skipped_bad_date_modified", source_id=osf_id)
             return None
-        file_url, file_mime = self._primary_file(record, strict=strict)
+        retired_as = _retired_as(attrs)
+        file_url = file_mime = None
+        if strict or retired_as is None:
+            file_url, file_mime = self._primary_file(record, strict=strict)
         return SourceDocument(
             source=self.name,
             source_id=osf_id,
@@ -176,6 +187,7 @@ class OsfPreprintsAdapter:
             file_url=file_url,
             file_mime=file_mime,
             published_at=published_at,
+            retired_as=retired_as,
             metadata={
                 **{k: attrs.get(k) for k in _METADATA_KEYS},
                 "sync_cursor": modified_at.astimezone(UTC).isoformat(),

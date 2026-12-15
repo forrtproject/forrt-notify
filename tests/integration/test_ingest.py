@@ -19,7 +19,7 @@ from forrt_notify.models.db import (
     RunActivity,
 )
 from forrt_notify.models.repositories import DocumentRepo, PipelineRunRepo, SyncStateRepo
-from forrt_notify.models.schemas import SourceDocument, WorkType
+from forrt_notify.models.schemas import RetiredStatus, SourceDocument, WorkType
 from forrt_notify.sources.ingest import run_ingest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -339,3 +339,37 @@ def test_ingest_reports_fetching_then_each_saved_document(session_factory, repor
     assert all(k["document_id"] for k in saving)
     with session_factory() as s:
         assert s.scalar(select(func.count()).select_from(RunActivity)) == 0
+
+
+def retired(doc: SourceDocument, status: RetiredStatus) -> SourceDocument:
+    return doc.model_copy(update={"retired_as": status})
+
+
+def statuses(sf):
+    with sf() as s:
+        return dict(s.execute(select(Document.source_id, Document.status)).all())
+
+
+def test_withdrawn_and_old_records_are_not_stored_but_move_the_cursor(session_factory):
+    docs = [
+        make_doc(1),
+        retired(make_doc(2), RetiredStatus.WITHDRAWN),
+        retired(make_doc(3), RetiredStatus.OLD_VERSION),
+    ]
+    result = ingest(FakeAdapter(docs), session_factory)
+    assert (result.fetched, result.created, result.updated, result.filtered) == (3, 1, 0, 2)
+    assert statuses(session_factory) == {"d1_v1": "ingested"}
+    assert stored_cursor(session_factory) == {"cursor": make_doc(3).published_at.isoformat()}
+
+
+def test_stored_paper_that_is_withdrawn_leaves_the_queue(session_factory):
+    ingest(FakeAdapter([make_doc(1)]), session_factory)
+    ingest(FakeAdapter([retired(make_doc(1), RetiredStatus.WITHDRAWN)]), session_factory)
+    assert statuses(session_factory) == {"d1_v1": "withdrawn"}
+
+
+def test_new_version_retires_the_stored_older_one(session_factory):
+    ingest(FakeAdapter([make_doc(1)]), session_factory)
+    newer = make_doc(1).model_copy(update={"source_id": "d1_v2", "version": 2})
+    ingest(FakeAdapter([newer]), session_factory)
+    assert statuses(session_factory) == {"d1_v1": "old_version", "d1_v2": "ingested"}

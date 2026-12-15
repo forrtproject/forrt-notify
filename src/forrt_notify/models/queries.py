@@ -29,6 +29,8 @@ OFF_PATH_STATUSES: tuple[str, ...] = (
     "nothing_to_send",
     "skipped",
     "unsupported",
+    "withdrawn",
+    "old_version",
     "delivering",
     "delivery_failed",
 )
@@ -232,9 +234,7 @@ def _paper_select() -> sa.Select[Any]:
 
 def _paper_error(err: DocumentError, max_file_mb: int) -> PaperError:
     message = None if err.message is None else redact(err.message)
-    explanation = explain(
-        err.stage, err.reason, message, attempts=err.attempts, max_file_mb=max_file_mb
-    )
+    explanation = explain(err.stage, err.reason, message, max_file_mb=max_file_mb)
     return PaperError(
         stage=err.stage,
         reason=err.reason,

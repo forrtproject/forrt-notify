@@ -3,7 +3,7 @@ import type { Summary } from "../api";
 import type { Counts } from "../statuses";
 import { ToneIcon } from "./Tone";
 
-const NEVER_ENRICHED = ["skipped", "unsupported"];
+const NEVER_ENRICHED = ["skipped", "unsupported", "withdrawn", "old_version"];
 
 interface StatProps {
   label: string;

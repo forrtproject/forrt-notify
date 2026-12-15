@@ -11,6 +11,7 @@ from forrt_notify.logging import get_logger, log_failure
 from forrt_notify.models.repositories import DocumentRepo, PipelineRunRepo, SyncStateRepo
 from forrt_notify.models.schemas import SourceDocument
 from forrt_notify.pipeline.activity import ActivityReporter
+from forrt_notify.pipeline.retire import retire, retire_older_versions
 from forrt_notify.sources.base import SourceAdapter
 
 STAGE = "ingest"
@@ -21,6 +22,7 @@ class IngestResult:
     fetched: int
     created: int
     updated: int
+    filtered: int
     errors: int
     cursor: datetime | None
     stopped_early: bool
@@ -86,7 +88,7 @@ def _run_ingest(
                 run_pk, items_processed=items, errors_count=errors, meta=meta
             )
 
-    fetched = created = updated = errors = 0
+    fetched = created = updated = filtered = errors = 0
     stopped_early = False
     in_flight = False
     last_cursor: datetime | None = None
@@ -105,7 +107,11 @@ def _run_ingest(
                 break
             try:
                 with session_factory.begin() as session:
-                    document_id, was_created = DocumentRepo(session).upsert(doc)
+                    if doc.retired_as is not None:
+                        retire(session, doc, doc.retired_as)
+                    else:
+                        document_id, was_created = DocumentRepo(session).upsert(doc)
+                        retire_older_versions(session, doc)
                     # Cursor freezes after a failure so the next run re-fetches the failed doc.
                     if not failed:
                         SyncStateRepo(session).set(
@@ -116,6 +122,11 @@ def _run_ingest(
                 errors += 1
                 log_failure(log, "upsert_failed", exc)
                 continue
+            if not failed:
+                last_cursor = _doc_cursor(doc)
+            if doc.retired_as is not None:
+                filtered += 1
+                continue
             reporter.report(
                 "saving",
                 document_id=document_id,
@@ -125,8 +136,6 @@ def _run_ingest(
             )
             created += was_created
             updated += not was_created
-            if not failed:
-                last_cursor = _doc_cursor(doc)
     except BaseException as exc:
         errors += 1
         in_flight = True
@@ -137,6 +146,7 @@ def _run_ingest(
             fetched=fetched,
             created=created,
             updated=updated,
+            filtered=filtered,
             errors=errors,
             cursor=last_cursor,
             stopped_early=stopped_early,

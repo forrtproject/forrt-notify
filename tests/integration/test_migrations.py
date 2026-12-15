@@ -338,3 +338,59 @@ def test_lookup_cache_migration_both_ways(db_url: str):
         )
     command.downgrade(_cfg(), "0008")
     assert "doi_lookup_cache" not in sa.inspect(engine).get_table_names()
+
+
+def test_0011_retires_stored_withdrawn_and_old_papers(db_url: str):
+    command.upgrade(_cfg(), "0010")
+    engine = sa.create_engine(db_url)
+    latest = '{"is_latest_version": true, "date_withdrawn": null}'
+    old = '{"is_latest_version": false, "date_withdrawn": null}'
+    withdrawn = '{"is_latest_version": true, "date_withdrawn": "2026-12-01T00:00:00"}'
+    # id -> (family, version, status, metadata, status after)
+    papers = {
+        1: ("a", 1, "parsed", old, "old_version"),
+        2: ("b", 1, "skipped", withdrawn, "withdrawn"),
+        3: ("c", 1, "parsed", latest, "old_version"),
+        4: ("c", 2, "parsed", latest, "parsed"),
+        5: ("d", 1, "notified", old, "notified"),
+        6: ("e", 1, "nothing_to_send", old, "nothing_to_send"),
+        7: ("f", 1, "parsed", latest, "parsed"),
+        8: ("f", 2, "parsed", withdrawn, "withdrawn"),
+        9: ("g", None, "parsed", "{}", "parsed"),
+    }
+    with engine.begin() as conn:
+        for n, (family, version, status, metadata, _) in papers.items():
+            conn.execute(
+                sa.text(
+                    "INSERT INTO documents (id, source, source_id, work_family_id, version, "
+                    "work_type, title, landing_url, metadata_json, status, published_at, "
+                    "ingested_at) VALUES (:n, 's', :sid, :family, :version, 'preprint', 't', 'u', "
+                    ":metadata, :status, '2026-10-01 00:00:00', '2026-10-01 00:00:00')"
+                ),
+                {
+                    "n": n,
+                    "sid": f"d{n}",
+                    "family": family,
+                    "version": version,
+                    "metadata": metadata,
+                    "status": status,
+                },
+            )
+            conn.execute(
+                sa.text(
+                    "INSERT INTO document_errors (document_id, stage, reason, attempts, last_at) "
+                    "VALUES (:n, 'parse', 'x', 1, '2026-10-01 00:00:00')"
+                ),
+                {"n": n},
+            )
+    command.upgrade(_cfg(), "0011")
+    with engine.connect() as conn:
+        after = dict(conn.execute(sa.text("SELECT id, status FROM documents")).all())
+        with_errors = set(conn.scalars(sa.text("SELECT document_id FROM document_errors")))
+    assert after == {n: paper[4] for n, paper in papers.items()}
+    assert with_errors == {4, 5, 6, 7, 9}
+    command.downgrade(_cfg(), "0010")
+    with engine.connect() as conn:
+        left = set(conn.scalars(sa.text("SELECT status FROM documents")))
+    engine.dispose()
+    assert left == {"ingested", "parsed", "notified", "nothing_to_send"}
