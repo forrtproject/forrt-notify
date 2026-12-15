@@ -95,7 +95,6 @@ class DeliverySettings(BaseModel):
     sink: str = "dry_run"
     outbox_dir: str = "data/outbox"
     recipient_policy: str = "none"
-    max_attempts: int = 3
     live_sending_enabled: bool = False
 
 

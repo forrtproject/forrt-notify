@@ -51,7 +51,7 @@ export interface PaperError {
   reason: string;
   attempts: number;
   last_at: string;
-  kind: "failed" | "skipped" | "parked";
+  kind: "failed" | "skipped";
   message?: string | null;
   title?: string;
   hint?: string | null;

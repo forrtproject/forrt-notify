@@ -28,8 +28,6 @@ PARSE_SKIP_REASONS = frozenset(
 def problem_kind(stage: str, reason: str) -> str:
     if stage == "parse" and reason in PARSE_SKIP_REASONS:
         return "skipped"
-    if stage == "deliver" and reason == "parked":
-        return "parked"
     return "failed"
 
 
@@ -71,7 +69,6 @@ def explain(
     reason: str,
     message: str | None,
     *,
-    attempts: int | None = None,
     max_file_mb: int = DEFAULT_MAX_FILE_MB,
 ) -> Explanation:
     fixed = {
@@ -92,9 +89,6 @@ def explain(
     }
     if reason in fixed:
         return fixed[reason]
-    if reason == "parked":
-        tries = "several" if attempts is None else str(attempts)
-        return Explanation(f"Delivery failed {tries} times, so it was parked.")
     if reason in _TIMEOUTS:
         return Explanation("The server took too long to answer.", RETRY_LATER)
     if reason == "ConnectError":

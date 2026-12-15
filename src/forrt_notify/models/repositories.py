@@ -484,19 +484,6 @@ class NotificationRepo:
     def family_sent(self, work_family_id: str) -> bool:
         return self._session.get(SentFamily, work_family_id) is not None
 
-    def failed_count(self, document_id: int) -> int:
-        return (
-            self._session.scalar(
-                select(func.count())
-                .select_from(Notification)
-                .where(
-                    Notification.document_id == document_id,
-                    Notification.status == DeliveryStatus.FAILED.value,
-                )
-            )
-            or 0
-        )
-
     def record(
         self,
         document_id: int,

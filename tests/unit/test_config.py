@@ -148,7 +148,6 @@ def test_delivery_and_notification_defaults(tmp_path):
     assert s.delivery.sink == "dry_run"
     assert s.delivery.outbox_dir == "data/outbox"
     assert s.delivery.recipient_policy == "none"
-    assert s.delivery.max_attempts == 3
     assert s.delivery.live_sending_enabled is False
     assert s.notification.greeting == "Dear Author,"
     assert s.notification.feedback_base_url == ""

@@ -367,18 +367,6 @@ def test_a_skip_reason_is_kind_skipped(seeded: str) -> None:
     assert body["rows"][0]["error"]["kind"] == "skipped"
 
 
-def test_a_parked_delivery_is_kind_parked(db_path: str) -> None:
-    with Session(make_engine(db_path)) as s:
-        s.add(_doc(1, "delivery_failed"))
-        s.flush()
-        s.add(
-            DocumentError(document_id=1, stage="deliver", reason="parked", attempts=3, last_at=NOW)
-        )
-        s.commit()
-    body = _client(db_path).get("/api/problems").json()
-    assert body["rows"][0]["error"]["kind"] == "parked"
-
-
 def test_second_retry_while_the_first_still_runs_is_409(seeded: str) -> None:
     launched: list[list[str]] = []
     client = _client(seeded, launcher=launched, proc=FakeProc(None))

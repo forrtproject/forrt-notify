@@ -9,7 +9,6 @@ export function problemText({ error }: Paper, now: Date = new Date()): string {
   const tries = `${error.attempts} ${error.attempts === 1 ? "try" : "tries"}`;
   const ago = formatRelative(error.last_at, now);
   if (error.kind === "skipped") return `Skipped: ${error.reason} · ${ago}`;
-  if (error.kind === "parked") return `Delivery parked after ${tries} · ${ago}`;
   return `${stageLabel(error.stage)} failed: ${error.reason} · ${tries} · ${ago}`;
 }
 

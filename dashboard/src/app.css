@@ -125,7 +125,7 @@ main { flex: 1 0 auto; outline: none; }
 .data-table tbody th { font-weight: 500; }
 .data-table .title-cell { min-width: 240px; max-width: 480px; }
 .data-table .problem-cell { color: var(--color-error); min-width: 200px; }
-.data-table .problem-cell.is-skipped, .data-table .problem-cell.is-parked { color: var(--color-callout-accent); }
+.data-table .problem-cell.is-skipped { color: var(--color-callout-accent); }
 .data-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .list-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-3); font-size: var(--text-sm); }
 

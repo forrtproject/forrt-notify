@@ -269,9 +269,9 @@ test("problems blocks show the failure line and Retry all", async () => {
   expect((post.init!.headers as Record<string, string>)["X-Forrt-Notify"]).toBe("1");
 });
 
-test("delivery problems explain the retry policy instead of a button", async () => {
+test("delivery problems say they are not retried", async () => {
   await renderApp({ summary: summary({ problems: { deliver: 1 } }) });
-  expect(screen.getByText("Delivery retries follow the retry policy")).toBeInTheDocument();
+  expect(screen.getByText("Not retried, so no one is emailed twice")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /Retry all/ })).toBeNull();
 });
 
@@ -365,10 +365,9 @@ test("the skip link keeps the selected status", async () => {
   expect(queue("Check", 3)).toHaveAttribute("aria-pressed", "true");
 });
 
-test("problemText words skips, parks and failures differently", () => {
-  const at = (kind: "failed" | "skipped" | "parked", stage: string, reason: string, attempts = 3) =>
+test("problemText words skips and failures differently", () => {
+  const at = (kind: "failed" | "skipped", stage: string, reason: string, attempts = 3) =>
     problemText({ error: { stage, reason, attempts, last_at: new Date().toISOString(), kind } } as Paper);
   expect(at("skipped", "parse", "no_file", 1)).toMatch(/^Skipped: no_file · /);
-  expect(at("parked", "deliver", "parked")).toMatch(/^Delivery parked after 3 tries · /);
   expect(at("failed", "enrich", "ReadTimeout")).toMatch(/^Enrich failed: ReadTimeout · 3 tries · /);
 });

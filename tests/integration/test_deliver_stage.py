@@ -100,7 +100,6 @@ def seed(sf, i, gate_statuses=("auto_pass",), version=1, citations=None, gated_a
 
 def deliver(sf, sink, **kw):
     kw.setdefault("limit", 100)
-    kw.setdefault("max_attempts", 3)
     kw.setdefault("max_seconds", None)
     kw.setdefault("now", lambda: NOW)
     return run_deliver(
@@ -174,7 +173,7 @@ def test_rejected_finding_not_rendered(sf):
     assert len(payload.findings) == 1
 
 
-def test_sink_failure_keeps_gated_and_continues(sf):
+def test_sink_failure_is_final_and_the_run_continues(sf):
     first = seed(sf, 1)
     second = seed(sf, 2)
 
@@ -187,18 +186,18 @@ def test_sink_failure_keeps_gated_and_continues(sf):
     assert result.errors == 1
     assert result.delivered == 1
     assert result.statuses == {"failed": 1, "sent": 1}
-    assert status(sf, first) == "gated"
+    assert status(sf, first) == "delivery_failed"
     assert status(sf, second) == "notified"
     assert (first, "failed") in notifications(sf)
 
 
-def test_sink_returning_failed_keeps_gated(sf):
+def test_failed_delivery_is_never_tried_again(sf):
     doc_id = seed(sf, 1)
-    result = deliver(
-        sf, RecordingSink(lambda p: DeliveryResult(status=DeliveryStatus.FAILED, detail="x"))
-    )
-    assert result.errors == 1
-    assert status(sf, doc_id) == "gated"
+    sink = RecordingSink(lambda p: DeliveryResult(status=DeliveryStatus.FAILED, detail="x"))
+    assert deliver(sf, sink).errors == 1
+    assert deliver(sf, sink).errors == 0
+    assert len(sink.payloads) == 1
+    assert status(sf, doc_id) == "delivery_failed"
     assert notifications(sf) == [(doc_id, "failed")]
 
 
@@ -290,39 +289,6 @@ def test_commit_failure_after_send_stays_delivering(sf, monkeypatch):
     assert len(sink.payloads) == 1
 
 
-def test_document_parked_after_max_attempts(sf):
-    doc_id = seed(sf, 1)
-    failing = RecordingSink(lambda p: DeliveryResult(status=DeliveryStatus.FAILED))
-    for _ in range(3):
-        deliver(sf, failing)
-    assert status(sf, doc_id) == "gated"
-    with structlog.testing.capture_logs() as logs:
-        result = deliver(sf, failing)
-    assert len(failing.payloads) == 3
-    assert status(sf, doc_id) == "delivery_failed"
-    assert result.statuses == {"parked": 1}
-    assert result.errors == 0
-    assert any(e["event"] == "delivery_parked" and e["attempts"] == 3 for e in logs)
-
-
-def test_parked_document_does_not_starve_the_next(sf):
-    first = seed(sf, 1)
-    second = seed(sf, 2)
-    with sf.begin() as s:
-        repo = NotificationRepo(s)
-        for _ in range(3):
-            repo.record(
-                first,
-                [],
-                DeliveryResult(status=DeliveryStatus.FAILED),
-                recipient_policy="none",
-                now=NOW,
-            )
-    deliver(sf, RecordingSink(), limit=2)
-    assert status(sf, first) == "delivery_failed"
-    assert status(sf, second) == "notified"
-
-
 def test_two_versions_of_one_family_send_once(sf):
     v1 = seed(sf, 1, version=1)
     v2 = seed(sf, 1, version=2)
@@ -348,15 +314,10 @@ def problem(sf, doc_id):
     return None if err is None else (err.stage, err.reason, err.attempts)
 
 
-def test_failed_outcome_records_problem_and_success_clears_it(sf):
+def test_failed_outcome_records_problem(sf):
     doc_id = seed(sf, 1)
     deliver(sf, RecordingSink(lambda p: DeliveryResult(status=DeliveryStatus.FAILED)))
     assert problem(sf, doc_id) == ("deliver", "delivery_failed", 1)
-    deliver(sf, RecordingSink(lambda p: DeliveryResult(status=DeliveryStatus.FAILED)))
-    assert problem(sf, doc_id) == ("deliver", "delivery_failed", 2)
-    deliver(sf, RecordingSink())
-    assert problem(sf, doc_id) is None
-    assert status(sf, doc_id) == "notified"
 
 
 def test_sink_exception_records_exception_type(sf):
@@ -369,16 +330,7 @@ def test_sink_exception_records_exception_type(sf):
     assert problem(sf, doc_id) == ("deliver", "ValueError", 1)
 
 
-def test_parking_records_problem(sf):
-    doc_id = seed(sf, 1)
-    failing = RecordingSink(lambda p: DeliveryResult(status=DeliveryStatus.FAILED))
-    for _ in range(4):
-        deliver(sf, failing)
-    assert status(sf, doc_id) == "delivery_failed"
-    assert problem(sf, doc_id) == ("deliver", "parked", 4)
-
-
-def test_delivery_aborted_records_no_problem(sf):
+def test_aborted_paper_is_delivered_on_the_next_run(sf):
     doc_id = seed(sf, 1)
 
     def behaviour(payload):
@@ -386,6 +338,8 @@ def test_delivery_aborted_records_no_problem(sf):
 
     deliver(sf, RecordingSink(behaviour))
     assert problem(sf, doc_id) is None
+    deliver(sf, RecordingSink())
+    assert status(sf, doc_id) == "notified"
 
 
 def test_suppressed_delivery_clears_problem(sf):
@@ -414,6 +368,7 @@ def test_deliver_reports_each_document_and_clears_row_on_finish(sf, reports):
 
 def test_deliver_stores_no_exception_text(sf):
     seed(sf, 1)
+    seed(sf, 2)
     secret = "https://x.example/send?to=jane%40uni.edu&secret=abc"
 
     def fail(payload):
@@ -422,7 +377,7 @@ def test_deliver_stores_no_exception_text(sf):
     def abort(payload):
         raise DeliveryAborted(secret)
 
-    deliver(sf, RecordingSink(fail))
+    deliver(sf, RecordingSink(fail), limit=1)
     deliver(sf, RecordingSink(abort))
     with sf() as session:
         errors = session.execute(select(DocumentError.message, DocumentError.reason)).all()

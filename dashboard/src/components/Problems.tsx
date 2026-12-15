@@ -18,7 +18,7 @@ function StageProblems({ stage, count, actions }: { stage: string; count: number
           {stageLabel(stage)} <span className="count">{count}</span>
         </h3>
         {stage === "deliver" ? (
-          <span className="muted">Delivery retries follow the retry policy</span>
+          <span className="muted">Not retried, so no one is emailed twice</span>
         ) : (
           actions && (
             <ActionButton

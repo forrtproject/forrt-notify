@@ -373,7 +373,6 @@ def _deliver_runner(
         sink=load_sink(settings.delivery.sink, settings),
         notification=settings.notification,
         recipient_policy=settings.delivery.recipient_policy,
-        max_attempts=settings.delivery.max_attempts,
         limit=limit,
         max_seconds=max_seconds,
         run_id=run_id,

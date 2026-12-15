@@ -128,18 +128,3 @@ def test_get_many_order_and_unknown(session):
     assert got[0] == repo.list_for_document(doc_id)[0]
     with pytest.raises(LookupError):
         repo.get_many([ids[0], 9999])
-
-
-def test_failed_count_counts_only_failed_rows_of_that_document(session):
-    doc_id = add_doc(session)
-    other = add_doc(session, "d2_v1", "d2")
-    repo = NotificationRepo(session)
-    for status, target in [
-        (DeliveryStatus.FAILED, doc_id),
-        (DeliveryStatus.FAILED, doc_id),
-        (DeliveryStatus.DRY_RUN, doc_id),
-        (DeliveryStatus.FAILED, other),
-    ]:
-        repo.record(target, [], result(status), recipient_policy="none", now=NOW)
-    assert repo.failed_count(doc_id) == 2
-    assert NotificationRepo(session).failed_count(999) == 0

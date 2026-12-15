@@ -9,7 +9,7 @@ ENTRY_POINT_GROUP = "forrt_notify.delivery"
 
 
 class DeliveryAborted(Exception):
-    """Raised by a sink to stop the whole deliver run (fail closed)."""
+    """Raised by a sink, before sending, to stop the run; the paper stays queued."""
 
 
 class LiveSendingDisabled(Exception):
