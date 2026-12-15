@@ -25,7 +25,7 @@ from forrt_notify.models.schemas import (
 )
 
 SUMMARY = (
-    "FLoRA lists a replication attempt of a study cited in this work "
+    "FLoRA lists a replication or reproduction attempt of a study cited in this work "
     "that is not in its reference list."
 )
 

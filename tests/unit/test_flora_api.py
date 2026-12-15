@@ -108,16 +108,19 @@ def test_kidd_fixture_maps_to_pairs(client):
 
 
 @respx.mock
-def test_reproductions_are_mapped_and_missing_outcome_skipped(client):
+def test_reproductions_and_missing_outcomes_are_kept(client):
     result = kidd_result(
         replications=[item("10.1000/a", outcome=None), item("10.1000/b")],
-        reproductions=[item("10.1000/c", type="reproduction", outcome="success")],
+        reproductions=[
+            item("10.1000/c", type="reproduction", outcome="computational issues, not checked")
+        ],
     )
     respx.get(LOOKUP).mock(return_value=httpx.Response(200, json=body(result)))
     pairs = source(client).lookup([KIDD])[KIDD]
     assert [(p.doi_r, p.type, p.outcome) for p in pairs] == [
+        ("10.1000/a", "replication", None),
         ("10.1000/b", "replication", "failed"),
-        ("10.1000/c", "reproduction", "successful"),
+        ("10.1000/c", "reproduction", "computational issues, not checked"),
     ]
 
 

@@ -33,17 +33,24 @@ def test_dedupes_rows(tmp_path):
     assert [p.doi_r for p in pairs] == ["10.2000/rep", None]
 
 
-def test_drops_non_protocol_outcomes(tmp_path):
+def test_every_outcome_is_kept(tmp_path):
     path = write_csv(
         tmp_path,
-        '"10.1000/abc","10.2000/r1","O1","R1","descriptive only","replication"\n'
-        '"10.1000/abc","10.2000/r2","O1","R2","success","replication"\n',
+        '"10.1000/abc","10.2000/r1","O1","R1","cannot_be_determined","replication"\n'
+        '"10.1000/abc","10.2000/r2","O1","R2","success","replication"\n'
+        '"10.1000/abc","10.2000/r3","O1","R3","NA","replication"\n'
+        '"10.1000/abc","10.2000/r4","O1","R4","technical failure, not checked","reproduction"\n',
     )
     pairs = load_flora_csv(path, replications_only=False)["10.1000/abc"]
-    assert [(p.doi_r, p.outcome) for p in pairs] == [("10.2000/r2", "successful")]
+    assert [(p.doi_r, p.outcome) for p in pairs] == [
+        ("10.2000/r1", "cannot be determined"),
+        ("10.2000/r2", "successful"),
+        ("10.2000/r3", None),
+        ("10.2000/r4", "technical failure, not checked"),
+    ]
 
 
-def test_reproduction_kept_without_filter_when_outcome_is_protocol(tmp_path):
+def test_reproduction_kept_without_filter(tmp_path):
     path = write_csv(tmp_path, '"10.1000/abc","10.2000/x","O","R","successful","reproduction"\n')
     assert load_flora_csv(path, replications_only=False)["10.1000/abc"][0].doi_r == "10.2000/x"
 
@@ -83,10 +90,13 @@ def test_fixture_kidd_has_five_replications():
     assert all(p.doi_r for p in pairs)
 
 
-def test_fixture_replications_only_matches_unfiltered():
-    assert load_flora_csv(FIXTURE, replications_only=True) == load_flora_csv(
-        FIXTURE, replications_only=False
-    )
+def test_fixture_replications_only_drops_just_the_reproductions():
+    def kinds(*, replications_only: bool) -> set[str | None]:
+        pairs = load_flora_csv(FIXTURE, replications_only=replications_only)
+        return {pair.type for group in pairs.values() for pair in group}
+
+    assert kinds(replications_only=True) == {"replication"}
+    assert kinds(replications_only=False) == {"replication", "reproduction"}
 
 
 def test_fixture_sici_doi_normalises_with_percent_escapes():

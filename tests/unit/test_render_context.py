@@ -178,3 +178,50 @@ def test_feedback_urls_empty_when_base_empty():
     assert ctx.feedback_already_aware_url == ""
     assert ctx.feedback_report_error_url == ""
     assert ctx.unsubscribe_url == ""
+
+
+@pytest.mark.parametrize(
+    ("types", "kinds", "subject"),
+    [
+        (["replication"], "replication", "A replication attempt related to"),
+        ([None, "replication"], "replication", "Replication attempts related to"),
+        (["reproduction"], "reproduction", "A reproduction attempt related to"),
+        (
+            ["reproduction", "replication"],
+            "replication and reproduction",
+            "Replication and reproduction attempts related to",
+        ),
+    ],
+)
+def test_wording_names_the_kinds_of_evidence(types, kinds, subject):
+    findings = [flora(rep=f"10.2/r{n}", type=kind) for n, kind in enumerate(types)]
+    ctx = build_context(make_doc(), findings, NotificationSettings())
+    assert ctx.evidence_kinds == kinds
+    assert ctx.subject.startswith(subject)
+
+
+@pytest.mark.parametrize(
+    ("kind", "outcome", "shown"),
+    [
+        (
+            "replication",
+            "statistically successful but flawed",
+            "statistically successful but flawed",
+        ),
+        (
+            "reproduction",
+            "computationally reproducible, not checked",
+            "computationally reproducible, robustness not checked",
+        ),
+        ("reproduction", "not checked, robust", "computation not checked, robust"),
+        (
+            "reproduction",
+            "computational issues, robustness challenges",
+            "computational issues, robustness challenges",
+        ),
+        ("replication", None, None),
+    ],
+)
+def test_outcome_says_what_was_not_checked(kind, outcome, shown):
+    ctx = build_context(make_doc(), [flora(type=kind, outcome=outcome)], NotificationSettings())
+    assert ctx.originals[0].replications[0].outcome == shown

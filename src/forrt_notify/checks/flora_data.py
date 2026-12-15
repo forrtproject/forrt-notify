@@ -11,10 +11,7 @@ from forrt_notify.doi import normalize_doi
 
 _OUTCOME_ALIASES = {
     "success": "successful",
-    "successful": "successful",
     "failure": "failed",
-    "failed": "failed",
-    "mixed": "mixed",
 }
 _NA = {"", "na"}
 
@@ -26,7 +23,7 @@ class FloraPair:
     apa_ref_o: str | None
     apa_ref_r: str | None
     title_r: str | None
-    outcome: str
+    outcome: str | None
     oa_url_r: str | None
     type: str | None = None
 
@@ -46,8 +43,8 @@ def valid_url(value: str | None) -> str | None:
 
 
 def map_outcome(value: str | None) -> str | None:
-    text = _clean(value)
-    return _OUTCOME_ALIASES.get(text.lower()) if text else None
+    text = (_clean(value) or "").lower().replace("_", " ")
+    return _OUTCOME_ALIASES.get(text, text) or None
 
 
 def load_flora_csv(path: Path, *, replications_only: bool) -> dict[str, list[FloraPair]]:
@@ -71,7 +68,7 @@ def load_flora_csv(path: Path, *, replications_only: bool) -> dict[str, list[Flo
                 or value(row, "outcome_r")
                 or value(row, "replication_outcome")
             )
-            if doi_o is None or outcome is None:
+            if doi_o is None:
                 continue
             pair = FloraPair(
                 doi_o=doi_o,
