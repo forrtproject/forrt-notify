@@ -9,9 +9,13 @@ def test_ci_migrates_postgres_both_ways() -> None:
     for expected in (
         "image: postgres:16",
         "DATABASE_URL: postgresql+psycopg://",
-        "uv sync --extra postgres",
+        "uv sync --all-extras",
         "alembic upgrade head",
         "alembic downgrade base",
         "alembic check",
+        "POSTGRES_DB: notify_test",
+        "DATABASE_URL: postgresql+psycopg://notify:notify@localhost:5432/notify_test",
+        "uv run pytest -q",
+        "TEST_DATABASE_URL: postgresql+psycopg://notify:notify@localhost:5432/notify_test",
     ):
         assert expected in job

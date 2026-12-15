@@ -1,19 +1,14 @@
 from datetime import UTC, datetime, timedelta
 
-import pytest
-from sqlalchemy import create_engine, func, select
-from sqlalchemy.pool import StaticPool
+from sqlalchemy import func, select
 
 from forrt_notify.config import GatingSettings
-from forrt_notify.gating.review_queue import ReviewQueue
+from forrt_notify.gating import find_ready
 from forrt_notify.models.db import (
-    Base,
     Document,
     FindingRow,
     PipelineRun,
-    Reference,
     RunActivity,
-    make_session_factory,
 )
 from forrt_notify.models.repositories import DocumentRepo, ErrorRepo, FindingRepo, ReferenceRepo
 from forrt_notify.models.schemas import (
@@ -43,14 +38,7 @@ def make_doc(i: int) -> SourceDocument:
     )
 
 
-@pytest.fixture
-def session_factory():
-    engine = create_engine("sqlite://", poolclass=StaticPool)
-    Base.metadata.create_all(engine)
-    return make_session_factory(engine)
-
-
-def seed(sf, i: int, refs: list[tuple[str, float]]) -> int:
+def seed(sf, i: int, refs: list[tuple[str, float | None]]) -> int:
     with sf.begin() as s:
         doc_id, _ = DocumentRepo(s).upsert(make_doc(i))
         ReferenceRepo(s).replace(
@@ -106,44 +94,33 @@ def gate_statuses(sf) -> list[str]:
 def test_gate_stage_assigns_bands_and_marks_gated(session_factory):
     doc_id = seed(session_factory, 1, BANDS)
     result = run(session_factory)
-    assert result.outcomes == {"auto_pass": 2, "pending_review": 1, "rejected": 1}
+    assert result.outcomes == {"auto_pass": 2, "rejected": 2}
     assert (result.gated, result.errors, result.stopped_early) == (1, 0, False)
     assert status(session_factory, doc_id) == "gated"
     assert gate_statuses(session_factory) == [
         "auto_pass",
-        "pending_review",
+        "rejected",
         "rejected",
         "auto_pass",
     ]
 
 
-def test_document_without_findings_becomes_gated(session_factory):
-    doc_id = seed(session_factory, 1, [])
+def test_paper_with_nothing_to_send_gets_its_own_end_state(session_factory):
+    no_findings = seed(session_factory, 1, [])
+    all_rejected = seed(session_factory, 2, [("grobid", 0.5), ("openalex", None)])
     result = run(session_factory)
-    assert (result.gated, result.outcomes) == (1, {})
-    assert status(session_factory, doc_id) == "gated"
+    assert (result.gated, result.outcomes) == (2, {"rejected": 2})
+    assert status(session_factory, no_findings) == "nothing_to_send"
+    assert status(session_factory, all_rejected) == "nothing_to_send"
 
 
-def test_rerun_does_not_touch_gated_documents_or_reviews(session_factory):
+def test_rerun_does_not_touch_gated_documents(session_factory):
     seed(session_factory, 1, BANDS)
     run(session_factory)
-    with session_factory.begin() as s:
-        pending = s.scalar(select(FindingRow.id).where(FindingRow.gate_status == "pending_review"))
-        ReviewQueue(s).approve(pending, now=NOW)
+    before = gate_statuses(session_factory)
     again = run(session_factory, now=lambda: NOW + timedelta(days=1))
     assert (again.gated, again.outcomes) == (0, {})
-    assert "approved" in gate_statuses(session_factory)
-    assert "pending_review" not in gate_statuses(session_factory)
-
-
-def test_gate_stage_expires_past_ttl_first(session_factory):
-    seed(session_factory, 1, BANDS)
-    run(session_factory)
-    seed(session_factory, 2, [("grobid", 0.1)])
-    later = NOW + timedelta(days=15)
-    result = run(session_factory, now=lambda: later)
-    assert result.expired == 1
-    assert "expired" in gate_statuses(session_factory)
+    assert gate_statuses(session_factory) == before
 
 
 def test_one_bad_document_does_not_stop_the_run(session_factory, monkeypatch):
@@ -187,39 +164,17 @@ def test_pipeline_run_row_written(session_factory):
     assert row.items_processed == 1 and row.errors_count == 0
     assert row.meta_json["run_id"] == "r1"
     assert row.meta_json["stop_reason"] is None
-    assert row.meta_json["outcomes"] == {"auto_pass": 2, "pending_review": 1, "rejected": 1}
+    assert row.meta_json["outcomes"] == {"auto_pass": 2, "rejected": 2}
 
 
 def test_find_ready_end_to_end_after_gate(session_factory):
-    from forrt_notify.gating.send_rule import find_ready
-
     all_pass = seed(session_factory, 1, [("grobid", 0.1), ("grobid", 0.15)])
     mixed = seed(session_factory, 2, [("grobid", 0.1), ("grobid", 0.3)])
-    rejected = seed(session_factory, 3, [("grobid", 0.5)])
+    seed(session_factory, 3, [("grobid", 0.5)])
     run(session_factory)
     with session_factory() as s:
-        ids: dict[int, list[int]] = {all_pass: [], mixed: [], rejected: []}
-        rows = s.execute(
-            select(FindingRow.id, Reference.document_id)
-            .join(Reference, FindingRow.reference_id == Reference.id)
-            .where(FindingRow.gate_status == "auto_pass")
-            .order_by(FindingRow.id)
-        )
-        for finding_id, doc_id in rows:
-            ids[doc_id].append(finding_id)
-    hold = timedelta(hours=SETTINGS.mixed_hold_hours)
-
-    def ready(at):
-        with session_factory() as s:
-            return {d: x.finding_ids for d, x in find_ready(s, now=at, mixed_hold=hold, limit=10)}
-
-    assert ready(NOW) == {all_pass: tuple(ids[all_pass])}
-    assert ready(NOW + hold - timedelta(minutes=1)) == {all_pass: tuple(ids[all_pass])}
-    assert ready(NOW + hold) == {
-        all_pass: tuple(ids[all_pass]),
-        mixed: tuple(ids[mixed]),
-    }
-    assert len(ids[all_pass]) == 2 and len(ids[mixed]) == 1 and ids[rejected] == []
+        ready = dict(find_ready(s, limit=10))
+    assert {doc_id: len(ids) for doc_id, ids in ready.items()} == {all_pass: 2, mixed: 1}
 
 
 def test_gate_failure_records_problem_and_success_clears_it(session_factory, monkeypatch):

@@ -11,6 +11,11 @@ class WorkType(StrEnum):
     PREREGISTRATION = "preregistration"
 
 
+class RetiredStatus(StrEnum):
+    WITHDRAWN = "withdrawn"
+    OLD_VERSION = "old_version"
+
+
 class SourceDocument(BaseModel):
     source: str
     source_id: str
@@ -25,6 +30,7 @@ class SourceDocument(BaseModel):
     file_url: str | None = None
     file_mime: str | None = None
     published_at: datetime
+    retired_as: RetiredStatus | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 

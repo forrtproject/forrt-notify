@@ -1,11 +1,10 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import create_engine, select
-from sqlalchemy.pool import StaticPool
+from sqlalchemy import select
 
 from forrt_notify.http import TransientHTTPError
-from forrt_notify.models.db import Base, DoiLookupCache, make_session_factory
+from forrt_notify.models.db import DoiLookupCache, make_engine, make_session_factory
 from forrt_notify.parsing.lookup_cache import CachedLookup
 from forrt_notify.parsing.matching import LookupFailed, ReferenceQuery
 
@@ -34,10 +33,8 @@ class Inner:
 
 
 @pytest.fixture
-def sf():
-    engine = create_engine("sqlite://", poolclass=StaticPool)
-    Base.metadata.create_all(engine)
-    return make_session_factory(engine)
+def sf(session_factory):
+    return session_factory
 
 
 def cached(inner, sf, clock):
@@ -109,10 +106,9 @@ def test_failures_propagate_and_are_not_stored(sf, error):
         assert s.scalars(select(DoiLookupCache)).all() == []
 
 
-def test_db_error_falls_back_to_inner():
-    engine = create_engine("sqlite://", poolclass=StaticPool)
+def test_db_error_falls_back_to_inner(database_url):
     inner = Inner()
-    lookup = cached(inner, make_session_factory(engine), [T0])
+    lookup = cached(inner, make_session_factory(make_engine(database_url)), [T0])
     assert lookup.find_doi(QUERY) == "10.1234/abc"
     assert lookup.find_doi(QUERY) == "10.1234/abc"
     assert inner.calls == 2

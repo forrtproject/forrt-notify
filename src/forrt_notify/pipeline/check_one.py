@@ -93,7 +93,6 @@ def check_one(
                 source_ref.doi_source if source_ref else None,
                 source_ref.match_distance if source_ref else finding.match_distance,
                 auto_pass_max=gating.auto_pass_max,
-                review_max=gating.review_max,
             )
             findings.append((finding, decision))
     return CheckOneResult(doc, references=len(refs), findings=findings)

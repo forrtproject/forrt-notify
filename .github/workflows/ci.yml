@@ -26,7 +26,7 @@ jobs:
         env:
           POSTGRES_USER: notify
           POSTGRES_PASSWORD: notify
-          POSTGRES_DB: notify
+          POSTGRES_DB: notify_test
         ports:
           - 5432:5432
         options: >-
@@ -35,13 +35,13 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql+psycopg://notify:notify@localhost:5432/notify
+      DATABASE_URL: postgresql+psycopg://notify:notify@localhost:5432/notify_test
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.12"
-      - run: uv sync --extra postgres
+      - run: uv sync --all-extras
       - name: Migrate up, down and up again
         run: |
           uv run alembic upgrade head
@@ -49,6 +49,10 @@ jobs:
           uv run alembic upgrade head
       - name: Check the models match the migrations
         run: uv run alembic check
+      - name: Run the test suite on Postgres
+        run: uv run pytest -q
+        env:
+          TEST_DATABASE_URL: postgresql+psycopg://notify:notify@localhost:5432/notify_test
 
   frontend:
     runs-on: ubuntu-latest

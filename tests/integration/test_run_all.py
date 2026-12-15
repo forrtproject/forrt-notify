@@ -31,15 +31,13 @@ def load_osf(name: str):
 
 
 @pytest.fixture
-def env(tmp_path, monkeypatch):
-    url = f"sqlite:///{tmp_path / 'notify.db'}"
+def env(migrated_url, tmp_path, monkeypatch):
     flora = tmp_path / "flora.csv"
     shutil.copy(FIXTURES / "flora" / "flora_filtered_slice.csv", flora)
     retractions = tmp_path / "rw.csv"
     shutil.copy(FIXTURES / "retractions" / "retraction_watch_slice.csv", retractions)
     for key, value in {
         "FORRT_NOTIFY_ENV_FILE": str(tmp_path / "missing.env"),
-        "DATABASE_URL": url,
         "FLORA__CSV_PATH": str(flora),
         "FLORA__USE_API": "false",
         "RETRACTIONS__CSV_PATH": str(retractions),
@@ -53,8 +51,7 @@ def env(tmp_path, monkeypatch):
     }.items():
         monkeypatch.setenv(key, value)
     monkeypatch.chdir(REPO_ROOT)
-    assert CliRunner().invoke(app, ["db", "upgrade"]).exit_code == 0
-    return make_session_factory(make_engine(url))
+    return make_session_factory(make_engine(migrated_url))
 
 
 def mock_world(router):

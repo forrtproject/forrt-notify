@@ -1,7 +1,7 @@
 import signal
 from collections.abc import Callable, Collection, Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any
 
@@ -371,10 +371,8 @@ def _deliver_runner(
     return run_deliver(
         session_factory,
         sink=load_sink(settings.delivery.sink, settings),
-        gating=settings.gating,
         notification=settings.notification,
         recipient_policy=settings.delivery.recipient_policy,
-        max_attempts=settings.delivery.max_attempts,
         limit=limit,
         max_seconds=max_seconds,
         run_id=run_id,
@@ -627,116 +625,6 @@ def check_one_command(
     typer.echo(json.dumps(result.to_json(), indent=2, default=str))
 
 
-review_app = typer.Typer(
-    help="Review queue commands.", no_args_is_help=True, pretty_exceptions_show_locals=False
-)
-app.add_typer(review_app, name="review")
-
-_STATUS_ALIASES = {"pending": "pending_review"}
-_PAST = {"approve": "approved", "reject": "rejected"}
-
-
-def _review_session_factory() -> Any:
-    from forrt_notify.config import load_settings
-    from forrt_notify.models.db import make_engine, make_session_factory
-
-    return make_session_factory(make_engine(load_settings().database_url))
-
-
-def _iso(value: datetime | None) -> str:
-    return value.isoformat() if value else "-"
-
-
-@review_app.command("list")
-def review_list(
-    status: str = typer.Option("pending", "--status", help="Gate status to list."),
-    limit: int = typer.Option(100, "--limit"),
-) -> None:
-    from forrt_notify.gating import GateStatus
-    from forrt_notify.gating.review_queue import ReviewQueue
-
-    try:
-        gate_status = GateStatus(_STATUS_ALIASES.get(status, status))
-    except ValueError as exc:
-        typer.echo(f"unknown status: {status}", err=True)
-        raise typer.Exit(2) from exc
-    with _review_session_factory().begin() as session:
-        items = ReviewQueue(session).list(gate_status, limit=limit, now=datetime.now(UTC))
-    if not items:
-        typer.echo("no findings")
-        return
-    for item in items:
-        distance = "-" if item.match_distance is None else f"{item.match_distance:.3f}"
-        typer.echo(
-            "\t".join(
-                [
-                    str(item.finding_id),
-                    item.source_id,
-                    item.check_module,
-                    item.category,
-                    item.original_doi or "-",
-                    item.doi_source or "-",
-                    distance,
-                    _iso(item.expires_at),
-                ]
-            )
-        )
-
-
-@review_app.command("show")
-def review_show(finding_id: int) -> None:
-    import dataclasses
-    import json
-
-    from forrt_notify.gating.review_queue import ReviewError, ReviewQueue
-
-    with _review_session_factory().begin() as session:
-        try:
-            detail = ReviewQueue(session).show(finding_id, now=datetime.now(UTC))
-        except ReviewError as exc:
-            typer.echo(str(exc), err=True)
-            raise typer.Exit(1) from exc
-    typer.echo(json.dumps(dataclasses.asdict(detail), indent=2, default=lambda v: v.isoformat()))
-
-
-def _decide(finding_id: int, action: str, note: str | None) -> None:
-    from forrt_notify.gating.review_queue import ReviewError, ReviewQueue
-
-    error: str | None = None
-    with _review_session_factory().begin() as session:
-        try:
-            getattr(ReviewQueue(session), action)(finding_id, now=datetime.now(UTC), note=note)
-        except ReviewError as exc:
-            error = str(exc)
-    if error is not None:
-        typer.echo(error, err=True)
-        raise typer.Exit(1)
-    typer.echo(f"finding {finding_id} {_PAST[action]}")
-
-
-@review_app.command("approve")
-def review_approve(
-    finding_id: int, note: str | None = typer.Option(None, "--note", help="Reviewer note.")
-) -> None:
-    _decide(finding_id, "approve", note)
-
-
-@review_app.command("reject")
-def review_reject(
-    finding_id: int, note: str | None = typer.Option(None, "--note", help="Reviewer note.")
-) -> None:
-    _decide(finding_id, "reject", note)
-
-
-@review_app.command("expire")
-def review_expire() -> None:
-    from forrt_notify.gating.review_queue import ReviewQueue
-
-    with _review_session_factory().begin() as session:
-        count = ReviewQueue(session).expire(now=datetime.now(UTC))
-    typer.echo(f"expired {count}")
-
-
 def _launch_cli(args: list[str]) -> "subprocess.Popen[bytes]":
     import subprocess
     import sys
@@ -761,7 +649,7 @@ _LOCAL_ALLOWED_HOSTS = ("127.0.0.1", "localhost", "[::1]", "::1")
 def dashboard_command(
     host: str = typer.Option("127.0.0.1", "--host", help="Interface to bind."),
     port: int = typer.Option(8765, "--port", help="Port to listen on."),
-    read_only: bool = typer.Option(False, "--read-only", help="Disable retry and review actions."),
+    read_only: bool = typer.Option(False, "--read-only", help="Disable the retry actions."),
 ) -> None:
     try:
         import uvicorn
@@ -777,7 +665,7 @@ def dashboard_command(
     from sqlalchemy.exc import ArgumentError
 
     from forrt_notify.config import load_settings
-    from forrt_notify.models.db import database_label, make_engine, make_readonly_engine
+    from forrt_notify.models.db import database_label, make_readonly_engine
 
     settings = load_settings()
     url = settings.database_url
@@ -810,7 +698,6 @@ def dashboard_command(
         database=database_label(url),
         static_dir=static_dir,
         allowed_hosts=list(_LOCAL_ALLOWED_HOSTS) if local else None,
-        write_engine=make_engine(url) if actions else None,
         launcher=_launch_cli if actions else None,
         max_file_mb=settings.parsing.max_file_mb,
     )
@@ -824,7 +711,6 @@ def calibrate_command(
     labels_file: Path,
     label_column: str = typer.Option("correct", "--label-column", help="Column holding the label."),
     max_wrong_rate: float = typer.Option(0.0, "--max-wrong-rate", min=0, max=1),
-    max_lost_rate: float = typer.Option(0.05, "--max-lost-rate", min=0, max=1),
 ) -> None:
     import csv
     import json
@@ -842,18 +728,13 @@ def calibrate_command(
         typer.echo(f"No labelled rows in {labels_file}", err=True)
         raise typer.Exit(1)
     gating = load_settings().gating
-    auto_pass_max, review_max = suggest(
-        labels, max_wrong_rate=max_wrong_rate, max_lost_rate=max_lost_rate
-    )
+    auto_pass_max = suggest(labels, max_wrong_rate=max_wrong_rate)
     payload = {
         "rows": len(labels),
-        "current": asdict(
-            evaluate(labels, auto_pass_max=gating.auto_pass_max, review_max=gating.review_max)
-        ),
+        "current": asdict(evaluate(labels, auto_pass_max=gating.auto_pass_max)),
         "suggested": {
             "auto_pass_max": auto_pass_max,
-            "review_max": review_max,
-            "report": asdict(evaluate(labels, auto_pass_max=auto_pass_max, review_max=review_max)),
+            "report": asdict(evaluate(labels, auto_pass_max=auto_pass_max)),
         },
     }
     typer.echo(json.dumps(payload, indent=2))

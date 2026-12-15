@@ -3,10 +3,8 @@ from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
-from alembic.config import Config
 from sqlalchemy.orm import Session, sessionmaker
 
-from alembic import command
 from forrt_notify.models.db import PipelineRun, make_engine, make_session_factory
 from forrt_notify.pipeline.lease import (
     LeaseHeld,
@@ -23,12 +21,9 @@ TTL = timedelta(minutes=180)
 
 
 @pytest.fixture
-def db_url(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
-    url = f"sqlite:///{tmp_path / 'notify.db'}"
-    monkeypatch.setenv("DATABASE_URL", url)
+def db_url(migrated_url: str, monkeypatch: pytest.MonkeyPatch) -> str:
     monkeypatch.chdir(REPO_ROOT)
-    command.upgrade(Config(str(REPO_ROOT / "alembic.ini")), "head")
-    return url
+    return migrated_url
 
 
 @pytest.fixture
@@ -79,7 +74,7 @@ def test_context_holds_lease_inside(sf):
 
 
 def test_index_rejects_two_active_leases(db_url: str):
-    engine = sa.create_engine(db_url)
+    engine = make_engine(db_url)
     insert = sa.text(
         "INSERT INTO pipeline_runs (stage, started_at, items_processed, errors_count, meta_json) "
         "VALUES ('lease', '2026-12-10 12:00:00', 0, 0, '{}')"

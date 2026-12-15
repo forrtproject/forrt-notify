@@ -10,7 +10,7 @@ import structlog.testing
 
 from forrt_notify.config import IngestSettings, OsfSettings
 from forrt_notify.http import TransientHTTPError
-from forrt_notify.models.schemas import WorkType
+from forrt_notify.models.schemas import RetiredStatus, WorkType
 from forrt_notify.sources.osf_preprints import OsfPreprintsAdapter
 
 FIXTURES = Path(__file__).parent.parent / "fixtures" / "osf"
@@ -326,3 +326,37 @@ def test_fetch_one_primary_file_4xx_still_gives_no_file(adapter, osf_api):
     doc = adapter.fetch_one("5b8xu_v2")
     assert doc is not None
     assert doc.file_url is None
+
+
+def _mark_first(osf_api, **attributes) -> None:
+    page = load("preprints_page1.json")
+    page["data"][0]["attributes"].update(attributes)
+    osf_api["page1"].mock(return_value=httpx.Response(200, json=page))
+
+
+@pytest.mark.parametrize(
+    ("attributes", "expected"),
+    [
+        ({"is_latest_version": False}, RetiredStatus.OLD_VERSION),
+        ({"date_withdrawn": "2026-12-01T00:00:00"}, RetiredStatus.WITHDRAWN),
+        (
+            {"date_withdrawn": "2026-12-01T00:00:00", "is_latest_version": False},
+            RetiredStatus.WITHDRAWN,
+        ),
+        ({"is_latest_version": None}, None),
+    ],
+)
+def test_withdrawn_and_old_versions_are_marked(adapter, osf_api, attributes, expected):
+    _mark_first(osf_api, **attributes)
+    docs = {d.source_id: d for d in adapter.fetch_since(SINCE, limit=50)}
+    assert docs["6nruf_v1"].retired_as is expected
+    assert osf_api["file_a"].called is (expected is None)
+
+
+def test_fetch_one_still_gets_the_file_of_an_old_version(adapter, osf_api):
+    record = load("preprint_single.json")
+    record["data"]["attributes"]["is_latest_version"] = False
+    osf_api.get(f"{API}/preprints/5b8xu_v2/").mock(return_value=httpx.Response(200, json=record))
+    doc = adapter.fetch_one("5b8xu_v2")
+    assert doc is not None
+    assert doc.file_url is not None

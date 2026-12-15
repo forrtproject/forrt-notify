@@ -1,4 +1,4 @@
-import { ApiError, decide, getPapers, retryPaper } from "./api";
+import { ApiError, getPapers, retryPaper } from "./api";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -25,15 +25,6 @@ test("post throws the server's detail on a non-2xx response", async () => {
 test("post falls back to the status when the body has no detail", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 500, json: async () => { throw new Error("bad"); } })));
   await expect(retryPaper("x")).rejects.toThrow("HTTP 500");
-});
-
-test("decide sends the note only when there is one", async () => {
-  const fetchMock = vi.fn(async () => reply(200, { status: "approved" }));
-  vi.stubGlobal("fetch", fetchMock);
-  await decide(7, "approve", "looks right");
-  await decide(7, "reject", "");
-  const bodies = fetchMock.mock.calls.map((c) => (c as unknown as [string, RequestInit])[1].body);
-  expect(bodies).toEqual(['{"note":"looks right"}', "{}"]);
 });
 
 test("get requests a page with the status, limit and offset", async () => {

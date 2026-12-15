@@ -4,8 +4,7 @@ from pathlib import Path
 import httpx
 import pytest
 import respx
-from sqlalchemy import create_engine, func, select
-from sqlalchemy.pool import StaticPool
+from sqlalchemy import func, select
 
 from forrt_notify.checks.flora_data import FloraCsvCache, FloraDataUnavailable, load_flora_csv
 from forrt_notify.checks.flora_replications import FloraReplicationsCheck
@@ -14,13 +13,11 @@ from forrt_notify.checks.retractions import RetractionsCheck
 from forrt_notify.config import FloraSettings, RetractionsSettings
 from forrt_notify.http import TransientHTTPError, build_client
 from forrt_notify.models.db import (
-    Base,
     Document,
     FindingRow,
     PipelineRun,
     Reference,
     RunActivity,
-    make_session_factory,
 )
 from forrt_notify.models.repositories import DocumentRepo, ErrorRepo, FindingRepo, ReferenceRepo
 from forrt_notify.models.schemas import (
@@ -52,13 +49,6 @@ def make_doc(i: int) -> SourceDocument:
         landing_url=f"https://example.org/d{i}",
         published_at=datetime(2026, 10, i, tzinfo=UTC),
     )
-
-
-@pytest.fixture
-def session_factory():
-    engine = create_engine("sqlite://", poolclass=StaticPool)
-    Base.metadata.create_all(engine)
-    return make_session_factory(engine)
 
 
 def seed(sf, i: int, dois: list[str | None]) -> int:

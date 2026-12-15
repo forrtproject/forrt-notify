@@ -1,8 +1,7 @@
 import pytest
-from sqlalchemy import create_engine, select
-from sqlalchemy.pool import StaticPool
+from sqlalchemy import select, text
 
-from forrt_notify.models.db import Base, PipelineRun, RunActivity, make_session_factory
+from forrt_notify.models.db import PipelineRun, RunActivity, make_engine, make_session_factory
 from forrt_notify.models.repositories import PipelineRunRepo
 from forrt_notify.pipeline.activity import ActivityReporter, NullReporter
 
@@ -16,10 +15,8 @@ class FakeClock:
 
 
 @pytest.fixture
-def sf():
-    engine = create_engine("sqlite://", poolclass=StaticPool)
-    Base.metadata.create_all(engine)
-    return make_session_factory(engine)
+def sf(session_factory):
+    return session_factory
 
 
 @pytest.fixture
@@ -98,8 +95,10 @@ def test_timestamp_comes_from_injected_now(sf, run_pk):
     assert row(sf).updated_at == stamp
 
 
-def test_db_error_is_swallowed_and_logged(run_pk, capsys):
-    broken = make_session_factory(create_engine("sqlite://"))
+def test_db_error_is_swallowed_and_logged(run_pk, database_url, capsys):
+    broken = make_session_factory(make_engine(database_url))
+    with broken.begin() as s:
+        s.execute(text("DROP TABLE run_activity"))
     ActivityReporter(broken, run_pk).report("fetching")
     captured = capsys.readouterr()
     assert "activity_report_failed" in captured.out + captured.err

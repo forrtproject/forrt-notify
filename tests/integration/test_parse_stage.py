@@ -7,8 +7,7 @@ import pytest
 import respx
 import structlog.testing
 from pdf_factory import make_pdf
-from sqlalchemy import create_engine, func, select
-from sqlalchemy.pool import StaticPool
+from sqlalchemy import func, select
 from typer.testing import CliRunner
 
 from forrt_notify.cli import app
@@ -16,7 +15,6 @@ from forrt_notify.config import IngestSettings, OsfSettings, ParsingSettings
 from forrt_notify.http import TransientHTTPError, build_client
 from forrt_notify.logging import configure_logging
 from forrt_notify.models.db import (
-    Base,
     Document,
     DocumentArtifact,
     PipelineRun,
@@ -56,13 +54,6 @@ def make_doc(i: int, *, with_file: bool = True) -> SourceDocument:
         file_url=file_url(i) if with_file else None,
         published_at=datetime(2026, 10, i, tzinfo=UTC),
     )
-
-
-@pytest.fixture
-def session_factory():
-    engine = create_engine("sqlite://", poolclass=StaticPool)
-    Base.metadata.create_all(engine)
-    return make_session_factory(engine)
 
 
 def seed(sf, *docs):
@@ -242,7 +233,7 @@ def test_malformed_tei_skips_without_caching(session_factory, tmp_path):
     assert not list((tmp_path / "tei").rglob("*.xml"))
 
 
-def test_cli_retry_unsupported_flag_passed_through(tmp_path, monkeypatch):
+def test_cli_retry_unsupported_flag_passed_through(engine, database_url, tmp_path, monkeypatch):
     import forrt_notify.pipeline.parse as stage
 
     seen = {}
@@ -252,9 +243,7 @@ def test_cli_retry_unsupported_flag_passed_through(tmp_path, monkeypatch):
         return stage.ParseResult("r", 0, {}, 0, 0, 0, False)
 
     monkeypatch.setattr(stage, "run_parse", fake)
-    url = f"sqlite:///{tmp_path / 'n.db'}"
-    monkeypatch.setenv("DATABASE_URL", url)
-    Base.metadata.create_all(make_engine(url))
+    monkeypatch.setenv("DATABASE_URL", database_url)
     monkeypatch.setenv("GROBID_URL", GROBID)
     monkeypatch.setenv("PARSING__CACHE_DIR", str(tmp_path / "tei"))
     monkeypatch.chdir(REPO_ROOT)
@@ -494,16 +483,12 @@ def test_log_context_carries_run_id_stage_and_document_id(session_factory, tmp_p
     assert (skipped["run_id"], skipped["stage"], skipped["document_id"]) == ("r1", "parse", doc_id)
 
 
-def test_cli_run_parse_prints_json(tmp_path, monkeypatch):
-    url = f"sqlite:///{tmp_path / 'notify.db'}"
-    monkeypatch.setenv("DATABASE_URL", url)
+def test_cli_run_parse_prints_json(migrated_url, tmp_path, monkeypatch):
     monkeypatch.setenv("GROBID_URL", GROBID)
     monkeypatch.setenv("PARSING__CACHE_DIR", str(tmp_path / "tei"))
     monkeypatch.setenv("PARSING__REQUEST_DELAY_SECONDS", "0")
-    monkeypatch.chdir(REPO_ROOT)
     runner = CliRunner()
-    assert runner.invoke(app, ["db", "upgrade"]).exit_code == 0
-    engine = create_engine(url)
+    engine = make_engine(migrated_url)
     seed(make_session_factory(engine), make_doc(1))
     engine.dispose()
     with respx.mock(assert_all_called=False) as router:
@@ -515,20 +500,16 @@ def test_cli_run_parse_prints_json(tmp_path, monkeypatch):
     assert payload["parsed"] == 1 and payload["references"] == 25
 
 
-def test_cli_run_parse_exits_1_on_errors(tmp_path, monkeypatch):
+def test_cli_run_parse_exits_1_on_errors(migrated_url, tmp_path, monkeypatch):
     def down(self, pdf):
         raise TransientHTTPError("grobid down")
 
     monkeypatch.setattr(GrobidClient, "process_references", down)
-    url = f"sqlite:///{tmp_path / 'notify.db'}"
-    monkeypatch.setenv("DATABASE_URL", url)
     monkeypatch.setenv("GROBID_URL", GROBID)
     monkeypatch.setenv("PARSING__CACHE_DIR", str(tmp_path / "tei"))
     monkeypatch.setenv("PARSING__REQUEST_DELAY_SECONDS", "0")
-    monkeypatch.chdir(REPO_ROOT)
     runner = CliRunner()
-    assert runner.invoke(app, ["db", "upgrade"]).exit_code == 0
-    engine = create_engine(url)
+    engine = make_engine(migrated_url)
     seed(make_session_factory(engine), make_doc(1))
     engine.dispose()
     with respx.mock(assert_all_called=False) as router:

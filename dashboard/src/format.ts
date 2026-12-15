@@ -32,15 +32,6 @@ export function formatRelative(iso: string | null, now: Date = new Date()): stri
   return `${Math.floor(minutes / 1440)} d ago`;
 }
 
-export function formatExpiry(iso: string | null, now: Date = new Date()): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  const days = Math.ceil((d.getTime() - now.getTime()) / 86400000);
-  if (days <= 0) return "Expires today";
-  return `Expires in ${days} ${days === 1 ? "day" : "days"}`;
-}
-
 export function formatAge(iso: string | null, now: Date = new Date()): string {
   if (!iso) return "—";
   const d = new Date(iso);

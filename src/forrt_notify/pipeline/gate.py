@@ -2,14 +2,13 @@ import time
 from collections import Counter
 from collections.abc import Callable, Collection
 from dataclasses import asdict, dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 import structlog
 from sqlalchemy.orm import Session, sessionmaker
 
 from forrt_notify.config import GatingSettings
 from forrt_notify.gating import GateStatus, gate
-from forrt_notify.gating.review_queue import ReviewQueue
 from forrt_notify.logging import get_logger, log_failure
 from forrt_notify.models.repositories import (
     DocumentRepo,
@@ -28,7 +27,6 @@ class GateResult:
     run_id: str
     gated: int
     outcomes: dict[str, int]
-    expired: int
     errors: int
     stopped_early: bool
     stop_reason: str | None = None
@@ -79,13 +77,12 @@ def _run_gate(
     document_ids: Collection[int] | None,
 ) -> GateResult:
     log = get_logger()
-    review_ttl = timedelta(days=settings.review_ttl_days)
 
     with session_factory.begin() as session:
         run_pk = PipelineRunRepo(session).start(stage=STAGE, source=None, run_id=run_id)
     reporter = ActivityReporter(session_factory, run_pk)
 
-    gated = errors = expired = 0
+    gated = errors = 0
     outcomes: Counter[str] = Counter()
     stopped_early = False
     stop_reason: str | None = None
@@ -97,15 +94,12 @@ def _run_gate(
             run_id=run_id,
             gated=gated,
             outcomes=dict(outcomes),
-            expired=expired,
             errors=errors,
             stopped_early=stopped_early,
             stop_reason=stop_reason,
         )
 
     try:
-        with session_factory.begin() as session:
-            expired = ReviewQueue(session).expire(now=now())
         with session_factory() as session:
             queue = DocumentRepo(session).pending_for_gate(limit, document_ids=document_ids)
         started = clock()
@@ -134,11 +128,8 @@ def _run_gate(
                                 item.doi_source,
                                 item.match_distance,
                                 auto_pass_max=settings.auto_pass_max,
-                                review_max=settings.review_max,
                             )
-                            repo.apply_gate(
-                                item.finding_id, decision, now=gated_at, review_ttl=review_ttl
-                            )
+                            repo.apply_gate(item.finding_id, decision, now=gated_at)
                             doc_outcomes[decision.status.value] += 1
                             if decision.status is GateStatus.REJECTED:
                                 log.info(
@@ -146,7 +137,10 @@ def _run_gate(
                                     finding_id=item.finding_id,
                                     reason=decision.reason,
                                 )
-                        DocumentRepo(session).set_status(document_id, "gated")
+                        passed = doc_outcomes[GateStatus.AUTO_PASS.value] > 0
+                        DocumentRepo(session).set_status(
+                            document_id, "gated" if passed else "nothing_to_send"
+                        )
                         ErrorRepo(session).clear(document_id)
                 except Exception as exc:
                     errors += 1
@@ -178,7 +172,6 @@ def _run_gate(
                     meta={
                         "run_id": run_id,
                         "outcomes": dict(outcomes),
-                        "expired": expired,
                         "stopped_early": stopped_early,
                         "stop_reason": stop_reason,
                         "stop_detail": stop_detail,

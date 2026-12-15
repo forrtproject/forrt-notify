@@ -2,7 +2,7 @@ import os
 from datetime import date
 from pathlib import Path
 
-from pydantic import BaseModel, Field, SecretStr, model_validator
+from pydantic import BaseModel, Field, SecretStr
 from pydantic_settings import (
     BaseSettings,
     PydanticBaseSettingsSource,
@@ -89,22 +89,12 @@ class RetractionsSettings(BaseModel):
 
 class GatingSettings(BaseModel):
     auto_pass_max: float = Field(default=0.22, ge=0)
-    review_max: float = Field(default=0.35, ge=0)
-    review_ttl_days: float = Field(default=14, gt=0)
-    mixed_hold_hours: float = Field(default=48, ge=0)
-
-    @model_validator(mode="after")
-    def _bands_ordered(self) -> "GatingSettings":
-        if self.auto_pass_max > self.review_max:
-            raise ValueError("auto_pass_max must not exceed review_max")
-        return self
 
 
 class DeliverySettings(BaseModel):
     sink: str = "dry_run"
     outbox_dir: str = "data/outbox"
     recipient_policy: str = "none"
-    max_attempts: int = 3
     live_sending_enabled: bool = False
 
 

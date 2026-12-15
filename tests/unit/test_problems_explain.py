@@ -120,12 +120,6 @@ def test_too_large_reads_the_configured_limit():
     )
 
 
-def test_parked_names_the_attempts():
-    assert explain("deliver", "parked", None, attempts=3).title == (
-        "Delivery failed 3 times, so it was parked."
-    )
-
-
 def test_stop_reasons():
     assert explain_stop("time_budget", None).title == (
         "Ran out of time; the rest continues next run."
