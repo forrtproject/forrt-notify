@@ -47,7 +47,8 @@ def _no_live_network(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _no_repo_dotenv(tmp_path, monkeypatch):
+def _no_outside_settings(tmp_path, monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.setenv("FORRT_NOTIFY_ENV_FILE", str(tmp_path / "no.env"))
     monkeypatch.chdir(tmp_path)
 
