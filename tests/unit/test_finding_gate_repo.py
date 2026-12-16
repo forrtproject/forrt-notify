@@ -80,11 +80,11 @@ def test_ungated_for_document_reference_and_document_level(session: Session):
     id1, id2 = _ids(session)
     repo = FindingRepo(session)
     assert repo.ungated_for_document(doc_id) == [
-        GateInput(id1, "crossref", 0.3),
-        GateInput(id2, None, 0.1),
+        GateInput(id1, "raw", "10.1000/a", 0.3),
+        GateInput(id2, None, "10.1000/b", 0.1),
     ]
     repo.apply_gate(id1, GateDecision(GateStatus.AUTO_PASS, "high", "r"), now=NOW)
-    assert repo.ungated_for_document(doc_id) == [GateInput(id2, None, 0.1)]
+    assert repo.ungated_for_document(doc_id) == [GateInput(id2, None, "10.1000/b", 0.1)]
 
 
 def test_apply_gate_stores_the_decision(session: Session):

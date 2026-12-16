@@ -4,6 +4,7 @@ from sqlalchemy import func, select
 
 from forrt_notify.config import GatingSettings
 from forrt_notify.gating import find_ready
+from forrt_notify.http import TransientHTTPError
 from forrt_notify.models.db import (
     Document,
     FindingRow,
@@ -46,7 +47,7 @@ def seed(sf, i: int, refs: list[tuple[str, float | None]]) -> int:
             [
                 ExtractedReference(
                     ref_index=n,
-                    raw_citation=f"ref {n}",
+                    raw_citation=f"Author{n}, A. (2010). The title of cited work {n}. Journal.",
                     doi=f"10.1234/d{i}.{n}",
                     doi_source=source,
                     match_distance=distance,
@@ -71,13 +72,29 @@ def seed(sf, i: int, refs: list[tuple[str, float | None]]) -> int:
     return doc_id
 
 
-BANDS = [("grobid", 0.1), ("grobid", 0.3), ("grobid", 0.5), ("raw", 0.9)]
+BANDS = [("grobid", 0.1), ("grobid", 0.3), ("grobid", 0.5), ("raw", None)]
+
+
+class Citations:
+    """Knows the last reference of each paper; every other DOI belongs to another work."""
+
+    def __init__(self, error: Exception | None = None):
+        self.error = error
+
+    def fetch(self, doi):
+        if self.error:
+            raise self.error
+        n = doi.rsplit(".", 1)[1]
+        if n == "3":
+            return "Author3, A. (2010). The title of cited work 3. Journal."
+        return "Other, B. (1999). Something else entirely. Elsewhere."
 
 
 def run(sf, **kw):
     kw.setdefault("limit", 100)
     kw.setdefault("max_seconds", None)
     kw.setdefault("now", lambda: NOW)
+    kw.setdefault("citations", Citations())
     return run_gate(sf, settings=SETTINGS, run_id="r1", **kw)
 
 
@@ -181,14 +198,16 @@ def test_gate_failure_records_problem_and_success_clears_it(session_factory, mon
     import forrt_notify.pipeline.gate as stage
 
     doc_id = seed(session_factory, 1, BANDS)
-    original = stage.gate
-    monkeypatch.setattr(stage, "gate", lambda *a, **k: (_ for _ in ()).throw(KeyError("x")))
+    original = stage.gate_reference
+    monkeypatch.setattr(
+        stage, "gate_reference", lambda *a, **k: (_ for _ in ()).throw(KeyError("x"))
+    )
     assert run(session_factory).errors == 1
     run(session_factory)
     with session_factory() as s:
         err = ErrorRepo(s).get(doc_id)
     assert (err.stage, err.reason, err.attempts, err.last_at) == ("gate", "KeyError", 2, NOW)
-    monkeypatch.setattr(stage, "gate", original)
+    monkeypatch.setattr(stage, "gate_reference", original)
     run(session_factory)
     with session_factory() as s:
         assert ErrorRepo(s).get(doc_id) is None
@@ -215,3 +234,19 @@ def test_gate_reports_each_document_and_clears_row_on_finish(session_factory, re
     ]
     with session_factory() as s:
         assert s.scalar(select(func.count()).select_from(RunActivity)) == 0
+
+
+def test_printed_doi_of_another_paper_is_rejected(session_factory):
+    doc_id = seed(session_factory, 1, [("raw", None)])
+    assert run(session_factory).outcomes == {"rejected": 1}
+    assert status(session_factory, doc_id) == "nothing_to_send"
+
+
+def test_temporary_lookup_failure_leaves_the_paper_queued(session_factory):
+    doc_id = seed(session_factory, 1, BANDS)
+    result = run(session_factory, citations=Citations(TransientHTTPError("503")))
+    assert (result.gated, result.errors, result.stop_reason) == (0, 0, "lookup_unavailable")
+    assert status(session_factory, doc_id) == "checked"
+    assert set(gate_statuses(session_factory)) == {"ungated"}
+    run(session_factory)
+    assert status(session_factory, doc_id) == "gated"

@@ -352,14 +352,16 @@ def _gate_runner(
 ) -> Any:
     from forrt_notify.pipeline.gate import run_gate
 
-    return run_gate(
-        session_factory,
-        settings=settings.gating,
-        limit=limit,
-        max_seconds=max_seconds,
-        run_id=run_id,
-        document_ids=document_ids,
-    )
+    with _enrichment_client(settings) as client:
+        return run_gate(
+            session_factory,
+            settings=settings.gating,
+            citations=_build_citations(settings, client),
+            limit=limit,
+            max_seconds=max_seconds,
+            run_id=run_id,
+            document_ids=document_ids,
+        )
 
 
 def _deliver_runner(

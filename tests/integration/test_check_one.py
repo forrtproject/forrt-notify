@@ -46,9 +46,24 @@ def write_pdf(tmp_path: Path, *, pages: int = 3, words: int = 50) -> Path:
     return path
 
 
+APA = {
+    KIDD: "Kidd, D. C., & Castano, E. (2013). Reading Literary Fiction Improves Theory of Mind. "
+    "Science, 342(6156), 377–380.",
+    RETRACTED: "Milgram, S. (1963). Behavioral Study of obedience. Journal, 67(4), 371–378.",
+}
+
+
+def mock_citations() -> None:
+    for doi, citation in APA.items():
+        respx.get(f"https://api.crossref.org/works/{doi}/transform").mock(
+            return_value=httpx.Response(200, text=citation)
+        )
+
+
 @respx.mock
 def test_check_one_pdf_finds_flora_and_retraction(env, no_database, tmp_path):
     respx.post(GROBID).mock(return_value=httpx.Response(200, text=TEI))
+    mock_citations()
     pdf = write_pdf(tmp_path)
     result = CliRunner().invoke(app, ["check-one", "--pdf", str(pdf)])
     assert result.exit_code == 0, result.output
@@ -60,12 +75,13 @@ def test_check_one_pdf_finds_flora_and_retraction(env, no_database, tmp_path):
     assert set(found) == {KIDD, RETRACTED}
     assert found[RETRACTED]["category"] == "cited_retraction"
     assert found[KIDD]["check_module"] == "flora_replications"
-    for finding in payload["findings"]:
-        assert finding["gate"] == {"status": "auto_pass", "reason": "doi_in_citation"}
+    assert found[KIDD]["gate"] == {"status": "auto_pass", "reason": "distance_auto_pass"}
+    assert found[RETRACTED]["gate"] == {"status": "rejected", "reason": "details_differ"}
 
 
 @respx.mock
 def test_check_one_writes_nothing(env, no_database, tmp_path):
+    mock_citations()
     respx.post(GROBID).mock(return_value=httpx.Response(200, text=TEI))
     result = CliRunner().invoke(app, ["check-one", "--pdf", str(write_pdf(tmp_path))])
     assert result.exit_code == 0, result.output
@@ -101,6 +117,7 @@ def test_check_one_unsupported_doi_exits_2(env, no_database):
 
 @respx.mock
 def test_check_one_doi_success(env, no_database):
+    mock_citations()
     osf = json.loads((FIXTURES / "osf" / "preprints_page1.json").read_text())["data"][0]
     file_json = json.loads((FIXTURES / "osf" / "file_filea0000000000000000001.json").read_text())
     respx.get("https://api.osf.io/v2/preprints/6nruf_v1/").mock(

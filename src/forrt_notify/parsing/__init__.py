@@ -1,5 +1,6 @@
 from forrt_notify.parsing.cached import parse_cached_references
 from forrt_notify.parsing.citation_distance import CitationFetcher, compute_citation_distance
+from forrt_notify.parsing.citation_match import cites_same_work
 from forrt_notify.parsing.crossref import CrossrefLookup
 from forrt_notify.parsing.doi_source import doi_source
 from forrt_notify.parsing.downloader import (
@@ -54,6 +55,7 @@ __all__ = [
     "TeiParseError",
     "XmlDecodeError",
     "build_query",
+    "cites_same_work",
     "compute_citation_distance",
     "convert_office_to_pdf",
     "decode_xml",
