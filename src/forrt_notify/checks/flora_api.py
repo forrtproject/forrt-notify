@@ -75,9 +75,6 @@ class FloraApiSource:
             for item in record.get(kind) or []:
                 if not isinstance(item, dict):
                     continue
-                outcome = map_outcome(item.get("outcome"))
-                if outcome is None:
-                    continue
                 if self._replications_only and item.get("type") != "replication":
                     continue
                 pairs.append(
@@ -87,7 +84,7 @@ class FloraApiSource:
                         apa_ref_o=result.get("apa_ref"),
                         apa_ref_r=item.get("apa_ref"),
                         title_r=item.get("title"),
-                        outcome=outcome,
+                        outcome=map_outcome(item.get("outcome")),
                         oa_url_r=valid_url(item.get("url")),
                         type=item.get("type"),
                     )

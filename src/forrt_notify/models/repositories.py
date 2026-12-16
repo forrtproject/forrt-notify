@@ -346,7 +346,8 @@ def finding_match_distance(row: FindingRow, ref: Reference | None) -> float | No
 @dataclass(frozen=True)
 class GateInput:
     finding_id: int
-    doi_source: str | None
+    raw_citation: str | None
+    doi: str | None
     match_distance: float | None
 
 
@@ -459,7 +460,8 @@ class FindingRepo:
         return [
             GateInput(
                 row.id,
-                ref.doi_source if ref is not None else None,
+                ref.raw_citation if ref is not None else None,
+                ref.doi if ref is not None else row.original_doi,
                 finding_match_distance(row, ref),
             )
             for row, ref in rows

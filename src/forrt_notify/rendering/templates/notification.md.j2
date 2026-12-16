@@ -16,21 +16,21 @@ A retraction means the publisher has withdrawn the work. An expression of concer
 {% endif %}
 {% if originals %}
 
-## Replication attempts in FLoRA
+## {{ evidence_kinds|capitalize }} attempts in FLoRA
 
-The FORRT Library of Reproduction and Replication Attempts (FLoRA) is a community-driven database that links replication attempts to the studies they examine. We are sharing replication evidence identified from your references{% if some_replications_cited %}, which you might find relevant in addition to the replications you are already citing{% endif %}. It is offered as additional context, not as a verdict on the original studies.
+The FORRT Library of Reproduction and Replication Attempts (FLoRA) is a community-driven database that links replication and reproduction attempts to the studies they examine. We are sharing {{ evidence_kinds }} evidence identified from your references{% if some_replications_cited %}, which you might find relevant in addition to the replications you are already citing{% endif %}. It is offered as additional context, not as a verdict on the original studies.
 
 {% for o in originals %}
 **Cited:** {{ o.citation|md }}{% if o.doi %} [{{ o.doi|md }}]({{ o.doi_url }}){% endif %}
 
 
 {% for r in o.replications %}
-> **Replication{% if o.replications|length > 1 %} {{ loop.index }}{% endif %}:** {{ r.reference|md }}{% if r.doi %} [{{ r.doi|md }}]({{ r.doi_url }}){% endif %}{% if r.oa_url %} — [Open Access]({{ r.oa_url }}){% endif %} — Reported as {{ r.outcome|md }}
+> **{{ r.kind|capitalize }}{% if o.replications|length > 1 %} {{ loop.index }}{% endif %}:** {{ r.reference|md }}{% if r.doi %} [{{ r.doi|md }}]({{ r.doi_url }}){% endif %}{% if r.oa_url %} — [Open Access]({{ r.oa_url }}){% endif %}{{ (' — Reported as ' ~ (r.outcome|md)) if r.outcome else '' }}
 >
 {% endfor %}
 
 {% endfor %}
-If relevant to your framing and interpretation, you may wish to consider citing or contextualising replication evidence alongside the original reference.{% if atlas_url %} You can explore more in the [FLoRA Replication Atlas]({{ atlas_url }}).{% endif %}
+If relevant to your framing and interpretation, you may wish to consider citing or contextualising {{ evidence_kinds }} evidence alongside the original reference.{% if atlas_url %} You can explore more in the [FLoRA Replication Atlas]({{ atlas_url }}).{% endif %}
 
 {% endif %}
 

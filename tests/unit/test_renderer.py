@@ -79,6 +79,15 @@ SCENARIOS = {
         flora(rep="10.7/rep2", outcome="failure"),
     ],
     "partially_cited": [flora(cited=True)],
+    "reproduction": [
+        flora(outcome=None),
+        flora(
+            rep="10.7/repro",
+            type="reproduction",
+            outcome="computationally reproducible, not checked",
+            apa_ref_r="Repro et al. (2022). Reproduction.",
+        ),
+    ],
 }
 
 

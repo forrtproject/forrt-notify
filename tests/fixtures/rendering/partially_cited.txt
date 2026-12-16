@@ -4,7 +4,7 @@ Thank you for sharing My title openly. Our automated checks of the references in
 
 Replication attempts in FLoRA
 
-The FORRT Library of Reproduction and Replication Attempts (FLoRA) is a community-driven database that links replication attempts to the studies they examine. We are sharing replication evidence identified from your references, which you might find relevant in addition to the replications you are already citing. It is offered as additional context, not as a verdict on the original studies.
+The FORRT Library of Reproduction and Replication Attempts (FLoRA) is a community-driven database that links replication and reproduction attempts to the studies they examine. We are sharing replication evidence identified from your references, which you might find relevant in addition to the replications you are already citing. It is offered as additional context, not as a verdict on the original studies.
 
 Cited: Orig et al. (2020). Title 10.1/orig (https://doi.org/10.1/orig)
 

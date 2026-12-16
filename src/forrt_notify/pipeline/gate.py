@@ -8,7 +8,9 @@ import structlog
 from sqlalchemy.orm import Session, sessionmaker
 
 from forrt_notify.config import GatingSettings
-from forrt_notify.gating import GateStatus, gate
+from forrt_notify.gating import GateStatus
+from forrt_notify.gating.citation_check import gate_reference
+from forrt_notify.http import TransientHTTPError
 from forrt_notify.logging import get_logger, log_failure
 from forrt_notify.models.repositories import (
     DocumentRepo,
@@ -16,6 +18,7 @@ from forrt_notify.models.repositories import (
     FindingRepo,
     PipelineRunRepo,
 )
+from forrt_notify.parsing import CitationSource
 from forrt_notify.pipeline.activity import ActivityReporter
 from forrt_notify.pipeline.problems import failure_message, record_problem
 
@@ -45,6 +48,7 @@ def run_gate(
     session_factory: sessionmaker[Session],
     *,
     settings: GatingSettings,
+    citations: CitationSource,
     limit: int,
     max_seconds: float | None,
     run_id: str,
@@ -56,6 +60,7 @@ def run_gate(
         return _run_gate(
             session_factory,
             settings=settings,
+            citations=citations,
             limit=limit,
             max_seconds=max_seconds,
             run_id=run_id,
@@ -69,6 +74,7 @@ def _run_gate(
     session_factory: sessionmaker[Session],
     *,
     settings: GatingSettings,
+    citations: CitationSource,
     limit: int,
     max_seconds: float | None,
     run_id: str,
@@ -120,15 +126,25 @@ def _run_gate(
                         position=index + 1,
                         total=len(queue),
                     )
+                    with session_factory() as session:
+                        items = FindingRepo(session).ungated_for_document(document_id)
+                    decisions = [
+                        (
+                            item,
+                            gate_reference(
+                                item.raw_citation,
+                                item.doi,
+                                item.match_distance,
+                                citations=citations,
+                                settings=settings,
+                            ),
+                        )
+                        for item in items
+                    ]
                     with session_factory.begin() as session:
                         gated_at = now()
                         repo = FindingRepo(session)
-                        for item in repo.ungated_for_document(document_id):
-                            decision = gate(
-                                item.doi_source,
-                                item.match_distance,
-                                auto_pass_max=settings.auto_pass_max,
-                            )
+                        for item, decision in decisions:
                             repo.apply_gate(item.finding_id, decision, now=gated_at)
                             doc_outcomes[decision.status.value] += 1
                             if decision.status is GateStatus.REJECTED:
@@ -142,6 +158,12 @@ def _run_gate(
                             document_id, "gated" if passed else "nothing_to_send"
                         )
                         ErrorRepo(session).clear(document_id)
+                except TransientHTTPError as exc:
+                    stopped_early = True
+                    stop_reason = "lookup_unavailable"
+                    stop_detail = failure_message(exc)
+                    log.warning("gate_transient_error", error=repr(exc))
+                    break
                 except Exception as exc:
                     errors += 1
                     log_failure(log, "gate_failed", exc)

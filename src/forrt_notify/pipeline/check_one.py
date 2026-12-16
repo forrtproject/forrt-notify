@@ -8,7 +8,8 @@ from typing import Any
 from forrt_notify.checks.base import CheckModule
 from forrt_notify.config import GatingSettings
 from forrt_notify.doi import normalize_doi
-from forrt_notify.gating import GateDecision, gate
+from forrt_notify.gating import GateDecision
+from forrt_notify.gating.citation_check import gate_reference
 from forrt_notify.models.schemas import ExtractedReference, Finding, SourceDocument, WorkType
 from forrt_notify.parsing import (
     CitationSource,
@@ -89,10 +90,12 @@ def check_one(
         for finding in module.check(doc, refs):
             key = normalize_doi(finding.original_doi)
             source_ref = by_doi.get(key) if key else None
-            decision = gate(
-                source_ref.doi_source if source_ref else None,
+            decision = gate_reference(
+                source_ref.raw_citation if source_ref else None,
+                finding.original_doi,
                 source_ref.match_distance if source_ref else finding.match_distance,
-                auto_pass_max=gating.auto_pass_max,
+                citations=citations,
+                settings=gating,
             )
             findings.append((finding, decision))
     return CheckOneResult(doc, references=len(refs), findings=findings)

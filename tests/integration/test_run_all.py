@@ -54,6 +54,13 @@ def env(migrated_url, tmp_path, monkeypatch):
     return make_session_factory(make_engine(migrated_url))
 
 
+KIDD_APA = (
+    "Kidd, D. C., & Castano, E. (2013). Reading Literary Fiction Improves Theory of Mind. "
+    "Science, 342(6156), 377–380."
+)
+RETRACTED_APA = "Author, A. (2015). RETRACTED: A paper that was later retracted. Journal, 1, 1–2."
+
+
 def mock_world(router):
     page = load_osf("preprints_page1.json")
     page["data"] = page["data"][:1]
@@ -70,8 +77,11 @@ def mock_world(router):
         )
     )
     router.post(GROBID).mock(return_value=httpx.Response(200, text=TEI))
+    router.get("https://api.crossref.org/works/10.9999/ret.a/transform").mock(
+        return_value=httpx.Response(200, text=RETRACTED_APA)
+    )
     router.get(url__regex=r"https://api\.crossref\.org/works/.*/transform").mock(
-        return_value=httpx.Response(200, text="Kidd (2013). Fixture citation.")
+        return_value=httpx.Response(200, text=KIDD_APA)
     )
     router.get(url__regex=r"https://api\.crossref\.org/works.*").mock(
         return_value=httpx.Response(200, json={"message": {"items": []}})

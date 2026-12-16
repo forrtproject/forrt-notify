@@ -20,12 +20,14 @@ _REJECT = GateStatus.REJECTED
 
 
 def gate(
-    doi_source: str | None, match_distance: float | None, *, auto_pass_max: float
+    match_distance: float | None, same_work: bool | None, *, auto_pass_max: float
 ) -> GateDecision:
-    if doi_source == "raw":
-        return GateDecision(_PASS, "high", "doi_in_citation")
+    if match_distance is not None and match_distance <= auto_pass_max:
+        return GateDecision(_PASS, "high", "distance_auto_pass")
+    if same_work:
+        return GateDecision(_PASS, "high", "same_work")
     if match_distance is None:
         return GateDecision(_REJECT, "low", "distance_unavailable")
-    if match_distance <= auto_pass_max:
-        return GateDecision(_PASS, "high", "distance_auto_pass")
-    return GateDecision(_REJECT, "low", "distance_too_far")
+    return GateDecision(
+        _REJECT, "low", "details_differ" if same_work is False else "distance_too_far"
+    )
