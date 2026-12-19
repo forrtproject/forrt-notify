@@ -2,17 +2,17 @@ import pytest
 
 from forrt_notify.gating import GateDecision, GateStatus, gate
 
-T = {"auto_pass_max": 0.22}
+T = {"auto_pass_max": 0.29}
 
 
 @pytest.mark.parametrize(
     ("distance", "same_work", "status", "confidence", "reason"),
     [
         (0.0, None, "auto_pass", "high", "distance_auto_pass"),
-        (0.22, False, "auto_pass", "high", "distance_auto_pass"),
+        (0.29, False, "auto_pass", "high", "distance_auto_pass"),
         (0.9, True, "auto_pass", "high", "same_work"),
-        (0.2200001, None, "rejected", "low", "distance_too_far"),
-        (0.2200001, False, "rejected", "low", "details_differ"),
+        (0.2900001, None, "rejected", "low", "distance_too_far"),
+        (0.2900001, False, "rejected", "low", "details_differ"),
         (None, None, "rejected", "low", "distance_unavailable"),
     ],
 )

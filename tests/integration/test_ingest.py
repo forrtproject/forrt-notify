@@ -20,7 +20,7 @@ from forrt_notify.models.db import (
 )
 from forrt_notify.models.repositories import DocumentRepo, PipelineRunRepo, SyncStateRepo
 from forrt_notify.models.schemas import RetiredStatus, SourceDocument, WorkType
-from forrt_notify.sources.ingest import run_ingest
+from forrt_notify.sources.ingest import IngestResult, ingest_sources, run_ingest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = REPO_ROOT / "tests" / "fixtures" / "osf"
@@ -373,3 +373,56 @@ def test_new_version_retires_the_stored_older_one(session_factory):
     newer = make_doc(1).model_copy(update={"source_id": "d1_v2", "version": 2})
     ingest(FakeAdapter([newer]), session_factory)
     assert statuses(session_factory) == {"d1_v1": "old_version", "d1_v2": "ingested"}
+
+
+def test_an_old_version_edited_later_does_not_return(session_factory):
+    newer = make_doc(1).model_copy(update={"source_id": "d1_v2", "version": 2})
+    ingest(FakeAdapter([newer]), session_factory)
+    result = ingest(FakeAdapter([make_doc(1)]), session_factory)
+    assert (result.created, result.filtered) == (0, 1)
+    assert statuses(session_factory) == {"d1_v2": "ingested"}
+
+
+def test_an_earlier_version_counts_again_once_the_newer_one_is_withdrawn(session_factory):
+    newer = make_doc(1).model_copy(update={"source_id": "d1_v2", "version": 2})
+    ingest(FakeAdapter([newer]), session_factory)
+    withdrawn = newer.model_copy(update={"retired_as": RetiredStatus.WITHDRAWN})
+    ingest(FakeAdapter([withdrawn, make_doc(1)]), session_factory)
+    assert statuses(session_factory) == {"d1_v2": "withdrawn", "d1_v1": "ingested"}
+
+
+def outcome(created: int) -> IngestResult:
+    return IngestResult(
+        fetched=created,
+        created=created,
+        updated=0,
+        filtered=0,
+        errors=0,
+        cursor=T0,
+        stopped_early=False,
+    )
+
+
+def test_sources_share_the_time_budget_and_add_up():
+    ticks = iter([0.0, 0.0, 40.0])
+    budgets: list[tuple[str, float | None]] = []
+
+    def one(name, remaining):
+        budgets.append((name, remaining))
+        return outcome(2)
+
+    result = ingest_sources(["a", "b"], one, max_seconds=100, clock=lambda: next(ticks))
+    assert budgets == [("a", 100), ("b", 60)]
+    assert (result.created, result.errors, result.cursor) == (4, 0, None)
+
+
+def test_one_failed_source_is_counted_and_all_failing_raises():
+    def one(name, remaining):
+        if name == "down":
+            raise TransientHTTPError("503")
+        return outcome(1)
+
+    result = ingest_sources(["down", "up"], one, max_seconds=None)
+    assert (result.created, result.errors) == (1, 1)
+    with pytest.raises(TransientHTTPError):
+        ingest_sources(["down"], one, max_seconds=None)

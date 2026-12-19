@@ -134,7 +134,7 @@ def create_app(
     def launch_once(launch: Callable[[list[str]], Process], args: list[str]) -> None:
         last_launch[:] = [launch(args)]
 
-    @writes.post("/api/papers/{source_id}/retry", status_code=202)
+    @writes.post("/api/papers/{source_id:path}/retry", status_code=202)
     def retry_paper(source_id: str) -> Any:
         launch = require_actions()
         with Session(engine) as session:

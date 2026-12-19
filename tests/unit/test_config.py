@@ -130,13 +130,13 @@ def test_default_toml_has_enrichment_without_secrets(monkeypatch, tmp_path):
 def test_gating_defaults_from_default_toml(monkeypatch, tmp_path):
     monkeypatch.setenv("FORRT_NOTIFY_ENV_FILE", str(tmp_path / "none.env"))
     gating = load_settings(DEFAULT_TOML).gating
-    assert (gating.auto_pass_max, gating.min_title_similarity) == (0.22, 85)
+    assert (gating.auto_pass_max, gating.min_title_similarity) == (0.29, 80)
 
 
 def test_gating_env_override(monkeypatch, tmp_path):
     monkeypatch.setenv("FORRT_NOTIFY_ENV_FILE", str(tmp_path / "none.env"))
-    monkeypatch.setenv("GATING__AUTO_PASS_MAX", "0.29")
-    assert load_settings(DEFAULT_TOML).gating.auto_pass_max == 0.29
+    monkeypatch.setenv("GATING__AUTO_PASS_MAX", "0.25")
+    assert load_settings(DEFAULT_TOML).gating.auto_pass_max == 0.25
 
 
 def test_gating_rejects_negative_cutoff():

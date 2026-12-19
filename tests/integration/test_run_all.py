@@ -40,6 +40,7 @@ def env(migrated_url, tmp_path, monkeypatch):
         "FORRT_NOTIFY_ENV_FILE": str(tmp_path / "missing.env"),
         "FLORA__CSV_PATH": str(flora),
         "FLORA__USE_API": "false",
+        "INGEST__SOURCES": '["osf_preprints"]',
         "RETRACTIONS__CSV_PATH": str(retractions),
         "PARSING__CACHE_DIR": str(tmp_path / "tei"),
         "PARSING__MIN_PDF_PAGES": "2",
@@ -178,3 +179,19 @@ def test_run_all_unknown_source_exits_2(env):
     assert result.exit_code == 2
     assert "unknown source" in result.stderr
     assert count(env, Document) == 0
+
+
+def test_run_all_keeps_going_when_one_source_is_down(env, monkeypatch):
+    monkeypatch.setenv("INGEST__SOURCES", '["osf_preprints", "psycharchives"]')
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    with respx.mock(assert_all_called=False) as router:
+        mock_world(router)
+        router.get("https://www.psycharchives.org/oai/request").mock(
+            return_value=httpx.Response(503)
+        )
+        result = CliRunner().invoke(app, ["run-all", "--limit", "10"])
+    assert result.exit_code == 1
+    ingest = json.loads(result.stdout)["stages"]["ingest"]
+    assert (ingest["created"], ingest["errors"]) == (1, 1)
+    with env() as s:
+        assert [d.status for d in s.scalars(select(Document))] == ["notified"]

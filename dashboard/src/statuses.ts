@@ -18,7 +18,7 @@ export interface StageInfo {
 }
 
 export const STAGES: StageInfo[] = [
-  { stage: "ingest", description: "Fetch new preprints from OSF", queue: null },
+  { stage: "ingest", description: "Fetch new preprints", queue: null },
   { stage: "parse", description: "Download the file and extract references (GROBID / JATS)", queue: "ingested" },
   { stage: "enrich", description: "Resolve reference DOIs via Crossref and OpenAlex", queue: "parsed" },
   { stage: "check", description: "Run the FLORA and Retraction Watch checks", queue: "enriched" },

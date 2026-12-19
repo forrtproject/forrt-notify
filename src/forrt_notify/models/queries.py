@@ -331,7 +331,26 @@ def last_runs(session: Session) -> list[LastRun]:
         run.stage: run
         for run in session.scalars(sa.select(PipelineRun).where(PipelineRun.id.in_(latest)))
     }
+    if "ingest" in by_stage:
+        by_stage["ingest"] = _failed_sibling(session, by_stage["ingest"]) or by_stage["ingest"]
     return [_last_run(by_stage[stage]) for stage in RUN_STAGES if stage in by_stage]
+
+
+def _failed_sibling(session: Session, run: PipelineRun) -> PipelineRun | None:
+    """Another source's failed ingest from the same run, which the latest one would hide."""
+    recent = session.scalars(
+        sa.select(PipelineRun)
+        .where(
+            PipelineRun.stage == run.stage,
+            PipelineRun.id < run.id,
+            PipelineRun.errors_count > 0,
+            PipelineRun.finished_at.is_not(None),
+        )
+        .order_by(PipelineRun.id.desc())
+        .limit(10)
+    )
+    run_id = run.meta_json.get("run_id")
+    return next((r for r in recent if run_id and r.meta_json.get("run_id") == run_id), None)
 
 
 def _last_run(run: PipelineRun) -> LastRun:

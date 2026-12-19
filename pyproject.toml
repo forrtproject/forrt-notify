@@ -37,6 +37,7 @@ forrt-notify = "forrt_notify.cli:app"
 
 [project.entry-points."forrt_notify.sources"]
 osf_preprints = "forrt_notify.sources.osf_preprints:OsfPreprintsAdapter"
+psycharchives = "forrt_notify.sources.psycharchives:PsychArchivesAdapter"
 
 [project.entry-points."forrt_notify.checks"]
 flora_replications = "forrt_notify.checks.flora_replications:from_settings"

@@ -72,9 +72,9 @@ def explain(
     max_file_mb: int = DEFAULT_MAX_FILE_MB,
 ) -> Explanation:
     fixed = {
-        "no_file": Explanation("The preprint has no file on OSF."),
-        "file_gone": Explanation("The file was removed from OSF."),
-        "file_unavailable": Explanation("OSF could not serve the file.", RETRY_LATER),
+        "no_file": Explanation("The preprint has no public file."),
+        "file_gone": Explanation("The file was removed from the server."),
+        "file_unavailable": Explanation("The server could not provide the file.", RETRY_LATER),
         "too_large": Explanation(f"The file is over the {max_file_mb} MB limit."),
         "too_short": Explanation("The file has too little text to contain references."),
         "unreadable": Explanation("The PDF has no readable text (it may be scanned)."),

@@ -24,6 +24,19 @@ def retire_older_versions(session: Session, doc: SourceDocument) -> None:
     )
 
 
+def is_superseded(session: Session, doc: SourceDocument) -> bool:
+    """Whether a newer version that is still public is already stored."""
+    if doc.version is None:
+        return False
+    newer = select(Document.id).where(
+        Document.source == doc.source,
+        Document.work_family_id == doc.work_family_id,
+        Document.version > doc.version,
+        Document.status != RetiredStatus.WITHDRAWN,
+    )
+    return session.scalar(newer.limit(1)) is not None
+
+
 def _retire_where(
     session: Session, status: RetiredStatus, *conditions: ColumnElement[bool]
 ) -> None:

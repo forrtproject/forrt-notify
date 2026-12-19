@@ -360,3 +360,9 @@ def test_fetch_one_still_gets_the_file_of_an_old_version(adapter, osf_api):
     doc = adapter.fetch_one("5b8xu_v2")
     assert doc is not None
     assert doc.file_url is not None
+
+
+def test_fetch_one_returns_none_for_a_doi_osf_rejects(adapter):
+    with respx.mock as router:
+        router.get(f"{API}/preprints/").mock(return_value=httpx.Response(400))
+        assert adapter.fetch_one("10.23668/psycharchives.22511") is None

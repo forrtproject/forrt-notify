@@ -86,7 +86,7 @@ export function Pipeline({ summary, counts, selected, onSelect }: Props) {
                   onSelect={() => onSelect(queue)}
                 />
               ) : (
-                <p className="stage-source muted">Source: OSF</p>
+                <p className="stage-source muted">Sources: OSF, PsychArchives</p>
               )}
               <RunLine run={runs.get(stage)} now={now} />
               {problems > 0 && (

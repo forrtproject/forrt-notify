@@ -100,10 +100,10 @@ test("a skipped problem is not tinted as a failure", () => {
     published_at: null,
     references: 0,
     findings: 0,
-    error: { stage: "parse", reason: "no_file", attempts: 1, last_at: ago(60_000), kind: "skipped", title: "The preprint has no file on OSF." },
+    error: { stage: "parse", reason: "no_file", attempts: 1, last_at: ago(60_000), kind: "skipped", title: "The preprint has no public file." },
   } as Paper;
   render(<PaperTable rows={[paper]} actions={false} />);
-  const cell = screen.getByText("The preprint has no file on OSF.").closest("td")!;
+  const cell = screen.getByText("The preprint has no public file.").closest("td")!;
   expect(cell).toHaveClass("is-skipped");
   expect(cell).toHaveTextContent("Parse · 1 try");
 });

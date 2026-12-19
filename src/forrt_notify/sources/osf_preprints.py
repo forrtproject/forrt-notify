@@ -1,16 +1,17 @@
 import mimetypes
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlparse
 
 import httpx
 
-from forrt_notify.config import IngestSettings, OsfSettings
+from forrt_notify.config import IngestSettings, OsfSettings, Settings
 from forrt_notify.doi import normalize_doi
-from forrt_notify.http import TransientHTTPError, get_json
+from forrt_notify.http import TransientHTTPError, build_client, get_json
 from forrt_notify.logging import get_logger
 from forrt_notify.models.schemas import RetiredStatus, SourceDocument, WorkType
 from forrt_notify.sources.osf_versions import base_id, parse_version, related_dois
@@ -54,6 +55,13 @@ class OsfPreprintsAdapter:
         self._sleep = sleep
         self._requested = False
         self._log = get_logger(source=self.name)
+
+    @classmethod
+    @contextmanager
+    def connect(cls, settings: Settings) -> Iterator["OsfPreprintsAdapter"]:
+        token = settings.osf.api_token.get_secret_value() if settings.osf.api_token else None
+        with build_client(token=token) as client:
+            yield cls(client, settings.osf, settings.ingest)
 
     def _get(self, url: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         if self._requested:
@@ -138,7 +146,8 @@ class OsfPreprintsAdapter:
                     return None
                 record = found["data"][0]
         except httpx.HTTPStatusError as exc:
-            if exc.response.status_code == 404:
+            # OSF answers 400, not 404, when asked for another server's DOI.
+            if exc.response.status_code in (400, 404):
                 return None
             raise
         return self._to_document(record, strict=True)

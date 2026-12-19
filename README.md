@@ -55,6 +55,17 @@ This repository intentionally contains only the **open, auditable scientific eng
 
 Corresponding-author email extraction from PDFs, live email sending, opt-out/suppression operations, and production deployment secrets/manifests live in a separate **private** FORRT operational repository ([`forrtproject/forrt-notify-ops`](https://github.com/forrtproject/forrt-notify-ops), FORRT team access only) that installs `forrt-notify` as a library and registers delivery plugins via Python entry points. Separating these layers prevents publishing a turnkey academic email-harvesting toolkit while keeping the screening engine open for inspection and direct integration by preprint servers and platforms (such as OSF, PCI, ZPID, or Metacheck).
 
+## Sources
+
+`run-all` fetches from every source listed under `[ingest] sources` in `config/default.toml`. Use `--source` to fetch from one only.
+
+| Source | What it fetches |
+|---|---|
+| `osf_preprints` | OSF Preprints, including PsyArXiv |
+| `psycharchives` | The Preprint collection of ZPID PsychArchives |
+
+Papers whose file is not public are stored but skipped.
+
 ## Docker
 
 ```bash

@@ -114,7 +114,7 @@ test("a stage card shows its description, queue count, last run and problems", a
   expect(card).toHaveTextContent("Last run 5 min ago · 12 done");
   expect(within(card).getByRole("link", { name: "2 problems" })).toHaveAttribute("href", "#problems-enrich");
   expect(stageCard("Parse")).toHaveTextContent("Not run yet");
-  expect(stageCard("Ingest")).toHaveTextContent("Source: OSF");
+  expect(stageCard("Ingest")).toHaveTextContent("Sources: OSF, PsychArchives");
   expect(within(stageCard("Ingest")).queryByRole("button")).toBeNull();
 });
 

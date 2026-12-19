@@ -1,5 +1,5 @@
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime
 from typing import Any
@@ -9,9 +9,9 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from forrt_notify.logging import get_logger, log_failure
 from forrt_notify.models.repositories import DocumentRepo, PipelineRunRepo, SyncStateRepo
-from forrt_notify.models.schemas import SourceDocument
+from forrt_notify.models.schemas import RetiredStatus, SourceDocument
 from forrt_notify.pipeline.activity import ActivityReporter
-from forrt_notify.pipeline.retire import retire, retire_older_versions
+from forrt_notify.pipeline.retire import is_superseded, retire, retire_older_versions
 from forrt_notify.sources.base import SourceAdapter
 
 STAGE = "ingest"
@@ -107,8 +107,11 @@ def _run_ingest(
                 break
             try:
                 with session_factory.begin() as session:
-                    if doc.retired_as is not None:
-                        retire(session, doc, doc.retired_as)
+                    retired_as = doc.retired_as
+                    if retired_as is None and is_superseded(session, doc):
+                        retired_as = RetiredStatus.OLD_VERSION
+                    if retired_as is not None:
+                        retire(session, doc, retired_as)
                     else:
                         document_id, was_created = DocumentRepo(session).upsert(doc)
                         retire_older_versions(session, doc)
@@ -124,7 +127,7 @@ def _run_ingest(
                 continue
             if not failed:
                 last_cursor = _doc_cursor(doc)
-            if doc.retired_as is not None:
+            if retired_as is not None:
                 filtered += 1
                 continue
             reporter.report(
@@ -160,6 +163,37 @@ def _run_ingest(
 
     log.info("ingest_done", **{k: v for k, v in asdict(result).items() if k != "cursor"})
     return result
+
+
+def ingest_sources(
+    names: Iterable[str],
+    ingest_one: Callable[[str, float | None], IngestResult],
+    *,
+    max_seconds: float | None,
+    clock: Callable[[], float] = time.monotonic,
+) -> IngestResult:
+    """Ingest each source in turn and add up the results; one failing does not stop the others."""
+    started = clock()
+    results: list[IngestResult] = []
+    failures: list[Exception] = []
+    for name in names:
+        remaining = None if max_seconds is None else max(max_seconds - (clock() - started), 0)
+        try:
+            results.append(ingest_one(name, remaining))
+        except Exception as exc:
+            failures.append(exc)
+    if not results:
+        raise failures[-1]
+    return IngestResult(
+        fetched=sum(r.fetched for r in results),
+        created=sum(r.created for r in results),
+        updated=sum(r.updated for r in results),
+        filtered=sum(r.filtered for r in results),
+        errors=sum(r.errors for r in results) + len(failures),
+        # Each source keeps its own cursor, so there is no shared one to report.
+        cursor=results[0].cursor if len(results) == 1 and not failures else None,
+        stopped_early=any(r.stopped_early for r in results),
+    )
 
 
 def _iso(value: datetime | None) -> str | None:

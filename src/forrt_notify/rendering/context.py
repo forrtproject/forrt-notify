@@ -10,6 +10,7 @@ from forrt_notify.models.schemas import Finding, FindingCategory, SourceDocument
 _PROVIDER_NAMES = {
     "osf": "OSF Preprints",
     "psyarxiv": "PsyArXiv",
+    "psycharchives": "PsychArchives",
     "socarxiv": "SocArXiv",
     "edarxiv": "EdArXiv",
     "metaarxiv": "MetaArXiv",

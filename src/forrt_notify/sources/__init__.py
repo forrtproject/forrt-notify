@@ -1,6 +1,8 @@
+from contextlib import AbstractContextManager
 from importlib.metadata import entry_points
 from typing import Any
 
+from forrt_notify.config import Settings
 from forrt_notify.sources.base import SourceAdapter
 
 ENTRY_POINT_GROUP = "forrt_notify.sources"
@@ -16,8 +18,8 @@ def require_source(name: str) -> None:
         raise KeyError(f"unknown source {name!r}; available: {', '.join(sorted(available))}")
 
 
-def load_source(name: str, **kwargs: Any) -> SourceAdapter:
+def open_source(name: str, settings: Settings) -> AbstractContextManager[SourceAdapter]:
+    """Open an adapter with its own HTTP client, so credentials stay with their source."""
     require_source(name)
-    available = _available()
-    adapter: SourceAdapter = available[name].load()(**kwargs)
-    return adapter
+    connection: AbstractContextManager[SourceAdapter] = _available()[name].load().connect(settings)
+    return connection

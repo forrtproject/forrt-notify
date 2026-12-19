@@ -15,6 +15,9 @@ DEFAULT_ENV_FILE = Path(".env")
 
 
 class IngestSettings(BaseModel):
+    sources: list[str] = Field(
+        default_factory=lambda: ["osf_preprints", "psycharchives"], min_length=1
+    )
     start_date: date = date(2026, 9, 17)
     excluded_providers: list[str] = Field(default_factory=lambda: ["thesiscommons"])
 
@@ -24,6 +27,13 @@ class OsfSettings(BaseModel):
     page_size: int = 100
     api_token: SecretStr | None = None
     request_delay_seconds: float = 0.3
+
+
+class PsychArchivesSettings(BaseModel):
+    base_url: str = "https://www.psycharchives.org"
+    collection: str = "col_20.500.12034_718"
+    # Their robots.txt asks for two seconds between requests.
+    request_delay_seconds: float = 2
 
 
 class ParsingSettings(BaseModel):
@@ -88,8 +98,8 @@ class RetractionsSettings(BaseModel):
 
 
 class GatingSettings(BaseModel):
-    auto_pass_max: float = Field(default=0.22, ge=0)
-    min_title_similarity: float = Field(default=85, ge=0, le=100)
+    auto_pass_max: float = Field(default=0.29, ge=0)
+    min_title_similarity: float = Field(default=80, ge=0, le=100)
 
 
 class DeliverySettings(BaseModel):
@@ -126,6 +136,7 @@ class Settings(BaseSettings):
     log_json: bool = False
     ingest: IngestSettings = Field(default_factory=IngestSettings)
     osf: OsfSettings = Field(default_factory=OsfSettings)
+    psycharchives: PsychArchivesSettings = Field(default_factory=PsychArchivesSettings)
     parsing: ParsingSettings = Field(default_factory=ParsingSettings)
     enrichment: EnrichmentSettings = Field(default_factory=EnrichmentSettings)
     checks: ChecksSettings = Field(default_factory=ChecksSettings)

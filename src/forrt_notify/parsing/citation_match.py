@@ -50,7 +50,7 @@ def _parse_apa(citation: str) -> _ApaParts | None:
 
 
 def cites_same_work(
-    raw_citation: str, apa_citation: str, *, min_title_similarity: float = 85
+    raw_citation: str, apa_citation: str, *, min_title_similarity: float = 80
 ) -> bool:
     """Whether the title, first author and year of `apa_citation` all appear in `raw_citation`."""
     work = _parse_apa(apa_citation)

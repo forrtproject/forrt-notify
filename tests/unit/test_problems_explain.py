@@ -6,13 +6,13 @@ from forrt_notify.pipeline.problems import explain, explain_stop
 @pytest.mark.parametrize(
     ("stage", "reason", "message", "title", "hint"),
     [
-        ("parse", "no_file", None, "The preprint has no file on OSF.", None),
-        ("parse", "file_gone", None, "The file was removed from OSF.", None),
+        ("parse", "no_file", None, "The preprint has no public file.", None),
+        ("parse", "file_gone", None, "The file was removed from the server.", None),
         (
             "parse",
             "file_unavailable",
             None,
-            "OSF could not serve the file.",
+            "The server could not provide the file.",
             "Usually temporary; retry later.",
         ),
         ("parse", "too_short", None, "The file has too little text to contain references.", None),

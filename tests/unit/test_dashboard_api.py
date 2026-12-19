@@ -247,6 +247,18 @@ def test_retry_paper_launches_cli(seeded: str) -> None:
     assert launched == [["retry", "--paper=osf:1"]]
 
 
+def test_retry_paper_accepts_ids_with_a_slash(db_path: str) -> None:
+    with Session(make_engine(db_path)) as s:
+        doc = _doc(1, "parsed")
+        doc.source_id = "20.500.12034/18.2"
+        s.add(doc)
+        s.commit()
+    launched: list[list[str]] = []
+    url = "/api/papers/20.500.12034%2F18.2/retry"
+    assert _client(db_path, launcher=launched).post(url, headers=GUARD).status_code == 202
+    assert launched == [["retry", "--paper=20.500.12034/18.2"]]
+
+
 def test_retry_paper_skipped_goes_back_to_parse(seeded: str) -> None:
     response = _client(seeded, launcher=[]).post("/api/papers/osf:5/retry", headers=GUARD)
     assert response.json() == {"stage": "parse"}
@@ -491,6 +503,19 @@ def _finished_run(stage: str, minutes: int, items: int, errors: int, meta: dict[
         errors_count=errors,
         meta_json=meta,
     )
+
+
+@pytest.mark.parametrize(("failed_run", "errors"), [("r2", 1), ("r1", 0)])
+def test_last_ingest_shows_a_source_that_failed_in_the_same_run(
+    db_path: str, failed_run: str, errors: int
+) -> None:
+    with Session(make_engine(db_path)) as s:
+        s.add(_finished_run("ingest", 11, 0, 1, {"run_id": failed_run}))
+        s.flush()
+        s.add(_finished_run("ingest", 10, 4, 0, {"run_id": "r2"}))
+        s.commit()
+    [run] = _client(db_path).get("/api/summary").json()["last_runs"]
+    assert run["errors_count"] == errors
 
 
 def test_summary_last_runs_are_latest_per_stage_in_pipeline_order(db_path: str) -> None:

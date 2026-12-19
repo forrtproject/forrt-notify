@@ -52,8 +52,10 @@ def db_upgrade() -> None:
 @app.command("run")
 def run(
     stage: str = typer.Option(..., "--stage", help="Pipeline stage to run."),
-    source: str = typer.Option("osf_preprints", "--source", help="Source adapter name."),
-    limit: int = typer.Option(500, "--limit", help="Maximum documents to fetch."),
+    source: str | None = typer.Option(
+        None, "--source", help="Ingest only this source (default: all enabled)."
+    ),
+    limit: int = typer.Option(500, "--limit", help="Maximum documents (for ingest, per source)."),
     max_seconds: float | None = typer.Option(None, "--max-seconds", help="Time budget."),
     retry_unsupported: bool = typer.Option(
         False, "--retry-unsupported", help="Parse stage: also retry documents marked unsupported."
@@ -62,10 +64,10 @@ def run(
     if stage not in _STAGES:
         typer.echo("stage not implemented yet", err=True)
         raise typer.Exit(2)
+    from forrt_notify.config import load_settings
     from forrt_notify.logging import new_run_id
 
-    if stage == "ingest":
-        _require_source(source)
+    sources = _enabled_sources(load_settings(), source) if stage == "ingest" else []
     run_id = new_run_id()
     with _leased(run_id, max_seconds) as (budget, _renew):
         if stage == "parse":
@@ -79,20 +81,23 @@ def run(
         elif stage == "deliver":
             _run_deliver_stage(limit, budget, run_id)
         else:
-            _run_ingest_stage(source, limit, budget, run_id)
+            _run_ingest_stage(sources, limit, budget, run_id)
 
 
 _STAGES = ("ingest", "parse", "enrich", "check", "gate", "deliver")
 
 
-def _require_source(source: str) -> None:
+def _enabled_sources(settings: Any, source: str | None) -> list[str]:
     from forrt_notify.sources import require_source
 
+    names: list[str] = [source] if source else settings.ingest.sources
     try:
-        require_source(source)
+        for name in names:
+            require_source(name)
     except KeyError as exc:
         typer.echo(exc.args[0], err=True)
         raise typer.Exit(2) from exc
+    return names
 
 
 @contextmanager
@@ -138,29 +143,31 @@ def _finish(result: Any, extra: dict[str, Any] | None = None) -> None:
 def _ingest_runner(
     settings: Any,
     session_factory: Any,
-    source: str,
+    sources: list[str],
     limit: int,
     max_seconds: float | None,
     run_id: str,
 ) -> Any:
-    from forrt_notify.http import build_client
-    from forrt_notify.sources import load_source
-    from forrt_notify.sources.ingest import run_ingest
+    from forrt_notify.sources import open_source
+    from forrt_notify.sources.ingest import ingest_sources, run_ingest
 
-    token = settings.osf.api_token.get_secret_value() if settings.osf.api_token else None
-    with build_client(token=token) as client:
-        adapter = load_source(source, client=client, osf=settings.osf, ingest=settings.ingest)
-        return run_ingest(
-            adapter,
-            session_factory,
-            start_date=settings.ingest.start_date,
-            limit=limit,
-            max_seconds=max_seconds,
-            run_id=run_id,
-        )
+    def ingest_one(source: str, remaining: float | None) -> Any:
+        with open_source(source, settings) as adapter:
+            return run_ingest(
+                adapter,
+                session_factory,
+                start_date=settings.ingest.start_date,
+                limit=limit,
+                max_seconds=remaining,
+                run_id=run_id,
+            )
+
+    return ingest_sources(sources, ingest_one, max_seconds=max_seconds)
 
 
-def _run_ingest_stage(source: str, limit: int, max_seconds: float | None, run_id: str) -> None:
+def _run_ingest_stage(
+    sources: list[str], limit: int, max_seconds: float | None, run_id: str
+) -> None:
     from forrt_notify.config import load_settings
     from forrt_notify.logging import configure_logging
 
@@ -168,11 +175,8 @@ def _run_ingest_stage(source: str, limit: int, max_seconds: float | None, run_id
     configure_logging(json=settings.log_json)
     try:
         result = _ingest_runner(
-            settings, _session_factory(settings), source, limit, max_seconds, run_id
+            settings, _session_factory(settings), sources, limit, max_seconds, run_id
         )
-    except KeyError as exc:
-        typer.echo(exc.args[0], err=True)
-        raise typer.Exit(2) from exc
     except Exception as exc:
         typer.echo(f"ingest failed: {exc}", err=True)
         raise typer.Exit(1) from exc
@@ -256,29 +260,28 @@ def _parse_runner(
     retry_unsupported: bool = False,
     document_ids: Collection[int] | None = None,
 ) -> Any:
+    from contextlib import ExitStack
+
     import httpx
 
     from forrt_notify.http import build_client
     from forrt_notify.models.schemas import SourceDocument
     from forrt_notify.parsing import TeiCache, find_soffice
     from forrt_notify.pipeline.parse import run_parse
-    from forrt_notify.sources import load_source
+    from forrt_notify.sources import open_source
     from forrt_notify.sources.base import SourceAdapter
 
-    token = settings.osf.api_token.get_secret_value() if settings.osf.api_token else None
     adapters: dict[str, SourceAdapter] = {}
 
     with (
-        build_client(token=token) as osf_client,
+        ExitStack() as connections,
         build_client(token=None, timeout=settings.parsing.download_timeout_seconds) as download,
         httpx.Client() as grobid_http,
     ):
 
         def refetch(source: str, source_id: str) -> SourceDocument | None:
             if source not in adapters:
-                adapters[source] = load_source(
-                    source, client=osf_client, osf=settings.osf, ingest=settings.ingest
-                )
+                adapters[source] = connections.enter_context(open_source(source, settings))
             return adapters[source].fetch_one(source_id)
 
         return run_parse(
@@ -508,8 +511,12 @@ def retry_command(
 
 @app.command("run-all")
 def run_all_command(
-    source: str = typer.Option("osf_preprints", "--source", help="Source adapter name."),
-    limit: int = typer.Option(500, "--limit", help="Maximum documents per stage."),
+    source: str | None = typer.Option(
+        None, "--source", help="Ingest only this source (default: all enabled)."
+    ),
+    limit: int = typer.Option(
+        500, "--limit", help="Maximum documents per stage (for ingest, per source)."
+    ),
     max_seconds: float | None = typer.Option(None, "--max-seconds", help="Time budget."),
 ) -> None:
     import dataclasses
@@ -522,11 +529,11 @@ def run_all_command(
     settings = load_settings()
     configure_logging(json=settings.log_json)
     run_id = new_run_id()
-    _require_source(source)
+    sources = _enabled_sources(settings, source)
     session_factory = _session_factory(settings)
     stage_runners = {
         "ingest": lambda lim, rem: _ingest_runner(
-            settings, session_factory, source, lim, rem, run_id
+            settings, session_factory, sources, lim, rem, run_id
         ),
         "parse": lambda lim, rem: _parse_runner(settings, session_factory, lim, rem, run_id),
         "enrich": lambda lim, rem: _enrich_runner(settings, session_factory, lim, rem, run_id),
@@ -544,7 +551,9 @@ def run_all_command(
 
 @app.command("check-one")
 def check_one_command(
-    doi: str | None = typer.Option(None, "--doi", help="OSF preprint DOI, URL or id."),
+    doi: str | None = typer.Option(
+        None, "--doi", help="Preprint DOI, URL or id (OSF or PsychArchives)."
+    ),
     pdf: str | None = typer.Option(None, "--pdf", help="Local document to check."),
     output_format: str = typer.Option("json", "--format", help="Output format."),
 ) -> None:
@@ -559,7 +568,7 @@ def check_one_command(
     from forrt_notify.logging import configure_logging
     from forrt_notify.parsing import find_soffice, prepare_file, prepare_local_file
     from forrt_notify.pipeline.check_one import check_one, local_document
-    from forrt_notify.sources import load_source
+    from forrt_notify.sources import open_source
 
     if (doi is None) == (pdf is None):
         typer.echo("give exactly one of --doi or --pdf", err=True)
@@ -573,7 +582,6 @@ def check_one_command(
 
     settings = load_settings()
     configure_logging(json=settings.log_json)
-    token = settings.osf.api_token.get_secret_value() if settings.osf.api_token else None
     soffice_bin = find_soffice(settings.parsing.soffice_bin)
     with ExitStack() as stack:
         workdir = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="forrt_check_one_")))
@@ -585,11 +593,11 @@ def check_one_command(
                 )
             else:
                 assert doi is not None
-                osf_client = stack.enter_context(build_client(token=token))
-                adapter = load_source(
-                    "osf_preprints", client=osf_client, osf=settings.osf, ingest=settings.ingest
+                adapters = (
+                    stack.enter_context(open_source(name, settings))
+                    for name in _enabled_sources(settings, None)
                 )
-                found = adapter.fetch_one(doi)
+                found = next(filter(None, (a.fetch_one(doi) for a in adapters)), None)
                 if found is None:
                     typer.echo("not found or unsupported identifier", err=True)
                     raise typer.Exit(2)

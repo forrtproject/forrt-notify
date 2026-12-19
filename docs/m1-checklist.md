@@ -22,6 +22,6 @@ Also built during M1:
 
 ## Still open
 
-- **Match rule (Q2).** A match passes if its distance is at most `auto_pass_max = 0.22`, or if the matched work's title, first author and year all appear in the citation. DOIs printed in the citation are checked the same way. On v1's reviewer decisions this keeps 95 of 99 approved matches and none of the 8 rejected ones. `forrt-notify calibrate` still reports on the distance cutoff alone.
+- **Match rule (Q2).** A match passes if its distance is at most `auto_pass_max = 0.29`, or if the matched work's title (at least 80% similar), first author and year all appear in the citation. DOIs printed in the citation are checked the same way. On v1's reviewer decisions this keeps 96 of 99 approved matches and none of the 8 rejected ones. The closest rejected match sits at 0.294, so the cutoff should not go higher. `forrt-notify calibrate` still reports on the distance cutoff alone.
 - **Sign-off check (Q7).** The proposal is a dry run on about 50 OSF preprints posted after 17 Sep 2026, with every finding hand-checked and zero false positives required. Until that is agreed, M1 counts as done when the deliverables above exist and their tests pass.
 - **No live email.** Delivery defaults to the dry-run sink, and live sending stays locked (`delivery.live_sending_enabled = false`). Turning it on is an M2 and ops decision.
