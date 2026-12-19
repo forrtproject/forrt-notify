@@ -20,8 +20,14 @@ _REJECT = GateStatus.REJECTED
 
 
 def gate(
-    match_distance: float | None, same_work: bool | None, *, auto_pass_max: float
+    match_distance: float | None,
+    same_work: bool | None,
+    *,
+    auto_pass_max: float,
+    separate_notice: bool = False,
 ) -> GateDecision:
+    if separate_notice:
+        return GateDecision(_REJECT, "low", "separate_notice")
     if match_distance is not None and match_distance <= auto_pass_max:
         return GateDecision(_PASS, "high", "distance_auto_pass")
     if same_work:

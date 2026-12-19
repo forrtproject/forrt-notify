@@ -47,22 +47,23 @@ footer{margin-top:56px;border-top:1px solid var(--rule);padding-top:16px}
 <body>
 <main>
 <h1>FORRT Notify: the first milestone is built, not yet signed off</h1>
-<p class="lede">The pipeline runs from fetching a preprint to writing the notification. Before milestone 2, we need to check the results by hand. No emails have been sent, and sending is switched off.</p>
+<p class="lede">The pipeline runs from fetching a preprint to writing the notification. The first part of milestone 2, PsychArchives, is built too. Before going live, we need to check the results by hand. No emails have been sent, and sending is switched off.</p>
 
 <h2>Progress by milestone</h2>
 <p class="note">Each block is one deliverable from the spec. They differ in size, so this is a count, not a share of the work.</p>
 <ul class="card ms">
 <li><div class="what"><b>1. Core engine and checks</b><span class="d">OSF preprints, replication and retraction checks</span></div><div class="seg" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div><span class="ct">9 of 9 built</span></li>
-<li><div class="what"><b>2. More sources and live launch</b><span class="d">PCI Registered Reports, PsychArchives, real emails</span></div><div class="seg" aria-hidden="true"><i></i><i></i><i></i><i></i></div><span class="ct">0 of 4</span></li>
+<li><div class="what"><b>2. More sources and live launch</b><span class="d">PCI Registered Reports, PsychArchives, real emails</span></div><div class="seg" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div><span class="ct">1 of 4 built</span></li>
 <li><div class="what"><b>3. OSF Registries and partners</b><span class="d">Preregistrations, links to COS and Metacheck</span></div><div class="seg" aria-hidden="true"><i></i><i></i></div><span class="ct">0 of 2</span></li>
 <li><div class="what"><b>4. Metrics and handover</b><span class="d">Anonymised metrics, documentation, handover to FORRT</span></div><div class="seg" aria-hidden="true"><i></i><i></i><i></i></div><span class="ct">0 of 3</span></li>
 </ul>
 
 <h2>Changed after review</h2>
 <ul class="card tick">
-<li><b>Matches are checked on title, first author and year</b><span class="d">A match passes if the text is very close, or if all three agree. On v1’s reviewer decisions, this keeps 95 of 99 approved matches and none of the 8 rejected ones. Built and tested, not merged yet.</span></li>
-<li><b>DOIs printed in a reference list are checked too</b><span class="d">Some point to the wrong paper. A DOI that Crossref doesn’t have is dropped. Built and tested, not merged yet.</span></li>
-<li><b>All FLoRA rows are flagged</b><span class="d">This adds reproductions and outcomes such as “uninformative”: 196 more usable rows. Built and tested, not merged yet.</span></li>
+<li><b>Matches are checked on title, first author and year</b><span class="d">A match passes if the text is very close, or if all three agree. On v1’s reviewer decisions, this kept 95 of 99 approved matches and none of the 8 rejected ones.</span></li>
+<li><b>The match threshold is a little looser</b><span class="d">The distance cutoff went from 0.22 to 0.29, and titles need to be 80% similar instead of 85%. This keeps 96 of the 99 approved matches, and still none of the rejected ones. Going higher would let through matches that v1’s reviewers rejected. Built and tested, not merged yet.</span></li>
+<li><b>DOIs printed in a reference list are checked too</b><span class="d">Some point to the wrong paper. A DOI that Crossref doesn’t have is dropped.</span></li>
+<li><b>All FLoRA rows are flagged</b><span class="d">This adds reproductions and outcomes such as “uninformative”: 196 more usable rows.</span></li>
 <li><b>Withdrawn preprints and old versions are skipped</b><span class="d">Ones already stored were taken out of the queue.</span></li>
 <li><b>Nobody reviews matches by hand</b><span class="d">Confirmed matches go through. The rest are dropped.</span></li>
 <li><b>“Nothing to send” is its own end state</b><span class="d">Those papers no longer sit with the ones waiting to be sent.</span></li>
@@ -72,14 +73,15 @@ footer{margin-top:56px;border-top:1px solid var(--rule);padding-top:16px}
 <h2>Next in line</h2>
 <ol class="card num">
 <li><b>Sign off milestone 1</b><span class="d">Proposed: run about 50 new preprints and check every finding by hand, with no false positives allowed.</span></li>
-<li><b>Add PCI Registered Reports</b><span class="d">The first part of milestone 2. Stage 1 reports come first.</span></li>
-<li><b>Add PsychArchives</b><span class="d">Once its API is confirmed.</span></li>
+<li><b>Confirm PsychArchives with ZPID</b><span class="d">The source is built and uses their public feed. The spec asks for ZPID’s confirmation before we rely on it.</span></li>
+<li><b>Add PCI Registered Reports</b><span class="d">Stage 1 reports come first.</span></li>
 <li><b>Connect email delivery and go live</b><span class="d">Sending stays off until this step.</span></li>
 </ol>
 
 <h2>What works now</h2>
 <div class="card"><ul class="two tick" style="padding:8px 0">
 <li style="padding-block:8px"><b>Fetches new OSF preprints</b><span class="d">Skips withdrawn papers and old versions</span></li>
+<li style="padding-block:8px"><b>Fetches PsychArchives preprints</b><span class="d">77 since 17 September, 5 of them with no public file. Not merged yet</span></li>
 <li style="padding-block:8px"><b>Reads each paper’s references</b><span class="d">From PDF, Word and XML files</span></li>
 <li style="padding-block:8px"><b>Finds missing DOIs</b><span class="d">Through Crossref and OpenAlex</span></li>
 <li style="padding-block:8px"><b>Checks for replications</b><span class="d">And reproductions, through FLoRA’s API with its CSV as a fallback</span></li>
@@ -90,7 +92,7 @@ footer{margin-top:56px;border-top:1px solid var(--rule);padding-top:16px}
 </ul></div>
 
 <h2>Test run so far</h2>
-<p>265 preprints are in the test database. The 12 that have finished had nothing to report, so the checks have not yet flagged a paper in this run.</p>
+<p>265 OSF preprints are in the test database. The 12 that have finished had nothing to report, so the checks have not yet flagged a paper in this run.</p>
 <ul class="card bars">
 <li><span class="l">Finished, nothing to send</span><u style="width:5.9%"></u><em>12</em></li>
 <li><span class="l">Ready for the checks</span><u style="width:4%"></u><em>8</em></li>
@@ -100,8 +102,9 @@ footer{margin-top:56px;border-top:1px solid var(--rule);padding-top:16px}
 </ul>
 <p class="note" style="margin-top:12px">Left out: 30 old versions, 1 withdrawn and 2 that could not be used.</p>
 <p><strong>DOI lookup is the slow step.</strong> The free OpenAlex key covers about 18 papers a day, while OSF publishes roughly 55 to 75. On the free key, the queue will keep growing.</p>
+<p>PsychArchives was tried separately on 12 real papers. Seven went through every step with nothing to report, three had no public file, one was an old version and one is waiting for DOI lookup.</p>
 
-<footer class="note">Covers everything merged up to <a href="https://github.com/forrtproject/forrt-notify/pull/25">pull request 25</a>, plus the FLoRA and matching changes. This page is updated by hand. See also the <a href="https://forrt-notify-m1-questions.surge.sh">milestone 1 questions</a> and the <a href="https://github.com/forrtproject/forrt-notify/blob/main/SPEC.md">spec</a>.</footer>
+<footer class="note">Covers everything merged up to <a href="https://github.com/forrtproject/forrt-notify/pull/26">pull request 26</a>, plus PsychArchives and the looser threshold. This page is updated by hand. See also the <a href="https://forrt-notify-m1-questions.surge.sh">milestone 1 questions</a> and the <a href="https://github.com/forrtproject/forrt-notify/blob/main/SPEC.md">spec</a>.</footer>
 </main>
 </body>
 </html>

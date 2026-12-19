@@ -72,7 +72,7 @@ def seed(sf, i: int, refs: list[tuple[str, float | None]]) -> int:
     return doc_id
 
 
-BANDS = [("grobid", 0.1), ("grobid", 0.3), ("grobid", 0.5), ("raw", None)]
+BANDS = [("grobid", 0.1), ("grobid", 0.4), ("grobid", 0.5), ("raw", None)]
 
 
 class Citations:
@@ -186,7 +186,7 @@ def test_pipeline_run_row_written(session_factory):
 
 def test_find_ready_end_to_end_after_gate(session_factory):
     all_pass = seed(session_factory, 1, [("grobid", 0.1), ("grobid", 0.15)])
-    mixed = seed(session_factory, 2, [("grobid", 0.1), ("grobid", 0.3)])
+    mixed = seed(session_factory, 2, [("grobid", 0.1), ("grobid", 0.4)])
     seed(session_factory, 3, [("grobid", 0.5)])
     run(session_factory)
     with session_factory() as s:

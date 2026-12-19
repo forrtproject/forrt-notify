@@ -29,10 +29,16 @@ def decide(raw, distance, citations, doi="10.1/x"):
     return decision.status.value, decision.reason
 
 
-def test_close_distance_passes_without_a_lookup():
-    citations = Citations(APA)
-    assert decide(RIGHT, 0.1, citations) == ("auto_pass", "distance_auto_pass")
-    assert citations.fetched == []
+def test_close_distance_passes():
+    assert decide(RIGHT, 0.1, Citations(APA)) == ("auto_pass", "distance_auto_pass")
+    assert decide(RIGHT, 0.1, Citations(None)) == ("auto_pass", "distance_auto_pass")
+
+
+@pytest.mark.parametrize("distance", [None, 0.1, 0.6])
+def test_a_correction_of_the_cited_paper_is_rejected_however_close(distance):
+    correction = APA.replace("Measuring", "Correction: Measuring")
+    assert decide(APA, distance, Citations(correction)) == ("rejected", "separate_notice")
+    assert decide(correction, distance, Citations(correction))[0] == "auto_pass"
 
 
 @pytest.mark.parametrize("distance", [None, 0.6])

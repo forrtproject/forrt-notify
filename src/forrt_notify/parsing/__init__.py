@@ -1,6 +1,6 @@
 from forrt_notify.parsing.cached import parse_cached_references
 from forrt_notify.parsing.citation_distance import CitationFetcher, compute_citation_distance
-from forrt_notify.parsing.citation_match import cites_same_work
+from forrt_notify.parsing.citation_match import cites_same_work, is_separate_notice
 from forrt_notify.parsing.crossref import CrossrefLookup
 from forrt_notify.parsing.doi_source import doi_source
 from forrt_notify.parsing.downloader import (
@@ -65,6 +65,7 @@ __all__ = [
     "extract_dois",
     "extract_year_from_raw",
     "find_soffice",
+    "is_separate_notice",
     "parse_cached_references",
     "parse_jats_references",
     "parse_references",

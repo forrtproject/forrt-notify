@@ -98,7 +98,7 @@ class RetractionsSettings(BaseModel):
 
 
 class GatingSettings(BaseModel):
-    auto_pass_max: float = Field(default=0.29, ge=0)
+    auto_pass_max: float = Field(default=0.32, ge=0)
     min_title_similarity: float = Field(default=80, ge=0, le=100)
 
 

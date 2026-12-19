@@ -49,6 +49,14 @@ def _parse_apa(citation: str) -> _ApaParts | None:
     )
 
 
+def is_separate_notice(raw_citation: str, apa_citation: str) -> bool:
+    """Whether `apa_citation` is a correction, comment or similar that `raw_citation` lacks."""
+    work = _parse_apa(apa_citation)
+    # Crossref lists corrections and comments under nearly the same title as the paper.
+    notice = _NOTICE_RE.match(work.title) if work else None
+    return notice is not None and notice.group() not in _normalise(raw_citation)
+
+
 def cites_same_work(
     raw_citation: str, apa_citation: str, *, min_title_similarity: float = 80
 ) -> bool:
@@ -61,8 +69,6 @@ def cites_same_work(
         return False
     if not any(abs(int(year) - work.year) <= 1 for year in _YEAR_RE.findall(raw)):
         return False
-    # Crossref lists corrections and comments under nearly the same title as the paper.
-    notice = _NOTICE_RE.match(work.title)
-    if notice and notice.group() not in raw:
+    if is_separate_notice(raw_citation, apa_citation):
         return False
     return fuzz.partial_ratio(work.title, raw) >= min_title_similarity
