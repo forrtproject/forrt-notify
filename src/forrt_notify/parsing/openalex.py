@@ -264,7 +264,7 @@ class OpenAlexLookup:
             results = response.json().get("results") or []
         except (ValueError, AttributeError):
             get_logger().warning("openalex_unexpected_body")
-            raise LookupFailed("{n} unexpected body") from None
+            raise LookupFailed("openalex unexpected body") from None
         if not isinstance(results, list):
             get_logger().warning("openalex_unexpected_body")
             raise LookupFailed("openalex unexpected body")
