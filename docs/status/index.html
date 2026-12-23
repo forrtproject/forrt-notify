@@ -60,8 +60,10 @@ footer{margin-top:56px;border-top:1px solid var(--rule);padding-top:16px}
 
 <h2>Changed after review</h2>
 <ul class="card tick">
+<li><b>Crossref DOI search fixed</b><span class="d">Found during sign-off testing. A correct result was dropped when Crossref’s own search score was low, which happens with short titles. Results are now judged on title, author and year, as OpenAlex results already were. On the 50 sign-off papers, Crossref search now finds 529 DOIs instead of 124. This caught one more real issue, a cited paper that was retracted, and added no wrong findings. Not merged yet.</span></li>
 <li><b>Matches are checked on title, first author and year</b><span class="d">A match passes if the text is very close, or if all three agree. On v1’s reviewer decisions, this kept 95 of 99 approved matches and none of the 8 rejected ones.</span></li>
-<li><b>The match threshold is a little looser</b><span class="d">The distance cutoff went from 0.22 to 0.29, and titles need to be 80% similar instead of 85%. This keeps 96 of the 99 approved matches, and still none of the rejected ones. Going higher would let through matches that v1’s reviewers rejected. Built and tested, not merged yet.</span></li>
+<li><b>The match threshold is looser</b><span class="d">The distance cutoff went from 0.22 to 0.32, and titles need to be 80% similar instead of 85%. This keeps 98 of the 99 approved matches, and still none of the rejected ones.</span></li>
+<li><b>Correction notices are blocked</b><span class="d">Journals publish corrections under almost the same title as the paper, so a DOI search can return the wrong one. These no longer pass, however close the match.</span></li>
 <li><b>DOIs printed in a reference list are checked too</b><span class="d">Some point to the wrong paper. A DOI that Crossref doesn’t have is dropped.</span></li>
 <li><b>All FLoRA rows are flagged</b><span class="d">This adds reproductions and outcomes such as “uninformative”: 196 more usable rows.</span></li>
 <li><b>Withdrawn preprints and old versions are skipped</b><span class="d">Ones already stored were taken out of the queue.</span></li>
@@ -72,7 +74,7 @@ footer{margin-top:56px;border-top:1px solid var(--rule);padding-top:16px}
 
 <h2>Next in line</h2>
 <ol class="card num">
-<li><b>Sign off milestone 1</b><span class="d">Proposed: run about 50 new preprints and check every finding by hand, with no false positives allowed.</span></li>
+<li><b>Sign off milestone 1</b><span class="d">In progress on 50 new preprints. With the Crossref fix, the checks found 13 issues in 9 papers: 12 replications or expressions of concern, and 1 retraction. All were checked by hand, and none was a false positive.</span></li>
 <li><b>Confirm PsychArchives with ZPID</b><span class="d">The source is built and uses their public feed. The spec asks for ZPID’s confirmation before we rely on it.</span></li>
 <li><b>Add PCI Registered Reports</b><span class="d">Stage 1 reports come first.</span></li>
 <li><b>Connect email delivery and go live</b><span class="d">Sending stays off until this step.</span></li>
@@ -81,7 +83,7 @@ footer{margin-top:56px;border-top:1px solid var(--rule);padding-top:16px}
 <h2>What works now</h2>
 <div class="card"><ul class="two tick" style="padding:8px 0">
 <li style="padding-block:8px"><b>Fetches new OSF preprints</b><span class="d">Skips withdrawn papers and old versions</span></li>
-<li style="padding-block:8px"><b>Fetches PsychArchives preprints</b><span class="d">77 since 17 September, 5 of them with no public file. Not merged yet</span></li>
+<li style="padding-block:8px"><b>Fetches PsychArchives preprints</b><span class="d">77 since 17 September, 5 of them with no public file</span></li>
 <li style="padding-block:8px"><b>Reads each paper’s references</b><span class="d">From PDF, Word and XML files</span></li>
 <li style="padding-block:8px"><b>Finds missing DOIs</b><span class="d">Through Crossref and OpenAlex</span></li>
 <li style="padding-block:8px"><b>Checks for replications</b><span class="d">And reproductions, through FLoRA’s API with its CSV as a fallback</span></li>
@@ -104,7 +106,7 @@ footer{margin-top:56px;border-top:1px solid var(--rule);padding-top:16px}
 <p><strong>DOI lookup is the slow step.</strong> The free OpenAlex key covers about 18 papers a day, while OSF publishes roughly 55 to 75. On the free key, the queue will keep growing.</p>
 <p>PsychArchives was tried separately on 12 real papers. Seven went through every step with nothing to report, three had no public file, one was an old version and one is waiting for DOI lookup.</p>
 
-<footer class="note">Covers everything merged up to <a href="https://github.com/forrtproject/forrt-notify/pull/26">pull request 26</a>, plus PsychArchives and the looser threshold. This page is updated by hand. See also the <a href="https://forrt-notify-m1-questions.surge.sh">milestone 1 questions</a> and the <a href="https://github.com/forrtproject/forrt-notify/blob/main/SPEC.md">spec</a>.</footer>
+<footer class="note">Covers everything merged so far, including PsychArchives and the latest matching changes, plus the Crossref fix, which is waiting to be merged. This page is updated by hand. See also the <a href="https://forrt-notify-m1-questions.surge.sh">milestone 1 questions</a> and the <a href="https://github.com/forrtproject/forrt-notify/blob/main/SPEC.md">spec</a>.</footer>
 </main>
 </body>
 </html>

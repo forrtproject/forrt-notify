@@ -26,7 +26,6 @@ from forrt_notify.parsing.matching import (
 RAW_MIN_FUZZ = 70
 RAW_MIN_JACCARD = 0.12
 RAW_MIN_SOLR_SCORE = 30.0
-STRUCTURED_MIN_SOLR_SCORE = 52.0
 
 _SELECT = ",".join(
     [
@@ -235,57 +234,51 @@ def _structured_candidate_valid(
     return not (authors and not _authors_overlap(cand, authors))
 
 
-def _pick_best(
-    cands: list[dict[str, Any]],
-    title: str | None,
-    year: int | None,
-    journal: str | None,
-    threshold: int,
-    raw_blob: str | None = None,
-    structured_authors: list[str] | None = None,
-    ref_volume: str | None = None,
-    ref_issue: str | None = None,
-    ref_page: str | None = None,
-    raw_search: bool = False,
+def _pick_structured(
+    cands: list[dict[str, Any]], title: str, query: ReferenceQuery, threshold: int
 ) -> dict[str, Any] | None:
-    authors = structured_authors or []
+    authors = list(query.authors)
+    scored = [
+        (
+            _score_candidate_sbmv(
+                c, title, query.journal, query.year, authors, query.volume, query.issue, query.page
+            ),
+            # Crossref's score grows with query length, so it can only break ties.
+            c.get("score") or 0.0,
+            c,
+        )
+        for c in cands
+        if _structured_candidate_valid(c, title, query.journal, query.year, authors)
+    ]
+    if not scored:
+        return None
+    score, _, best = max(scored, key=lambda entry: entry[:2])
+    return best if score >= threshold else None
+
+
+def _pick_raw(
+    cands: list[dict[str, Any]], raw: str, query: ReferenceQuery, threshold: int
+) -> dict[str, Any] | None:
+    authors = list(query.authors)
     best: dict[str, Any] | None = None
     best_score: float = -1
 
     for c in cands:
         solr_score = c.get("score")
-        if raw_blob:
-            if solr_score is not None and solr_score < RAW_MIN_SOLR_SCORE:
-                continue
-            if not _raw_candidate_valid(c, raw_blob, authors, journal, year):
-                continue
-        else:
-            if solr_score is not None and solr_score < STRUCTURED_MIN_SOLR_SCORE:
-                continue
-            if not _structured_candidate_valid(c, title, journal, year, authors):
-                continue
-        sc: float
-        if solr_score is not None:
-            sc = solr_score
-        elif raw_blob:
-            sc = _score_candidate_raw(c, raw_blob, authors)
-        else:
-            sc = _score_candidate_sbmv(
-                c, title, journal, year, authors, ref_volume, ref_issue, ref_page
-            )
-        if raw_blob:
-            doc = _build_raw_candidate_doc(c, authors)
-            penalty = subset_inflation_penalty(raw_blob, doc, min_token_set_ratio=0.0)
-            if penalty:
-                sc -= min(10.0, penalty)
-        if sc > best_score:
-            best_score = sc
+        if solr_score is not None and solr_score < RAW_MIN_SOLR_SCORE:
+            continue
+        if not _raw_candidate_valid(c, raw, authors, query.journal, query.year):
+            continue
+        score: float = (
+            solr_score if solr_score is not None else _score_candidate_raw(c, raw, authors)
+        )
+        doc = _build_raw_candidate_doc(c, authors)
+        score -= min(10.0, subset_inflation_penalty(raw, doc, min_token_set_ratio=0.0))
+        if score > best_score:
+            best_score = score
             best = c
 
-    effective_threshold = threshold if not raw_search else max(15, threshold // 2)
-    if best and best_score >= effective_threshold:
-        return best
-    return None
+    return best if best_score >= max(15, threshold // 2) else None
 
 
 class CrossrefLookup:
@@ -311,7 +304,7 @@ class CrossrefLookup:
         self._sleep = sleep
 
     def cache_tag(self) -> str:
-        return f"v1:t{self._threshold}:r{self._rows}"
+        return f"v2:t{self._threshold}:r{self._rows}"
 
     def find_doi(self, query: ReferenceQuery) -> str | None:
         title = (query.title or "").strip()
@@ -337,18 +330,10 @@ class CrossrefLookup:
                 raise failure
             return None
 
-        best = _pick_best(
-            items,
-            title,
-            query.year,
-            query.journal,
-            threshold=self._threshold,
-            raw_blob=raw if raw_mode else None,
-            structured_authors=list(query.authors),
-            ref_volume=query.volume,
-            ref_issue=query.issue,
-            ref_page=query.page,
-            raw_search=raw_mode,
+        best = (
+            _pick_raw(items, raw, query, self._threshold)
+            if raw_mode
+            else _pick_structured(items, title, query, self._threshold)
         )
         if not best:
             if failure:
@@ -386,7 +371,7 @@ class CrossrefLookup:
             items = (response.json().get("message") or {}).get("items") or []
         except (ValueError, AttributeError):
             get_logger().warning("crossref_unexpected_body")
-            raise LookupFailed("{n} unexpected body") from None
+            raise LookupFailed("crossref unexpected body") from None
         if not isinstance(items, list):
             get_logger().warning("crossref_unexpected_body")
             raise LookupFailed("crossref unexpected body")

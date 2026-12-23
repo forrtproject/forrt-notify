@@ -59,17 +59,64 @@ def test_structured_search_params():
     assert "score" in params["select"]
 
 
+FLASHBULB_QUERY = ReferenceQuery(
+    raw_citation="R. Brown, J. Kulik, Flashbulb memories. Cognition 5, 73-99 (1977).",
+    title="Flashbulb memories",
+    authors=("R Brown", "J Kulik"),
+    year=1977,
+)
+
+
+def _flashbulb_item(**changes) -> dict:
+    return {
+        "DOI": "10.1016/0010-0277(77)90018-x",
+        "title": ["Flashbulb memories"],
+        "author": [{"given": "Roger", "family": "Brown"}, {"given": "James", "family": "Kulik"}],
+        "issued": {"date-parts": [[1977]]},
+        "score": 39.6,
+    } | changes
+
+
 @respx.mock
-def test_structured_low_crossref_score_is_no_match():
-    structured = respx.get(f"{API}/works", params={"query.title": MORSE_QUERY.title}).respond(
-        json=_fixture("crossref_structured_morse2020.json")
-    )
-    biblio = respx.get(f"{API}/works", params={"query": RAW_MORSE_NO_URL}).respond(
-        json=_fixture("crossref_biblio_morse2020.json")
-    )
-    assert _lookup().find_doi(MORSE_QUERY) is None
-    assert structured.call_count == 1
-    assert biblio.call_count == 0
+def test_structured_match_accepted_despite_low_crossref_score():
+    respx.get(f"{API}/works").respond(json=_only(_flashbulb_item()))
+    assert _lookup().find_doi(FLASHBULB_QUERY) == "10.1016/0010-0277(77)90018-x"
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"title": ["Autobiographical memories"]},
+        {"author": [{"given": "Ann", "family": "Other"}]},
+        {"issued": {"date-parts": [[1990]]}},
+    ],
+)
+@respx.mock
+def test_structured_mismatch_rejected_despite_high_crossref_score(changes):
+    respx.get(f"{API}/works").respond(json=_only(_flashbulb_item(score=500.0, **changes)))
+    assert _lookup().find_doi(FLASHBULB_QUERY) is None
+
+
+@respx.mock
+def test_structured_prefers_closer_match_over_higher_crossref_score():
+    items = [
+        _flashbulb_item(
+            DOI="10.1234/other",
+            title=["Flashbulb memories in old age"],
+            author=[{"given": "Roger", "family": "Brown"}],
+            score=90.0,
+        ),
+        _flashbulb_item(),
+    ]
+    respx.get(f"{API}/works").respond(json={"message": {"items": items}})
+    assert _lookup().find_doi(FLASHBULB_QUERY) == "10.1016/0010-0277(77)90018-x"
+
+
+@respx.mock
+def test_structured_tie_goes_to_higher_crossref_score():
+    items = [_flashbulb_item(DOI="10.1234/low", score=10.0), _flashbulb_item(score=40.0)]
+    respx.get(f"{API}/works").respond(json={"message": {"items": items}})
+    assert _lookup().find_doi(FLASHBULB_QUERY) == "10.1016/0010-0277(77)90018-x"
 
 
 @respx.mock
@@ -212,7 +259,7 @@ def test_missing_message_is_no_candidates():
 
 
 def test_cache_tag_encodes_threshold_and_rows():
-    assert _lookup().cache_tag() == "v1:t78:r30"
+    assert _lookup().cache_tag() == "v2:t78:r30"
 
 
 def test_raw_candidate_doc_skips_non_dict_authors():
