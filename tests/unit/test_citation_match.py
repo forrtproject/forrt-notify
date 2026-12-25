@@ -1,6 +1,6 @@
 import pytest
 
-from forrt_notify.parsing import cites_same_work
+from forrt_notify.parsing import cites_same_work, is_separate_notice
 
 CROWD = (
     "Vul, E., & Pashler, H. (2008). Measuring the Crowd Within. Psychological Science, 19(7), "
@@ -122,3 +122,54 @@ def test_title_similarity_is_configurable():
     raw = "Vul, E., & Pashler, H. (2008). Measurng the crowd wthin."
     assert cites_same_work(raw, CROWD)
     assert not cites_same_work(raw, CROWD, min_title_similarity=100)
+
+
+GEERTZ = "Geertz, C. (1988). Works and lives: The anthropologist as author. Polity Press."
+
+
+@pytest.mark.parametrize(
+    ("raw", "apa"),
+    [
+        pytest.param(
+            GEERTZ,
+            "Fardon, R., & Geertz, C. (1988). Works and Lives: The Anthropologist as Author. "
+            "Man, 23(4), 769.",
+            id="reviewer-listed-before-the-author",
+        ),
+        pytest.param(
+            "Dweck, Carol S. Mindset: The New Psychology of Success. Random House, 2006.",
+            "(Ed.). (2006). Mindset: the new psychology of success. Choice Reviews Online, "
+            "44(04), 44–2397.",
+            id="choice-reviews",
+        ),
+        pytest.param(
+            "Vygotsky, L. S. (1986). Thought and language. Cambridge: MIT Press.",
+            "(Ed.). (1987). Thought and Language. By L. Vygotsky. (Pp. 287; £8.95 pb.) MIT Press: "
+            "London. 1986. Psychological Medicine, 17(3), 792.",
+            id="book-review-heading",
+        ),
+    ],
+)
+def test_book_review_is_a_separate_notice(raw, apa):
+    assert is_separate_notice(raw, apa)
+
+
+@pytest.mark.parametrize(
+    ("raw", "apa"),
+    [
+        pytest.param(GEERTZ, "Geertz, C. (1988). Works and Lives. Polity Press.", id="the-book"),
+        pytest.param(
+            "Huran, M., Ahmad, S. A., Sulaiman, N. & Tria, D., 2021, Sectoral energy emissions.",
+            "Harun, M., Ahmad, S. A., Sulaiman, N., & Tria, D. (2021). Sectoral Energy-CO2 "
+            "Emissions. Journal, 1.",
+            id="misspelt-first-author",
+        ),
+        pytest.param(
+            "Smith, J. (2010). Review of the book Works and lives. Choice Reviews Online, 47(1).",
+            "(Ed.). (2010). Works and lives. Choice Reviews Online, 47(01), 47–0100.",
+            id="the-review-is-what-was-cited",
+        ),
+    ],
+)
+def test_not_a_book_review(raw, apa):
+    assert not is_separate_notice(raw, apa)
