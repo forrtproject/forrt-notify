@@ -285,6 +285,16 @@ flowchart LR
   forrt-notify review expire   # marks past-TTL items expired
   ```
 
+> **Implementation note (M1, agreed after review):** the gate as built departs from the flow above.
+>
+> - **No review queue.** Every finding is either passed or dropped. Nothing waits for a human, so the review CLI, `review_max`, `review_ttl_days` and `mixed_hold_hours` do not exist.
+> - **Every cited DOI is checked, printed ones included.** The citation is compared with the work Crossref lists under that DOI. A DOI that Crossref has no record of is dropped.
+> - **A finding passes if either test holds:**
+>   1. `match_distance <= auto_pass_max`, now `0.32` instead of `0.22`; or
+>   2. the title is at least `min_title_similarity` (`80`) percent similar, the first author matches and the year is within one.
+> - **Notices are always dropped.** If Crossref's record is a correction, erratum, retraction, comment, reply or review of the cited work, the finding is dropped unless the citation itself names that notice. Book reviews are dropped the same way: records in Choice Reviews, records with a book-review heading, and records that list a reviewer before the cited book's author.
+> - **Calibration.** On v1's reviewer decisions, this keeps 98 of the 99 approved matches and none of the 8 rejected ones.
+
 ---
 
 ## 9. Notification Rendering & Responsible Framing

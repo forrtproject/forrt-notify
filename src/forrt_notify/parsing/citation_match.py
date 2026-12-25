@@ -18,6 +18,8 @@ _NOTICE_RE = re.compile(
 )
 # Publishers rename the paper itself to "RETRACTED: ..."; a "Retraction: ..." is a separate notice.
 _RETRACTED_RE = re.compile(r"^(?:retracted|withdrawn)(?: article| paper| chapter)? ")
+_REVIEW_RE = re.compile(r"Choice Reviews|\(Pp\. \d")
+_SURNAME_RE = re.compile(r"(?:^|&\s*|\.,\s*)([^,&()]+?),\s")
 _MIN_TITLE_CHARS = 10
 
 
@@ -50,11 +52,24 @@ def _parse_apa(citation: str) -> _ApaParts | None:
 
 
 def is_separate_notice(raw_citation: str, apa_citation: str) -> bool:
-    """Whether `apa_citation` is a correction, comment or similar that `raw_citation` lacks."""
+    """Whether `apa_citation` is a correction, review or similar that `raw_citation` lacks."""
     work = _parse_apa(apa_citation)
+    raw = _normalise(raw_citation)
     # Crossref lists corrections and comments under nearly the same title as the paper.
     notice = _NOTICE_RE.match(work.title) if work else None
-    return notice is not None and notice.group() not in _normalise(raw_citation)
+    if notice is not None:
+        return notice.group() not in raw
+    return work is not None and "review" not in raw and _is_book_review(raw, apa_citation)
+
+
+def _is_book_review(raw: str, apa_citation: str) -> bool:
+    if _REVIEW_RE.search(apa_citation):
+        return True
+    year = _APA_YEAR_RE.search(apa_citation)
+    authors = apa_citation[: year.start()] if year else ""
+    names = [_normalise(name) for name in _SURNAME_RE.findall(authors)]
+    # A review lists its reviewer first and the book's author after.
+    return len(names) >= 2 and f" {names[0]} " not in f" {raw} " and raw.startswith(f"{names[-1]} ")
 
 
 def cites_same_work(
