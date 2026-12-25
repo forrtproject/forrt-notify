@@ -1,3 +1,4 @@
+import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
@@ -6,10 +7,12 @@ import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
+from forrt_notify.logging import get_logger
 from forrt_notify.models.db import PipelineRun
 
 LEASE_STAGE = "lease"
 LEASE_MARGIN_SECONDS = 1800
+HEARTBEAT = timedelta(minutes=5)
 
 
 class LeaseHeld(Exception):
@@ -90,13 +93,30 @@ def pipeline_lease(
     holder: str,
     ttl: timedelta,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
+    heartbeat: timedelta = HEARTBEAT,
 ) -> Iterator[Callable[[], None]]:
     lease_id = acquire_lease(session_factory, holder=holder, ttl=ttl, now=now())
 
     def renew() -> None:
         renew_lease(session_factory, lease_id, ttl=ttl, now=now())
 
+    stop = threading.Event()
+    # The run's own time budget uses a clock that pauses while the machine sleeps.
+    beat = threading.Thread(
+        target=_keep_alive, args=(renew, stop, heartbeat), name="lease-heartbeat", daemon=True
+    )
+    beat.start()
     try:
         yield renew
     finally:
+        stop.set()
+        beat.join()
         release_lease(session_factory, lease_id, now=now())
+
+
+def _keep_alive(renew: Callable[[], None], stop: threading.Event, every: timedelta) -> None:
+    while not stop.wait(every.total_seconds()):
+        try:
+            renew()
+        except Exception as exc:
+            get_logger().warning("lease_renew_failed", error=repr(exc))

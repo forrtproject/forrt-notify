@@ -150,3 +150,58 @@ def test_sigterm_handler_raises_keyboard_interrupt_and_is_restored(sf, db_url):
         signal.raise_signal(signal.SIGTERM)
     assert signal.getsignal(signal.SIGTERM) == before
     acquire_lease(sf, holder="run-b", ttl=TTL, now=datetime.now(UTC))
+
+
+def _active_expiry(sf) -> datetime | None:
+    with sf() as session:
+        row = session.scalars(
+            sa.select(PipelineRun).where(
+                PipelineRun.stage == "lease", PipelineRun.finished_at.is_(None)
+            )
+        ).first()
+    return datetime.fromisoformat(row.meta_json["expires_at"]) if row else None
+
+
+def _wait_for(condition, seconds: float = 3.0) -> bool:
+    import time
+
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if condition():
+            return True
+        time.sleep(0.01)
+    return False
+
+
+def test_heartbeat_keeps_a_running_lease_alive(sf):
+    clock = [NOW]
+    beat = timedelta(milliseconds=10)
+    with pipeline_lease(sf, holder="run-a", ttl=TTL, now=lambda: clock[0], heartbeat=beat):
+        clock[0] = NOW + TTL
+        assert _wait_for(lambda: _active_expiry(sf) == NOW + TTL + TTL)
+        with pytest.raises(LeaseHeld):
+            acquire_lease(sf, holder="run-b", ttl=TTL, now=NOW + TTL + timedelta(seconds=1))
+
+
+def test_heartbeat_stops_when_the_lease_is_released(sf):
+    import threading
+
+    with pipeline_lease(sf, holder="run-a", ttl=TTL, heartbeat=timedelta(milliseconds=10)):
+        pass
+    assert not any(t.name == "lease-heartbeat" for t in threading.enumerate())
+    assert _active_expiry(sf) is None
+
+
+def test_failed_heartbeat_does_not_stop_the_run(sf, monkeypatch):
+    import forrt_notify.pipeline.lease as lease
+
+    calls = []
+
+    def broken(*args, **kwargs):
+        calls.append(1)
+        raise sa.exc.OperationalError("renew", {}, Exception("database is locked"))
+
+    monkeypatch.setattr(lease, "renew_lease", broken)
+    with pipeline_lease(sf, holder="run-a", ttl=TTL, heartbeat=timedelta(milliseconds=10)):
+        assert _wait_for(lambda: len(calls) >= 2)
+    acquire_lease(sf, holder="run-b", ttl=TTL, now=datetime.now(UTC))
