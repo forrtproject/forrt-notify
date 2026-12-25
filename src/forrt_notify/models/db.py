@@ -81,6 +81,15 @@ class DoiLookupCache(Base):
     looked_up_at: Mapped[datetime] = mapped_column(UTCDateTime)
 
 
+class CitationCache(Base):
+    __tablename__ = "citation_cache"
+
+    doi: Mapped[str] = mapped_column(sa.String(255), primary_key=True)
+    style: Mapped[str] = mapped_column(sa.String(32), primary_key=True)
+    citation: Mapped[str | None] = mapped_column(sa.Text, nullable=True, default=None)
+    fetched_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
 class DocumentRelatedDoi(Base):
     __tablename__ = "document_related_dois"
 

@@ -227,16 +227,20 @@ def _build_lookups(settings: Any, client: Any, session_factory: Any = None) -> l
     return [CachedLookup(inner, session_factory, miss_ttl=miss_ttl) for inner in lookups]
 
 
-def _build_citations(settings: Any, client: Any) -> Any:
-    from forrt_notify.parsing import CitationFetcher
+def _build_citations(settings: Any, client: Any, session_factory: Any = None) -> Any:
+    from forrt_notify.parsing import CachedCitations, CitationFetcher
 
     cfg = settings.enrichment
-    return CitationFetcher(
+    fetcher = CitationFetcher(
         client,
         url_template=cfg.citation_url_template,
         style=cfg.citation_style,
         delay_seconds=cfg.request_delay_seconds,
     )
+    if session_factory is None or not cfg.lookup_cache:
+        return fetcher
+    miss_ttl = timedelta(days=cfg.lookup_cache_miss_days)
+    return CachedCitations(fetcher, session_factory, style=cfg.citation_style, miss_ttl=miss_ttl)
 
 
 def _check_client(settings: Any) -> Any:
@@ -315,7 +319,7 @@ def _enrich_runner(
         return run_enrich(
             session_factory,
             lookups=_build_lookups(settings, client, session_factory),
-            citations=_build_citations(settings, client),
+            citations=_build_citations(settings, client, session_factory),
             cache=TeiCache(Path(settings.parsing.cache_dir)),
             limit=limit,
             max_seconds=max_seconds,
@@ -359,7 +363,7 @@ def _gate_runner(
         return run_gate(
             session_factory,
             settings=settings.gating,
-            citations=_build_citations(settings, client),
+            citations=_build_citations(settings, client, session_factory),
             limit=limit,
             max_seconds=max_seconds,
             run_id=run_id,

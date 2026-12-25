@@ -1,4 +1,5 @@
 from forrt_notify.parsing.cached import parse_cached_references
+from forrt_notify.parsing.citation_cache import CachedCitations
 from forrt_notify.parsing.citation_distance import CitationFetcher, compute_citation_distance
 from forrt_notify.parsing.citation_match import cites_same_work, is_separate_notice
 from forrt_notify.parsing.crossref import CrossrefLookup
@@ -36,6 +37,7 @@ from forrt_notify.parsing.xml_text import XmlDecodeError, decode_xml
 __all__ = [
     "CONVERTIBLE_MIME_TYPES",
     "OFFICE_MIME_TYPES",
+    "CachedCitations",
     "CachedLookup",
     "CitationFetcher",
     "CitationSource",
